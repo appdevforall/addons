@@ -274,11 +274,14 @@ class ExplorerFragment : Fragment() {
                     content.addView(text(ctx, "${database.name} (not available)", 16f, tooltip = Help.UNAVAILABLE))
                 }
             }
-            content.addView(button(ctx, "Refresh", Help.REFRESH) { show() })
-            content.addView(button(ctx, "Switch app", Help.SWITCH_APP) {
-                prefs().edit().remove(PREF_APP).apply()
-                reconnect()
-            })
+            addPairs(
+                ctx,
+                button(ctx, "Refresh", Help.REFRESH) { show() },
+                button(ctx, "Switch app", Help.SWITCH_APP) {
+                    prefs().edit().remove(PREF_APP).apply()
+                    reconnect()
+                },
+            )
         }
     }
 
@@ -286,10 +289,13 @@ class ExplorerFragment : Fragment() {
         val ctx = requireContext()
         content.addView(heading(ctx, database.name, Help.DATABASES))
         content.addView(text(ctx, database.path, 13f, tooltip = Help.DATABASES))
-        content.addView(button(ctx, "Query", Help.QUERY) { push(Page.Query(database)) })
-        content.addView(button(ctx, "Stats", Help.STATS) { push(Page.Report(database, ReportKind.STATS)) })
-        content.addView(button(ctx, "Quick integrity check", Help.INTEGRITY) { push(Page.Report(database, ReportKind.QUICK_CHECK)) })
-        content.addView(button(ctx, "Full integrity check", Help.INTEGRITY) { push(Page.Report(database, ReportKind.FULL_CHECK)) })
+        addPairs(
+            ctx,
+            button(ctx, "Query", Help.QUERY) { push(Page.Query(database)) },
+            button(ctx, "Stats", Help.STATS) { push(Page.Report(database, ReportKind.STATS)) },
+            button(ctx, "Quick integrity check", Help.INTEGRITY) { push(Page.Report(database, ReportKind.QUICK_CHECK)) },
+            button(ctx, "Full integrity check", Help.INTEGRITY) { push(Page.Report(database, ReportKind.FULL_CHECK)) },
+        )
         load("Reading the schema...", { connected(it).schema(database.path) }) { schema -> addSchema(ctx, database, schema) }
     }
 
@@ -387,13 +393,16 @@ class ExplorerFragment : Fragment() {
         content.addView(text(ctx, "One SQL statement", 14f, tooltip = Help.QUERY).apply { labelFor = field.id })
         content.addView(field)
         fun sql(): String? = field.text.toString().trim().also { queryText = it }.ifEmpty { null }
-        content.addView(button(ctx, "Run", Help.RUN) { sql()?.let { push(Page.Rows(database, "Result", it)) } })
-        content.addView(button(ctx, "Query plan", Help.PLAN) {
-            val statement = sql() ?: return@button
-            load("Reading the plan...", { connected(it).plan(database.path, statement) }) { plan ->
-                push(Page.Text("Query plan", plan.asTree().joinToString("\n").ifEmpty { "SQLite gave no plan." }, monospace = true))
-            }
-        })
+        addPairs(
+            ctx,
+            button(ctx, "Run", Help.RUN) { sql()?.let { push(Page.Rows(database, "Result", it)) } },
+            button(ctx, "Query plan", Help.PLAN) {
+                val statement = sql() ?: return@button
+                load("Reading the plan...", { connected(it).plan(database.path, statement) }) { plan ->
+                    push(Page.Text("Query plan", plan.asTree().joinToString("\n").ifEmpty { "SQLite gave no plan." }, monospace = true))
+                }
+            },
+        )
     }
 
     private fun showRows(page: Page.Rows) {
@@ -417,14 +426,14 @@ class ExplorerFragment : Fragment() {
         if (result.truncatedCells > 0) {
             content.addView(text(ctx, if (result.truncatedCells == 1) "1 value is cut at the server's limit; it ends in an ellipsis." else "${result.truncatedCells} values are cut at the server's limit; they end in an ellipsis.", 14f, tooltip = Help.RESULT))
         }
-        val paging = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        val paging = ArrayList<Button>()
         page.earlier.lastOrNull()?.let { previous ->
-            paging.addView(button(ctx, "Previous", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, previous, page.earlier.dropLast(1))) })
+            paging += button(ctx, "Previous", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, previous, page.earlier.dropLast(1))) }
         }
         result.nextOffset?.let { next ->
-            paging.addView(button(ctx, "Next", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, next, page.earlier + page.offset)) })
+            paging += button(ctx, "Next", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, next, page.earlier + page.offset)) }
         }
-        if (paging.childCount > 0) content.addView(paging)
+        addPairs(ctx, *paging.toTypedArray())
     }
 
     private fun table(ctx: Context, result: QueryPage): TableLayout {
@@ -500,6 +509,22 @@ class ExplorerFragment : Fragment() {
 
     private fun heading(ctx: Context, content: String, tooltip: String) =
         text(ctx, content, 18f, bold = true, tooltip = tooltip).apply { setPadding(0, dp(16), 0, dp(4)) }
+
+    /**
+     * Adds [buttons] two to a row, each half the width; an odd last one takes the whole row. The two in a row share
+     * the taller one's height, so a label that wraps at a large font scale doesn't leave its neighbour short.
+     */
+    private fun addPairs(ctx: Context, vararg buttons: Button) {
+        buttons.toList().chunked(2).forEach { pair ->
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                // Baseline alignment would push a one-line label down beside a two-line one.
+                isBaselineAligned = false
+            }
+            pair.forEach { row.addView(it, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+            content.addView(row)
+        }
+    }
 
     private fun button(ctx: Context, label: String, tooltip: String, onClick: () -> Unit) = Button(ctx).apply {
         text = label
