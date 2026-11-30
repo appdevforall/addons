@@ -116,7 +116,9 @@ class ShellHooksPlugin :
         if (scope != null) deactivate()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scope = it }
         wrapper = installWrapper()
-        val warn: (String) -> Unit = { context.logger.warn(it) }
+        val warn: (String, Throwable?) -> Unit = { message, error ->
+            if (error == null) context.logger.warn(message) else context.logger.warn(message, error)
+        }
         val verifiedDir = File(context.getPluginDataDir(), VERIFIED_DIR)
         // Before the runner exists, so no copy is staged while this deletes.
         runCatching { VerifiedCopies.prune(verifiedDir, trust.trustedShas()) }

@@ -59,7 +59,7 @@ class HookRunnersTest {
                 wrapper = { File(appFiles, "cogo-hook-run.sh") },
                 timeoutMs = { 1_000 },
                 ideVersion = null,
-                warn = {},
+                warn = { _, _ -> },
                 elapsedClock = { testScheduler.currentTime },
             )
         runner.submit(HookEvent.fileSaved(File(project, "Main.kt"), project))
