@@ -78,7 +78,9 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
                 systemPrompt = COMPLETION_SYSTEM_PROMPT
                 temperature = COMPLETION_TEMPERATURE
                 maxTokens = MAX_COMPLETION_TOKENS
-                stopSequences = listOf("\n\n", FENCE)
+                // No stop sequences, on purpose: sanitizeCompletion already cuts the reply to its
+                // first usable line, a fence stop would empty a reply that opens with a fence, and
+                // Claude's API rejects a whitespace-only stop such as "\n\n" (ADFA-7286).
             }
             // Cancellation-aware await so a superseding keystroke cancels the in-flight LLM call.
             val response = llmService.generateCompletion(prompt, config).await()
