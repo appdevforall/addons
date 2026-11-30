@@ -19,11 +19,23 @@ object Problems {
             is SocketTimeoutException ->
                 Problem("The app did not answer in time. It may be paused in a debugger, or the query may be too slow.", reconnect = true)
             is UnsupportedServerException -> Problem(e.message.orEmpty(), reconnect = false)
-            // A SQL error or a refused statement: the server's own message says what was wrong.
-            is ToolException -> Problem(e.message.orEmpty(), reconnect = false)
+            // A SQL error or a refused statement: the server's own message says what was wrong, plus why for the two
+            // refusals that come from the debugger rather than the SQL.
+            is ToolException -> Problem(explainToolError(e.message.orEmpty()), reconnect = false)
             is McpException -> Problem(e.message.orEmpty(), reconnect = true)
             is SecurityException ->
                 Problem("SQLite Explorer lacks the debugger.endpoints permission. Reinstall the plugin.", reconnect = false)
             else -> Problem(e.message ?: e.javaClass.simpleName, reconnect = true)
+        }
+
+    const val READ_ONLY_HINT = "SQLite Explorer only reads: the app's database debugger refuses statements that change data."
+    const val APP_FUNCTION_HINT =
+        "Functions the app adds to its own connections, such as stored JavaScript functions, do not exist in the debugger's connections."
+
+    private fun explainToolError(message: String): String =
+        when {
+            message.contains("not authorized", ignoreCase = true) -> "$message\n\n$READ_ONLY_HINT"
+            message.contains("no such function", ignoreCase = true) -> "$message\n\n$APP_FUNCTION_HINT"
+            else -> message
         }
 }

@@ -185,8 +185,10 @@ class ExplorerFragment : Fragment() {
             } catch (e: Throwable) {
                 // Throwable, not Exception: an Error (OutOfMemoryError on a huge page) would otherwise crash the IDE.
                 spinner.visibility = View.GONE
+                status.text = ""
                 val problem = Problems.describe(e)
-                status.text = problem.message
+                // Under the page's heading, where the result would have been, not above it.
+                content.addView(text(requireContext(), problem.message, 15f, tooltip = Help.STATUS))
                 if (problem.reconnect) {
                     content.addView(button(requireContext(), "Reconnect", Help.CONNECT) { reconnect() })
                 }
@@ -394,7 +396,7 @@ class ExplorerFragment : Fragment() {
         content.addView(text(ctx, range, 14f, tooltip = Help.PAGING))
         content.addView(HorizontalScrollView(ctx).apply { addView(table(ctx, result)) })
         if (result.truncatedCells > 0) {
-            content.addView(text(ctx, "${result.truncatedCells} values are cut at the server's limit; they end in an ellipsis.", 14f, tooltip = Help.RESULT))
+            content.addView(text(ctx, (if (result.truncatedCells == 1) "1 value is" else "${result.truncatedCells} values are") + " cut at the server's limit; they end in an ellipsis.", 14f, tooltip = Help.RESULT))
         }
         val paging = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         page.earlier.lastOrNull()?.let { previous ->

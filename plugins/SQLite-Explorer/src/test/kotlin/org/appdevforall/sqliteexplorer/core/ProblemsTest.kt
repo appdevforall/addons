@@ -23,4 +23,17 @@ class ProblemsTest {
 
         assertFalse(Problems.describe(SecurityException()).reconnect)
     }
+
+    @Test
+    fun `a refused write and a missing app function say why`() {
+        val write = Problems.describe(ToolException("not authorized", null)).message
+        assertTrue(write.startsWith("not authorized"))
+        assertTrue(write.endsWith(Problems.READ_ONLY_HINT))
+
+        val function = Problems.describe(ToolException("no such function: slugify", null)).message
+        assertTrue(function.startsWith("no such function: slugify"))
+        assertTrue(function.endsWith(Problems.APP_FUNCTION_HINT))
+
+        assertEquals("near \"SELEC\": syntax error", Problems.describe(ToolException("near \"SELEC\": syntax error", null)).message)
+    }
 }
