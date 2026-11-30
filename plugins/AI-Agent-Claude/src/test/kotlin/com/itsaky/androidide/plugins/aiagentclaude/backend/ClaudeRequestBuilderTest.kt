@@ -248,14 +248,36 @@ class ClaudeRequestBuilderTest {
     }
 
     @Test
-    fun givenStopSequences_whenBuilt_thenOnlyTheNonEmptyOnesAreSent() {
+    fun givenStopSequences_whenBuilt_thenOnlyTheNonBlankOnesAreSent() {
         val withStops = config().apply { stopSequences = listOf("", "END") }
         val body = ClaudeRequestBuilder.body(
-            ClaudeRequestBuilder.conversation(emptyList(), "Hi", null), "claude-opus-5-5", true, withStops
+            ClaudeRequestBuilder.conversation(emptyList(), "Hi", null), "claude-opus-5-5", false, withStops
         )
 
         assertEquals(1, body.getJSONArray("stop_sequences").length())
         assertEquals("END", body.getJSONArray("stop_sequences").getString(0))
+    }
+
+    @Test
+    fun givenOnlyWhitespaceStopSequences_whenBuilt_thenNoStopSequencesAreSent() {
+        // The API rejects a whitespace-only stop sequence with a 400 (ADFA-7286).
+        val withStops = config().apply { stopSequences = listOf("\n\n", " ") }
+        val body = ClaudeRequestBuilder.body(
+            ClaudeRequestBuilder.conversation(emptyList(), "Hi", null), "claude-opus-5-5", false, withStops
+        )
+
+        assertFalse(body.has("stop_sequences"))
+    }
+
+    @Test
+    fun givenABlankAndARealStopSequence_whenBuilt_thenOnlyTheRealOneIsSent() {
+        val withStops = config().apply { stopSequences = listOf("\n\n", "```") }
+        val body = ClaudeRequestBuilder.body(
+            ClaudeRequestBuilder.conversation(emptyList(), "Hi", null), "claude-opus-5-5", false, withStops
+        )
+
+        assertEquals(1, body.getJSONArray("stop_sequences").length())
+        assertEquals("```", body.getJSONArray("stop_sequences").getString(0))
     }
 
     @Test
