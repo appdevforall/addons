@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 #
 # ADFA-6810 measurement aid. Builds evict_cache.c for arm64 with the NDK, pushes it to the
-# connected device, and runs it against the given file to force the next model load to be cold.
+# connected device, and runs it against the given file. That asks the kernel to drop the file's
+# cached pages, so the next model load reads from storage. It is only advice: pages that a loaded
+# model still maps stay cached, and nothing checks what was dropped. Unload the model first, for
+# example with `adb shell am force-stop com.itsaky.androidide`.
 #
 # Not part of the plugin: this never runs as part of assemblePlugin and nothing here reaches the
 # .cgp. It exists purely so Phase 1/2 of ADFA-6810's measurement plan can repeat a cold-cache
@@ -31,6 +34,9 @@ fi
 
 MODEL_PATH="$1"
 RUN_AS_PKG="${2:-}"
+# adb joins its arguments into one command line that the device shell parses once, so the path is
+# single-quoted for that shell, with each ' inside it written as '\''.
+Q_PATH="'$(printf '%s' "$MODEL_PATH" | sed "s/'/'\\\\''/g")'"
 
 NDK_DIR=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -1 || true)
 if [[ -z "$NDK_DIR" ]]; then
@@ -57,9 +63,8 @@ if [[ -n "$RUN_AS_PKG" ]]; then
   echo "==> Copying into $RUN_AS_PKG's storage (direct exec from /data/local/tmp is denied by SELinux)"
   adb shell "run-as $RUN_AS_PKG sh -c 'cat $DEVICE_BIN > files/evict_cache && chmod 755 files/evict_cache'"
   echo "==> Running as $RUN_AS_PKG against $MODEL_PATH"
-  # adb joins its arguments into one remote command line, so the path is quoted for the device shell.
-  adb shell "run-as $RUN_AS_PKG files/evict_cache '$MODEL_PATH'"
+  adb shell "run-as $RUN_AS_PKG files/evict_cache $Q_PATH"
 else
   echo "==> Running against $MODEL_PATH"
-  adb shell "$DEVICE_BIN '$MODEL_PATH'"
+  adb shell "$DEVICE_BIN $Q_PATH"
 fi
