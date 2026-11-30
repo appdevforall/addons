@@ -128,13 +128,12 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
   <p><code>database_errors</code> lists each database the app could not read (or left
   unread when the time limit passed) as <code>database</code> and <code>error</code>,
   and is empty when all were read. <code>truncated</code> is true when a list stopped
-  at the server's limit of 20,000 rows. A template does not have to check either, and
-  should not print an <code>error</code> into the SQL: the plugin already adds the
-  <code>-- not read</code> lines, with each error flattened to one line, and the
-  example only counts them:
+  at the server's limit of 20,000 rows. A template does not have to check either:
   when a database was not read, or a list was cut, the SQL the Agent gets starts with
-  a <code>-- not read: ...</code> or <code>-- truncated: ...</code> comment line, so
-  it cannot take the result for a complete one. If you name a <code>database</code>
+  a <code>-- not read: ...</code> or <code>-- truncated: ...</code> comment line, with
+  each error flattened to one line, so it cannot take the result for a complete one.
+  A template should not print an <code>error</code> into the SQL itself; the example
+  only counts them. If you name a <code>database</code>
   that could not be read, the read fails and says why, and so does a read that names
   none when no database could be read at all.</p>
   <p><code>schema_matches</code> compares the database's Room schema version and
