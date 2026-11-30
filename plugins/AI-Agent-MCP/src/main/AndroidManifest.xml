@@ -59,8 +59,12 @@
 
         <!-- network.access: this plugin only speaks HTTP to the servers the user configured, plus the
              debugger of the open project's app. debugger.endpoints: asks Code on the Go for that
-             app's port and token (ADFA-7139). It never touches the filesystem, the project or the
-             shell — which is the whole reason MCP lives here instead of inside ai-core. -->
+             app's port and token (ADFA-7139), and, for read_sql_template only (ADFA-7302), to list
+             and render the open project's *.sql.peb templates and read the Room schemas it exports
+             (SqlTemplateService; the host's description of this permission says the same). The
+             plugin has no filesystem or shell permission and opens no file or process itself: the
+             project is read by Code on the Go, which is the whole reason MCP lives here instead of
+             inside ai-core. -->
         <meta-data
             android:name="plugin.permissions"
             android:value="network.access,debugger.endpoints" />

@@ -113,7 +113,8 @@
   For a value you type, write a parameter such as <code>:id</code> instead, and the
   Agent binds it.</p>
   <pre>${# Row counts of every table, with Room's schema check #}
--- ${{ db.name }}: Room schema ${{ db.schema_matches ? "matches" : "differs or is not exported" }} 
+${% for e in database_errors %}-- could not read ${{ e.database }}: ${{ e.error }} 
+${% endfor %}-- ${{ db.name }}: Room schema ${{ db.schema_matches ? "matches" : "differs or is not exported" }} 
 ${% for t in db.tables %}${% if t.type == "table" %}
 SELECT ${{ t.name | sql_literal }} AS name, ${{ row_count(db, t.name) }} AS row_count;
 ${% endif %}${% endfor %}
@@ -122,15 +123,36 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
   <code>databases</code> (every database's tables, columns, indexes and foreign
   keys, Room's identity hash and <code>schema_matches</code>), <code>db</code> (the
   database you named, or the only one), <code>room_schemas</code> (the schemas Room
-  exported into your project), <code>project</code> and <code>render_time</code>.
-  These functions read your app's data, only when the template calls them:
+  exported into your project), <code>database_errors</code>, <code>truncated</code>,
+  <code>project</code> and <code>render_time</code>.</p>
+  <p><code>database_errors</code> lists each database the app could not read (or left
+  unread when the time limit passed) as <code>database</code> and <code>error</code>,
+  and is empty when all were read. <code>truncated</code> is true when a list stopped
+  at the server's limit of 20,000 rows. A template does not have to check either:
+  when a database was not read, or a list was cut, the SQL the Agent gets starts with
+  a <code>-- not read: ...</code> or <code>-- truncated: ...</code> comment line, so
+  it cannot take the result for a complete one. If you name a <code>database</code>
+  that could not be read, the read fails and says why.</p>
+  <p><code>schema_matches</code> compares the database's Room schema version and
+  identity hash with the schemas exported into your project for that version. It
+  does not look at which Room database class a schema belongs to, because the app
+  does not report it, so two Room databases of the same version can be matched to
+  each other's schema file.</p>
+  <p>These functions read your app's data, only when the template calls them:
   <code>row_count(db, table)</code>, <code>distinct_values(db, table, column,
   limit)</code>, <code>sample_rows(db, table, n)</code>, <code>integrity(db)</code>,
   <code>suggest_indexes(db, sql)</code> and <code>lint_foreign_keys(db)</code>.
-  <code>distinct_values</code> and <code>sample_rows</code> return at most 1000
-  rows, and stop the template rather than give it part of the rows or a cut
-  value. <code>sample_rows</code> reads every column, so one long value in any
-  of them stops it: text over 4,096 bytes, or a BLOB over 1,024 bytes.</p>
+  <code>sample_rows</code> returns at most <code>n</code> rows (100 if you give none,
+  at most 1000), not all of them. <code>distinct_values</code> stops the template
+  when the column has more distinct values than <code>limit</code> (100 if you give
+  none, at most 999), so a list built from them is never quietly cut: raise the
+  limit or narrow the query. <code>column</code> can be a column or its name, and a
+  limit must be a whole number. Both functions also stop the template on a value the
+  server cuts, and <code>sample_rows</code> reads every column, so one long value in
+  any of them stops it: text over 4,096 bytes, or a BLOB over 1,024 bytes. The
+  values come back as the app's JSON: an integer beyond 2<sup>53</sup> is a string,
+  and a BLOB is a map of <code>hex</code>, <code>bytes</code> and
+  <code>truncated</code>.</p>
 
   <h2>Approval</h2>
   <p>Every remote tool asks for your approval before it runs, showing the
@@ -149,9 +171,13 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
   <ul>
     <li>The tool's arguments, as the model composed them, to that server only.</li>
     <li>Nothing else: this plugin has <b>network access</b>, plus
-      <b>debugger.endpoints</b> to read the SQLite debugger endpoints Code on the Go
-      stores, <b>and no other permission</b>.
-      It cannot read your project or your files. Anything from your project reaches
+      <b>debugger.endpoints</b>, <b>and no other permission</b>.
+      <b>debugger.endpoints</b> reads the SQLite debugger endpoints Code on the Go stores
+      and, for <code>read_sql_template</code> only, your project's
+      <code>*.sql.peb</code> templates and the Room schemas it exports, which Code on
+      the Go reads and renders for the plugin. The plugin has no filesystem or shell
+      permission and opens no file or process itself, so it reads nothing else of your
+      project or your files. Anything from your project reaches
       a server only if the model puts it in an argument and you approve the call.</li>
     <li>Server and tool names are reduced here to the alphabet a tool name may
       use, and the Agent flattens and caps every description a plugin contributes

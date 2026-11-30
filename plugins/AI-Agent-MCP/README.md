@@ -12,8 +12,12 @@ This is a *tool* plugin, not a model backend: it adds no inference. Install
 
 `ai-core` declares the filesystem, shell and project permissions its own tools
 need, and **no network access**. MCP is the mirror image: it declares
-`network.access`, plus `debugger.endpoints` to read the SQLite debugger endpoints
-Code on the Go stores, and nothing else. Keeping them apart is what lets a user install
+`network.access`, plus `debugger.endpoints`, and nothing else. `debugger.endpoints` reads the
+SQLite debugger endpoints Code on the Go stores and, for `read_sql_template` only,
+lets the plugin ask Code on the Go to list and render the open project's `*.sql.peb`
+templates and to read the Room schemas the project exports (`SqlTemplateService`).
+The plugin has no filesystem or shell permission and opens no file or process of its
+own: Code on the Go reads the project and hands it the result. Keeping them apart is what lets a user install
 the Agent without granting it the network, or add remote tools without widening
 what the Agent itself may touch.
 
@@ -55,7 +59,10 @@ the dialog is the only gate.
 
 `read_sql_template` (ADFA-7302) is this plugin's own tool on each entry whose server has `get_template_variables`:
 - **What it does.** It fetches those variables from the app, adds the project's Room schemas (`SqlTemplateService.getRoomSchemas`) and per database `schema_matches` and `room_schema`, and has Code on the Go render the template (`SqlTemplateService.render`). It returns the SQL without running it.
-- **Template functions.** `row_count`, `distinct_values`, `sample_rows`, `integrity`, `suggest_indexes` and `lint_foreign_keys` are tool calls to the same app, made on the call's session and handle, so a cancel reaches them. `distinct_values` and `sample_rows` ask the server for their whole limit (at most 1000 rows) and fail rather than give the template fewer rows than exist or a value the server cut (text over 4,096 bytes, a BLOB over 1,024); `sample_rows` reads every column, so a long value in any of them fails it. A function's call that fails, as opposed to one the server answers with an error, fails the read as `get_template_variables` would, so it is retried on the app's new address and reported the same way.
+- **What it reads, and how.** The `debugger.endpoints` permission also covers `SqlTemplateService`: Code on the Go lists the project's `*.sql.peb` files, reads the Room schemas the project exports and renders the template. The plugin does this for `read_sql_template` only, and has no filesystem or shell access of its own.
+- **Gaps in the variables.** When the server could not read a database (or left it unread at its time limit), the template sees it in `database_errors` (a list of `{database, error}`), and the returned SQL starts with one `-- not read: <database>: <reason>` line per database, so a result that lacks a database cannot pass for a complete one. When the call names a `database` and it was not read, the read fails with the server's reason. When a list in the variables stopped at the server's 20,000 rows, the template sees `truncated` as true and the SQL starts with a `-- truncated: ...` line.
+- **`schema_matches` and the Room class.** `schema_matches` compares the database's Room schema version and identity hash with the project's exported schemas of that version, whichever Room database class they belong to: the server does not report the class. A project with two Room databases at the same version can match the wrong schema file; the identity hash makes that unlikely, not impossible.
+- **Template functions.** `row_count`, `distinct_values`, `sample_rows`, `integrity`, `suggest_indexes` and `lint_foreign_keys` are tool calls to the same app, made on the call's session and handle, so a cancel reaches them. `sample_rows(db, table, n)` returns at most `n` rows (default 100, at most 1000), not all of them. `distinct_values(db, table, column, limit)` (default 100, at most 999) asks for one value more than `limit` and fails when the column has more distinct values than that ("more than <limit> distinct values; raise the limit up to 999 or narrow the query"), so a list it builds from them is never silently cut. `column` may be a column from the variables or its name. A `limit` must be a whole number: a fraction or a non-number fails, and an absent one is the default. Both functions fail on a value the server cut (text over 4,096 bytes, a BLOB over 1,024), and `sample_rows` reads every column, so a long value in any of them fails it. Values come back as the server's JSON: an integer beyond 2^53 is a string, and a BLOB is a map of `hex`, `bytes` and `truncated`. A function's call that fails, as opposed to one the server answers with an error, fails the read as `get_template_variables` would, so it is retried on the app's new address and reported the same way.
 - **Start state and budget.** It starts switched on, last of the entry's five, so in compact mode it is the one AI-Core drops.
 - **Requirements.** It needs Code on the Go 26.48 or later.
 - **Limits.**
@@ -111,9 +118,10 @@ Servers you add yourself keep the name prefix taken from their label.
   `get_events`, each only when the server declares MCP's `readOnlyHint: true` for
   it, and this plugin's own `read_sql_template`, added when the server has
   `get_template_variables`. Every other tool of that entry (today `list_connections`,
-  `explain_query_plan`, `get_stats` and `integrity_check`) starts off, and so
+  `explain_query_plan`, `get_stats`, `integrity_check`, `suggest_indexes`,
+  `get_template_variables`, `lint_foreign_keys`, `dump` and `export`) starts off, and so
   does any tool without that hint. The hint is trusted for this entry only, never
-  for a server you add yourself. Five, not all nine, because AI-Core describes
+  for a server you add yourself. Five, not all 13 read-only tools of the server, because AI-Core describes
   at most 12 contributed tools per message (4 for a small on-device model), in
   order, and drops the rest; every app has its own entry. Switching the others
   on will come with showing this entry in the settings screen (phase 2).
@@ -136,10 +144,11 @@ Servers you add yourself keep the name prefix taken from their label.
   same sentence follows the failure's text (`ReadOnlyTrust.isWriteRefusal`),
   which AI-Core shows under the chat: after a failed call, AI-Core replaces the
   Agent's own answer with "I couldn't complete that, the last action failed".
-  With the switch on, each app offers five tools, in the order the server lists
-  them (today `list_databases`, `get_schema`, `query`, `execute`, `get_events`),
-  so two apps take 10 of AI-Core's 12 slots, and in compact mode (4) AI-Core
-  drops the first app's `get_events` and every later tool.
+  With the switch on, each app offers six tools, in the order the server lists
+  them and then `read_sql_template` (today `list_databases`, `get_schema`, `query`,
+  `execute`, `get_events`, `read_sql_template`), so two apps take all 12 of
+  AI-Core's slots, and in compact mode (4) AI-Core drops the first app's
+  `get_events` and `read_sql_template` and every later tool.
 - Approval. This plugin declares each of that entry's tools read-only when the
   server sends `readOnlyHint: true` for it (`McpToolSource.Spec.isReadOnly`).
   AI-Core 3.6.0 or later then offers "Always Allow" in the approval dialog for
