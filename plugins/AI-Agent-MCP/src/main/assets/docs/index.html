@@ -125,6 +125,10 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
   database you named, or the only one), <code>room_schemas</code> (the schemas Room
   exported into your project), <code>database_errors</code>, <code>truncated</code>,
   <code>project</code> and <code>render_time</code>.</p>
+  <p><code>db</code> is set only when you name a <code>database</code> or the app has
+  one. With two or more databases and none named, a template that uses <code>db</code>
+  fails and the error lists the databases; a template that only loops over
+  <code>databases</code> still renders.</p>
   <p><code>database_errors</code> lists each database the app could not read (or left
   unread when the time limit passed) as <code>database</code> and <code>error</code>,
   and is empty when all were read. <code>truncated</code> is true when a list stopped

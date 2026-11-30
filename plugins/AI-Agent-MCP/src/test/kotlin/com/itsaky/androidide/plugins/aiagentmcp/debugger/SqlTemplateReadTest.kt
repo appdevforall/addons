@@ -329,6 +329,73 @@ class SqlTemplateReadTest {
         assertTrue(junk.errorMessage, junk.errorMessage!!.startsWith("${SqlTemplateRead.VARIABLES_TOOL} answered something that is not JSON"))
     }
 
+    // AI Core keeps only the first PromptToolBudget.MAX_DESCRIPTION_CHARS (200) characters of a contributed description.
+    @Test fun theFirst200CharactersOfTheDescriptionCarryWhatTheModelNeeds() {
+        val head = SqlTemplateRead.TOOL.description.take(200)
+        for (word in listOf("nothing is run", "No template: lists", "query or execute", "one statement at a time", "args", "-- not read", "-- truncated", "incomplete")) {
+            assertTrue("\"$word\" is not in the first 200 characters: $head", head.contains(word))
+        }
+        // The background follows, for the help page and any mode that shows the whole text.
+        assertTrue(SqlTemplateRead.TOOL.description.length > 200)
+        assertTrue(SqlTemplateRead.TOOL.description.contains("Pebble"))
+    }
+
+    @Test fun aMoreThanLimitRowWithACutValueIsReportedAsMoreThanTheLimit() {
+        val answer = queryAnswer(4, truncatedCells = 1)
+        val over = call("distinct_values", "/data/app.db", "t", "c", 3L, answers = mapOf("query" to answer))
+        assertFalse(over.success)
+        assertEquals("t.sql.peb: more than 3 distinct values; raise the limit up to 999 or narrow the query", over.errorMessage)
+        // Within the limit, a cut value still fails the function.
+        val cut = call("distinct_values", "/data/app.db", "t", "c", 3L, answers = mapOf("query" to queryAnswer(3, truncatedCells = 1)))
+        assertTrue(cut.errorMessage, cut.errorMessage!!.contains("the server cut 1 values"))
+    }
+
+    @Test fun theReasonADatabaseWasNotReadIsOneLineInTheError() {
+        val reason = "disk image is malformed\n  at page 7\r\nrun recovery"
+        val errors = JSONArray().put(JSONObject().put("database", "/data/b.db").put("error", reason))
+        val result = read(FakeHost(), two(errors = errors, only = "/data/a.db").put("databases", JSONArray()), mapOf("database" to "/data/b.db"))
+        assertFalse(result.success)
+        assertEquals("/data/b.db was not read: disk image is malformed at page 7 run recovery", result.errorMessage)
+    }
+
+    /** Pebble's strict-variables failure for a root variable [name], as SqlTemplateService passes it on. */
+    private fun pebbleMiss(name: String) =
+        IllegalStateException("Root attribute [$name] does not exist or can not be accessed and strict variables is set to true. (line 3)")
+
+    /** A template that reads each of [uses] from the variables, failing on one that is not set as Pebble does. */
+    private fun reading(vararg uses: String) =
+        FakeHost { vars, _ ->
+            uses.forEach { if (it !in vars) throw pebbleMiss(it) }
+            "SELECT 1"
+        }
+
+    @Test fun aTemplateThatUsesDbOnAnAppWithTwoDatabasesAndNoDatabaseGetsAnErrorThatSaysWhatToDo() {
+        val result = read(reading("db"), two())
+        assertFalse(result.success)
+        assertEquals(
+            "db is set only when database is given or the app has one database; this app has: /data/a.db, /data/b.db. " +
+                "Call again with database set to one of them.",
+            result.errorMessage,
+        )
+    }
+
+    @Test fun theDbRuleDoesNotChangeWhatElseRenders() {
+        // A template that only loops over databases renders, with no database named.
+        val loops = FakeHost { vars, _ -> (vars["databases"] as List<*>).size.toString() }
+        assertEquals("2", read(loops, two()).text)
+        // Another unknown variable keeps Pebble's own message.
+        val other = read(reading("missing"), two())
+        assertFalse(other.success)
+        assertEquals("t.sql.peb: ${pebbleMiss("missing").message}", other.errorMessage)
+        // A database named, or the only one: db is set, so the template renders.
+        assertTrue(read(reading("db"), two(only = "/data/b.db"), mapOf("database" to "/data/b.db")).success)
+        assertTrue(read(reading("db"), two(only = "/data/a.db")).success)
+        // db missing for another reason (a database named but not in the list) keeps Pebble's message too.
+        val named = read(reading("db"), two(), mapOf("database" to "/data/c.db"))
+        assertFalse(named.success)
+        assertFalse(named.errorMessage!!, named.errorMessage!!.contains("Call again"))
+    }
+
     @Test fun distinctValuesFailsWhenTheColumnHasMoreThanTheLimit() {
         val over = call("distinct_values", "/data/app.db", "t", "c", 3L, answers = mapOf("query" to queryAnswer(4)))
         assertFalse(over.success)

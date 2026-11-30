@@ -45,29 +45,35 @@ class SqlTemplateRead(
         const val MAX_LIMIT = 1000L
         const val MAX_DISTINCT_LIMIT = MAX_LIMIT - 1
 
+        /** Pebble's wording when a strict-variables template reads a `db` that is not set. */
+        private const val MISSING_DB = "Root attribute [db] does not exist"
+
         val TOOL =
             McpTool(
                 name = TOOL_NAME,
                 description =
-                    "Renders a SQL template of the open project (the sqlite3 shell's .read, with a Pebble template " +
-                        "rendered by Code on the Go) and returns the SQL; nothing is run. Without template, lists the " +
-                        "project's templates (*.sql.peb). A template sees app, device, databases (each as " +
-                        "$VARIABLES_TOOL returns it, plus schema_matches: true when the project's Room schema for its " +
-                        "version has its identity hash, false when it differs, null when the project exports none for " +
-                        "that version; and room_schema), db (the database named by database, or the only one), " +
-                        "room_schemas, project and render_time, and can call row_count(db, table), " +
+                    // AI Core keeps only the first 200 characters of a contributed description, so the first
+                    // sentences carry what the model needs most; a test holds them in that window.
+                    "Renders a project SQL template, returns SQL; nothing is run. No template: lists them. Run it via " +
+                        "query or execute, one statement at a time, user values as args. -- not read, -- truncated: " +
+                        "incomplete. " +
+                        "This is the sqlite3 shell's .read, with a Pebble template rendered by Code on the Go; the " +
+                        "templates are the open project's *.sql.peb files. A template sees app, device, databases " +
+                        "(each as $VARIABLES_TOOL returns it, plus schema_matches: true when the project's Room " +
+                        "schema for its version has its identity hash, false when it differs, null when the project " +
+                        "exports none for that version; and room_schema), db (the database named by database, or the " +
+                        "only one), room_schemas, project and render_time, and can call row_count(db, table), " +
                         "distinct_values(db, table, column, limit), sample_rows(db, table, n), integrity(db), " +
                         "suggest_indexes(db, sql) and lint_foreign_keys(db), and sees database_errors (a list of " +
                         "{database, error}, one per database not read) and truncated (true when a server list " +
                         "stopped at 20000 rows). When a database was not read, or a list was cut, the returned SQL " +
                         "starts with a comment line saying so (-- not read: <database>: <reason>, -- truncated: ...): " +
                         "do not take the result as complete. The read fails if the database named by database, or " +
-                        "every database, could not be read. distinct_values fails when the column has more distinct values than " +
-                        "limit (up to $MAX_DISTINCT_LIMIT); sample_rows returns at most limit rows (up to $MAX_LIMIT), " +
-                        "not all of them. Both fail rather than return a value the server cuts (text over 4096 " +
-                        "bytes, a BLOB over 1024), and sample_rows reads every column. Values are the server's JSON: " +
-                        "an integer beyond 2^53 is a string, a BLOB is {hex, bytes, truncated}. Run the SQL with query " +
-                        "or execute, one statement at a time, binding the values the user gives as args.",
+                        "every database, could not be read. distinct_values fails when the column has more distinct " +
+                        "values than limit (up to $MAX_DISTINCT_LIMIT); sample_rows returns at most limit rows (up to " +
+                        "$MAX_LIMIT), not all of them. Both fail rather than return a value the server cuts (text " +
+                        "over 4096 bytes, a BLOB over 1024), and sample_rows reads every column. Values are the " +
+                        "server's JSON: an integer beyond 2^53 is a string, a BLOB is {hex, bytes, truncated}.",
                 inputSchema =
                     mapOf(
                         "type" to "object",
@@ -199,7 +205,7 @@ class SqlTemplateRead(
             return McpCallResult(
                 false,
                 "",
-                if (why != null) "$database was not read: $why" else "Unknown database $database: list_databases gives the names.",
+                if (why != null) "$database was not read: ${oneLine(why)}" else "Unknown database $database: list_databases gives the names.",
             )
         }
         if (database == null && databases.isEmpty() && errors.isNotEmpty()) {
@@ -230,7 +236,7 @@ class SqlTemplateRead(
             val sql = templates.render(template, all, functions(callFailure), timeoutMillis)
             McpCallResult(true, header.toString() + sql)
         } catch (e: SqlTemplateException) {
-            failed(e, callFailure)
+            missingDb(e, callFailure, database, databases) ?: failed(e, callFailure)
         } catch (e: IllegalArgumentException) {
             failed(e, callFailure)
         } catch (e: InterruptedException) {
@@ -261,6 +267,29 @@ class SqlTemplateRead(
     private class CallFailure {
         val thrown = AtomicReference<Exception>()
         val message = AtomicReference<String>()
+    }
+
+    /**
+     * The failure for a template that read `db` when none is set: [database] was not given and the app has two or more
+     * databases. Null for any other failure, which keeps its own message. Matched on Pebble's strict-variables message,
+     * which SqlTemplateService passes on as it is: "Root attribute [db] does not exist or can not be accessed ...".
+     */
+    private fun missingDb(
+        e: Exception,
+        callFailure: CallFailure,
+        database: String?,
+        databases: List<Map<String, Any?>>,
+    ): McpCallResult? {
+        if (database != null || databases.size < 2) return null
+        if (callFailure.thrown.get() != null || callFailure.message.get() != null) return null
+        if (e.message?.contains(MISSING_DB) != true) return null
+        val names = databases.joinToString(", ") { oneLine(it["path"]?.toString() ?: it["name"]?.toString() ?: "?") }
+        return McpCallResult(
+            false,
+            "",
+            "db is set only when database is given or the app has one database; this app has: $names. " +
+                "Call again with database set to one of them.",
+        )
     }
 
     private fun failed(
@@ -306,8 +335,8 @@ class SqlTemplateRead(
                             "SELECT DISTINCT $column FROM ${table(args, 1)} ORDER BY 1 LIMIT ?",
                             limit + 1,
                         )
-                    val rows = whole(result)
-                    if (rows.size > limit) {
+                    // The limit comes first: a cut value in the extra row is not why this fails, and a higher limit is the fix.
+                    if (rows(result).size > limit) {
                         throw IllegalStateException(
                             "more than $limit distinct values; " +
                                 if (limit < MAX_DISTINCT_LIMIT) {
@@ -317,7 +346,7 @@ class SqlTemplateRead(
                                 },
                         )
                     }
-                    rows.map { it.firstOrNull() }
+                    whole(result).map { it.firstOrNull() }
                 },
             "sample_rows" to
                 SqlTemplateFunction { args ->
