@@ -19,7 +19,8 @@ object ReadOnlyTrust {
     /**
      * The only tools of an SQLite debugger entry that start switched on, and only when the server
      * advertises them with `readOnlyHint: true`. Its other tools (today `list_connections`,
-     * `explain_query_plan`, `get_stats` and `integrity_check`) stay known but off.
+     * `explain_query_plan`, `get_stats`, `integrity_check`, `suggest_indexes`, `get_template_variables`,
+     * `lint_foreign_keys`, `dump` and `export`) stay known but off.
      *
      * The fifth, `read_sql_template` (ADFA-7302), is this plugin's own, not the server's: it renders a
      * template of the project through Code on the Go and returns the SQL without running it, so it reads
@@ -28,7 +29,7 @@ object ReadOnlyTrust {
      * Why only these: AI-Core describes at most 12 contributed tools per message
      * (`PromptToolBudget.MAX_CONTRIBUTED_TOOLS`) and only 4 in compact mode
      * (`COMPACT_MAX_CONTRIBUTED_TOOLS`), counting them in order and dropping the rest. Every app
-     * gets its own entry, so with all 8 of the server's read-only tools on, two apps alone would use
+     * gets its own entry, so with all 13 of the server's read-only tools on, two apps alone would use
      * the whole normal budget. With five each, two apps use 10 of 12 and in compact mode the first
      * app's first four fill the budget. A hand-added server's tools are listed before any app's, so
      * one with ten or more switched-on tools leaves room for only two of an app's five (none in

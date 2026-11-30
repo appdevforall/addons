@@ -211,6 +211,9 @@ class McpToolSource internal constructor(
         if (!call.claimed.compareAndSet(false, true)) {
             return Outcome(false, "", string(R.string.mcp_error_cancelled, server.name))
         }
+        // Whether this call talked to the app. A template listing, a missing service or a failure of Code on the
+        // Go's own service never does, so it says nothing of the app and must not mark it available.
+        var reachedApp = !(server.automatic && tool.name == SqlTemplateRead.TOOL_NAME)
         return try {
             val result = McpToolCatalog.retry.call(server) { target ->
                 // Cancelled between two attempts (or before the first): nothing is looked up or sent.
@@ -226,7 +229,10 @@ class McpToolSource internal constructor(
                 // meanwhile would otherwise keep the session this call's handshake opened.
                 McpConnections.withSession(target) { session ->
                     if (target.automatic && tool.name == SqlTemplateRead.TOOL_NAME) {
-                        readTemplate(arguments) { name, args -> session.callTool(name, args, call.handle) }
+                        readTemplate(arguments) { name, args ->
+                            reachedApp = true
+                            session.callTool(name, args, call.handle)
+                        }
                     } else {
                         session.callTool(tool.name, arguments, call.handle)
                     }
@@ -236,7 +242,7 @@ class McpToolSource internal constructor(
             // unless it was removed while the call ran, when recording it would bring back its row,
             // or moved to another URL. Checked with the write, under the lock the removal takes, so
             // it cannot land between.
-            McpServerHealth.available(server.id) { McpServers.isConfigured(server) }
+            if (reachedApp) McpServerHealth.available(server.id) { McpServers.isConfigured(server) }
             Outcome(result.success, result.text, errorWithHint(server, tool, result.errorMessage))
         } catch (e: Throwable) {
             // Throwable, unlike the other host-facing catches in this plugin: this runs inside
@@ -260,8 +266,14 @@ class McpToolSource internal constructor(
         arguments: Map<String, Any?>,
         callTool: (String, Map<String, Any?>) -> McpCallResult,
     ): McpCallResult {
-        val service = McpPlugin.getContext()?.services?.get(SqlTemplateService::class.java)
-            ?: return McpCallResult(false, "", string(R.string.mcp_error_templates_unavailable))
+        // A Code on the Go without the API has no such class: the lookup fails with a LinkageError, which is
+        // that build's answer, not a fault of the app's debugger.
+        val service = try {
+            McpPlugin.getContext()?.services?.get(SqlTemplateService::class.java)
+        } catch (e: LinkageError) {
+            Log.w(TAG, "This Code on the Go has no SqlTemplateService", e)
+            null
+        } ?: return McpCallResult(false, "", string(R.string.mcp_error_templates_unavailable))
         return SqlTemplateRead(service, callTool).run(arguments)
     }
 

@@ -36,11 +36,14 @@ class SqlTemplateRead(
         const val TIMEOUT_MILLIS = 110_000L
 
         /**
-         * `distinct_values` and `sample_rows` defaults, and the most they return. Either fails instead of returning
-         * fewer rows than asked for when more exist, or a value the server cut.
+         * `distinct_values` and `sample_rows` defaults, and the most they return. `sample_rows` returns at most its
+         * limit of rows, and `distinct_values` fails when the column has more distinct values than its limit; both fail
+         * on a value the server cut. `distinct_values` asks for one row more than its limit to tell, and the server
+         * returns at most [MAX_LIMIT] rows, so its own limit stops one lower, at [MAX_DISTINCT_LIMIT].
          */
         const val DEFAULT_LIMIT = 100L
         const val MAX_LIMIT = 1000L
+        const val MAX_DISTINCT_LIMIT = MAX_LIMIT - 1
 
         val TOOL =
             McpTool(
@@ -54,10 +57,17 @@ class SqlTemplateRead(
                         "that version; and room_schema), db (the database named by database, or the only one), " +
                         "room_schemas, project and render_time, and can call row_count(db, table), " +
                         "distinct_values(db, table, column, limit), sample_rows(db, table, n), integrity(db), " +
-                        "suggest_indexes(db, sql) and lint_foreign_keys(db). distinct_values and sample_rows fail " +
-                        "rather than return a value the server cuts (text over 4096 bytes, a BLOB over 1024), and " +
-                        "sample_rows reads every column. Run the SQL with query or execute, " +
-                        "one statement at a time, binding the values the user gives as args.",
+                        "suggest_indexes(db, sql) and lint_foreign_keys(db), and sees database_errors (a list of " +
+                        "{database, error}, one per database not read) and truncated (true when a server list " +
+                        "stopped at 20000 rows). When a database was not read, or a list was cut, the returned SQL " +
+                        "starts with a comment line saying so (-- not read: <database>: <reason>, -- truncated: ...): " +
+                        "do not take the result as complete. With database given, the read fails if that database " +
+                        "could not be read. distinct_values fails when the column has more distinct values than " +
+                        "limit (up to $MAX_DISTINCT_LIMIT); sample_rows returns at most limit rows (up to $MAX_LIMIT), " +
+                        "not all of them. Both fail rather than return a value the server cuts (text over 4096 " +
+                        "bytes, a BLOB over 1024), and sample_rows reads every column. Values are the server's JSON: " +
+                        "an integer beyond 2^53 is a string, a BLOB is {hex, bytes, truncated}. Run the SQL with query " +
+                        "or execute, one statement at a time, binding the values the user gives as args.",
                 inputSchema =
                     mapOf(
                         "type" to "object",
@@ -103,19 +113,57 @@ class SqlTemplateRead(
         fun quoteIdentifier(name: String) = "\"" + name.replace("\"", "\"\"") + "\""
     }
 
+    /** A failure of Code on the Go's own service, as opposed to one of the app: it says nothing of the app's health. */
+    private class HostFailure(val what: String, cause: Exception) : Exception(cause.message ?: cause.javaClass.simpleName, cause)
+
+    private fun hostFailed(e: Exception): McpCallResult {
+        val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+        val text =
+            when (e) {
+                is SecurityException -> "Code on the Go did not allow it: $reason"
+                is java.util.concurrent.CancellationException -> "Code on the Go stopped the call, as this plugin was disabled or unloaded: $reason"
+                else -> "Code on the Go could not do it: $reason"
+            }
+        return McpCallResult(false, "", text)
+    }
+
+    /** Runs a call to Code on the Go's service, naming what it was doing when it failed. */
+    private inline fun <T> host(
+        what: String,
+        block: () -> T,
+    ): T =
+        try {
+            block()
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: Exception) {
+            throw HostFailure(what, e)
+        }
+
     /**
      * Runs the tool.
      *
-     * @return the SQL, or the template list, as the tool's text; a failure says what went wrong.
+     * @return the SQL, or the template list, as the tool's text; a failure says what went wrong, including
+     *   one of Code on the Go's own service (a missing permission, a plugin disabled meanwhile), which is not
+     *   an exception because it says nothing of the app.
      * @throws InterruptedException if the calling thread is interrupted while the host renders.
-     * @throws Exception what a template function's tool call threw, such as an IOException when the app went
-     *   away, as the variables call's own failure does: the host would pass on only its message, so the
-     *   caller could neither retry the call on the app's new address nor word the failure.
+     * @throws Exception what a tool call to the app threw, such as an IOException when the app went
+     *   away: the host would pass on only its message, so the caller could neither retry the call on
+     *   the app's new address nor word the failure.
      */
-    fun run(arguments: Map<String, Any?>): McpCallResult {
+    fun run(arguments: Map<String, Any?>): McpCallResult =
+        try {
+            runChecked(arguments)
+        } catch (e: HostFailure) {
+            val cause = e.cause as Exception
+            val failure = hostFailed(cause)
+            McpCallResult(false, "", "${e.what}: ${failure.errorMessage}")
+        }
+
+    private fun runChecked(arguments: Map<String, Any?>): McpCallResult {
         val template = (arguments["template"] as? String)?.takeIf { it.isNotBlank() }
         if (template == null) {
-            val list = templates.listTemplates()
+            val list = host("Listing the project's templates") { templates.listTemplates() }
             return McpCallResult(true, JSONObject().put("templates", JSONArray(list)).toString())
         }
         val database = (arguments["database"] as? String)?.takeIf { it.isNotBlank() }
@@ -129,9 +177,10 @@ class SqlTemplateRead(
                 return McpCallResult(false, "", "$VARIABLES_TOOL answered something that is not JSON: ${e.message}")
             }
 
-        val schemas = templates.getRoomSchemas()
+        val schemas = host("Reading the project's Room schemas") { templates.getRoomSchemas() }
         @Suppress("UNCHECKED_CAST")
         val databases = (variables["databases"] as? List<MutableMap<String, Any?>>).orEmpty()
+        val errors = unread(variables["errors"])
         for (db in databases) {
             val room = db["room"] as? Map<*, *>
             val version = (room?.get("schema_version") as? Number)?.toLong()
@@ -140,7 +189,20 @@ class SqlTemplateRead(
             db["room_schema"] = schemas.firstOrNull { it.version.toLong() == version && it.identityHash == hash }
         }
         val selected =
-            if (database != null) databases.firstOrNull { it["path"] == database } else databases.singleOrNull()
+            if (database != null) {
+                databases.firstOrNull { it["path"] == database } ?: databases.singleOrNull()
+            } else {
+                databases.singleOrNull()
+            }
+        if (database != null && selected == null) {
+            val why = errors.firstOrNull { it.first == database }?.second ?: errors.singleOrNull()?.second
+            return McpCallResult(
+                false,
+                "",
+                if (why != null) "$database was not read: $why" else "Unknown database $database: list_databases gives the names.",
+            )
+        }
+        val truncated = variables["truncated"] == true
         val all = LinkedHashMap<String, Any?>()
         all["app"] = variables["app"]
         all["device"] = variables["device"]
@@ -148,35 +210,78 @@ class SqlTemplateRead(
         if (selected != null) all["db"] = selected
         all["room_schemas"] = schemas
         // Kept out of databases above: a template cannot tell a database that failed from one it did not ask for.
-        all["database_errors"] = variables["errors"]
+        all["database_errors"] = variables["errors"] ?: emptyList<Any?>()
+        all["truncated"] = truncated
 
-        val callFailure = AtomicReference<Exception>()
+        // One comment line per gap, ahead of the SQL: a result that left a database out must not look complete.
+        val header = StringBuilder()
+        for ((name, why) in errors) header.append("-- not read: ").append(oneLine(name)).append(": ").append(oneLine(why)).append('\n')
+        if (truncated) {
+            header.append("-- truncated: a list in the database variables stopped at the server's limit of 20000 rows\n")
+        }
+
+        val callFailure = CallFailure()
         return try {
             val sql = templates.render(template, all, functions(callFailure), timeoutMillis)
-            McpCallResult(true, sql)
+            McpCallResult(true, header.toString() + sql)
         } catch (e: SqlTemplateException) {
             failed(e, callFailure)
         } catch (e: IllegalArgumentException) {
             failed(e, callFailure)
-        } catch (e: IllegalStateException) {
-            failed(e, callFailure)
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: Exception) {
+            // The service's own failures too (IllegalStateException, SecurityException, CancellationException):
+            // told apart from the app's, which failed() rethrows.
+            callFailure.thrown.get()?.let { throw it }
+            hostFailed(e)
         }
+    }
+
+    /** The server's `errors` as (database, reason) pairs; a malformed entry still names itself. */
+    private fun unread(errors: Any?): List<Pair<String, String>> =
+        (errors as? List<*>).orEmpty().map {
+            val entry = it as? Map<*, *>
+            (entry?.get("database") as? String ?: "?") to (entry?.get("error") as? String ?: it.toString())
+        }
+
+    private fun oneLine(text: String) = text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ")
+
+    /**
+     * What the template's functions did wrong, for [failed].
+     *
+     * @property thrown the first exception a tool call threw, which [run] rethrows.
+     * @property message the first failed result's message, which the host's own message must carry.
+     */
+    private class CallFailure {
+        val thrown = AtomicReference<Exception>()
+        val message = AtomicReference<String>()
     }
 
     private fun failed(
         e: Exception,
-        callFailure: AtomicReference<Exception>,
+        callFailure: CallFailure,
     ): McpCallResult {
-        callFailure.get()?.let { throw it }
-        return McpCallResult(false, "", e.message ?: "The template could not be rendered.")
+        callFailure.thrown.get()?.let { throw it }
+        val hosts = e.message
+        val server = callFailure.message.get()
+        // The host's message says where in the template; the server's says what went wrong. Both reach the caller.
+        val text =
+            when {
+                server == null -> hosts ?: "The template could not be rendered."
+                hosts == null -> server
+                hosts.contains(server) -> hosts
+                else -> "$hosts: $server"
+            }
+        return McpCallResult(false, "", text)
     }
 
     /**
      * The template's functions: each one tool call to the app, made only when the template calls it.
      *
-     * @param callFailure gets the first exception a tool call throws (not a failed result), for [run] to rethrow.
+     * @param callFailure gets the first exception a tool call throws, for [run] to rethrow, and the first failed result's message.
      */
-    private fun functions(callFailure: AtomicReference<Exception>): Map<String, SqlTemplateFunction> =
+    private fun functions(callFailure: CallFailure): Map<String, SqlTemplateFunction> =
         mapOf(
             "row_count" to
                 SqlTemplateFunction { args ->
@@ -186,19 +291,32 @@ class SqlTemplateRead(
                 },
             "distinct_values" to
                 SqlTemplateFunction { args ->
-                    val column = quoteIdentifier(string(args, 2, "column"))
+                    val column = quoteIdentifier(column(args, 2))
+                    val limit = limit(args, 3, MAX_DISTINCT_LIMIT)
+                    // One row more than the limit, to tell a column that has exactly [limit] values from one with more.
                     val result =
                         queryUpTo(
                             callFailure,
                             path(args, 0),
                             "SELECT DISTINCT $column FROM ${table(args, 1)} ORDER BY 1 LIMIT ?",
-                            limit(args, 3),
+                            limit + 1,
                         )
-                    whole(result).map { it.firstOrNull() }
+                    val rows = whole(result)
+                    if (rows.size > limit) {
+                        throw IllegalStateException(
+                            "more than $limit distinct values; " +
+                                if (limit < MAX_DISTINCT_LIMIT) {
+                                    "raise the limit up to $MAX_DISTINCT_LIMIT or narrow the query"
+                                } else {
+                                    "narrow the query (the limit is already its most, $MAX_DISTINCT_LIMIT)"
+                                },
+                        )
+                    }
+                    rows.map { it.firstOrNull() }
                 },
             "sample_rows" to
                 SqlTemplateFunction { args ->
-                    val result = queryUpTo(callFailure, path(args, 0), "SELECT * FROM ${table(args, 1)} LIMIT ?", limit(args, 2))
+                    val result = queryUpTo(callFailure, path(args, 0), "SELECT * FROM ${table(args, 1)} LIMIT ?", limit(args, 2, MAX_LIMIT))
                     @Suppress("UNCHECKED_CAST")
                     val columns = (result["columns"] as? List<String>).orEmpty()
                     whole(result).map { row -> columns.indices.associate { columns[it] to row.getOrNull(it) } }
@@ -212,7 +330,7 @@ class SqlTemplateRead(
         )
 
     private fun query(
-        callFailure: AtomicReference<Exception>,
+        callFailure: CallFailure,
         database: String,
         sql: String,
         args: List<Any?>,
@@ -223,7 +341,7 @@ class SqlTemplateRead(
      * 100, whatever LIMIT the SQL has.
      */
     private fun queryUpTo(
-        callFailure: AtomicReference<Exception>,
+        callFailure: CallFailure,
         database: String,
         sql: String,
         limit: Long,
@@ -250,7 +368,7 @@ class SqlTemplateRead(
      */
     @Suppress("UNCHECKED_CAST")
     private fun tool(
-        callFailure: AtomicReference<Exception>,
+        callFailure: CallFailure,
         name: String,
         arguments: Map<String, Any?>,
     ): Map<String, Any?> {
@@ -258,10 +376,14 @@ class SqlTemplateRead(
             try {
                 callTool(name, arguments)
             } catch (e: Exception) {
-                callFailure.compareAndSet(null, e)
+                callFailure.thrown.compareAndSet(null, e)
                 throw e
             }
-        if (!result.success) throw IllegalStateException(result.errorMessage ?: "$name failed")
+        if (!result.success) {
+            val why = result.errorMessage ?: "$name failed"
+            callFailure.message.compareAndSet(null, why)
+            throw IllegalStateException(why)
+        }
         return plain(JSONObject(result.text)) as Map<String, Any?>
     }
 
@@ -297,13 +419,31 @@ class SqlTemplateRead(
         what: String,
     ): String = args.getOrNull(index) as? String ?: throw IllegalArgumentException("argument ${index + 1} ($what) must be a string")
 
+    /** A distinct_values column: its name, or a column map from the variables (its `name`). */
+    private fun column(
+        args: List<Any?>,
+        index: Int,
+    ): String =
+        when (val v = args.getOrNull(index)) {
+            is String -> v
+            is Map<*, *> -> v["name"] as? String ?: throw IllegalArgumentException("argument ${index + 1} has no name")
+            else -> throw IllegalArgumentException("argument ${index + 1} (column) must be a column or its name")
+        }
+
+    /** An absent or null limit is [DEFAULT_LIMIT]; anything but a whole number from 1 to [max] fails. */
     private fun limit(
         args: List<Any?>,
         index: Int,
+        max: Long,
     ): Long {
-        val n = (args.getOrNull(index) as? Number)?.toLong() ?: return DEFAULT_LIMIT
-        require(n in 1..MAX_LIMIT) { "argument ${index + 1} must be from 1 to $MAX_LIMIT" }
-        return n
+        val v = args.getOrNull(index) ?: return DEFAULT_LIMIT
+        val what = "argument ${index + 1} (limit) must be a whole number from 1 to $max"
+        val n = v as? Number ?: throw IllegalArgumentException(what)
+        val d = n.toDouble()
+        require(!d.isNaN() && !d.isInfinite() && d == Math.floor(d)) { what }
+        val long = n.toLong()
+        require(long in 1..max) { what }
+        return long
     }
 
     /** JSON as plain Kotlin values, mutable so database maps can take the derived keys. A JSON integer stays a Long. */
