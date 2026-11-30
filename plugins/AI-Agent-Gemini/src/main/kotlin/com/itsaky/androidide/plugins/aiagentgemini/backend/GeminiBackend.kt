@@ -477,9 +477,9 @@ class GeminiBackend(
      * Builds the `contents[]` array for a multi-turn request.
      *
      * Consecutive same-role turns are merged into one content, because the transcript does not
-     * always alternate. SYSTEM and TOOL turns go as user turns here. And a chat saved by an AI Core
-     * that dropped the ASSISTANT turn of a native call made with no prose (fixed in ADFA-7340) has
-     * the user message and the tool results it produced side by side.
+     * always alternate. SYSTEM and TOOL turns go as user turns here. And a chat AI Core restores
+     * from its messages can hold user turns in a row: the rebuild leaves out an agent reply that
+     * held only a native call, or that never finished.
      *
      * The system prompt is NOT one of these turns: [buildRequestJson] sends it as the request's
      * `systemInstruction`, where the API privileges it over anything a later turn says.
