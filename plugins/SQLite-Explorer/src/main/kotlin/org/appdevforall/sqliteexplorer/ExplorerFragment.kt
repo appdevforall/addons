@@ -27,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.appdevforall.sqliteexplorer.core.Cell
@@ -45,30 +46,43 @@ import org.appdevforall.sqliteexplorer.core.Sql
  * resources; every text size is in sp and every gap in dp, inside scroll views, so the screen holds up at 2x font
  * scale. It shows one page at a time from a small back stack: connect, databases, one database, rows or text.
  */
+private sealed class Page {
+    object Connect : Page()
+
+    object Databases : Page()
+
+    class OneDatabase(val database: Database) : Page()
+
+    class Query(val database: Database) : Page()
+
+    /**
+     * Rows of [sql]: a table's rows, or a typed query's result. [earlier] holds the offsets of the pages before this
+     * one, since a page the server ends early (its 4 MiB limit) is shorter than the page size.
+     */
+    class Rows(val database: Database, val title: String, val sql: String, val offset: Long = 0, val earlier: List<Long> = emptyList()) : Page()
+
+    class Text(val title: String, val body: String, val monospace: Boolean) : Page()
+}
+
+/** What the screen shows. It outlives the Fragment, so recreation (a font-scale change, a rotation) keeps the page. */
+private object ScreenState {
+    val stack = ArrayList<Page>()
+    var queryText = ""
+}
+
 class ExplorerFragment : Fragment() {
-    private sealed class Page {
-        object Connect : Page()
-
-        object Databases : Page()
-
-        class OneDatabase(val database: Database) : Page()
-
-        class Query(val database: Database) : Page()
-
-        /** Rows of [sql]: a table's rows, or a typed query's result. */
-        class Rows(val database: Database, val title: String, val sql: String, val offset: Long = 0) : Page()
-
-        class Text(val title: String, val body: String, val monospace: Boolean) : Page()
-    }
-
-    private val stack = ArrayList<Page>()
+    private val stack get() = ScreenState.stack
     private var scope: CoroutineScope? = null
     private var running: Job? = null
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
     private lateinit var spinner: ProgressBar
     private lateinit var backButton: Button
-    private var queryText = ""
+    private var queryText: String
+        get() = ScreenState.queryText
+        set(value) {
+            ScreenState.queryText = value
+        }
     private val back = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() = goBack()
     }
@@ -97,7 +111,11 @@ class ExplorerFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, back)
-        if (stack.isEmpty()) stack += if (Connection.explorer != null) Page.Databases else Page.Connect
+        // Disabling the plugin drops the connection; a stack left from before then would show pages that can't load.
+        if (stack.isEmpty() || (Connection.explorer == null && stack.first() != Page.Connect)) {
+            stack.clear()
+            stack += if (Connection.explorer != null) Page.Databases else Page.Connect
+        }
         show()
     }
 
@@ -127,7 +145,8 @@ class ExplorerFragment : Fragment() {
 
     private fun show() {
         if (view == null) return
-        running?.cancel()
+        // Every load of the page being left, not only the latest: one that finished later would write into this page.
+        scope?.coroutineContext?.cancelChildren()
         running = null
         spinner.visibility = View.GONE
         status.text = ""
@@ -150,6 +169,7 @@ class ExplorerFragment : Fragment() {
      */
     private fun <T> load(what: String, work: (Explorer?) -> T, done: (T) -> Unit) {
         val scope = scope ?: return
+        running?.cancel()
         spinner.visibility = View.VISIBLE
         status.text = what
         running = scope.launch {
@@ -160,7 +180,8 @@ class ExplorerFragment : Fragment() {
                 done(result)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Throwable, not Exception: an Error (OutOfMemoryError on a huge page) would otherwise crash the IDE.
                 spinner.visibility = View.GONE
                 val problem = Problems.describe(e)
                 status.text = problem.message
@@ -242,7 +263,10 @@ class ExplorerFragment : Fragment() {
                 }
             }
             content.addView(button(ctx, "Refresh", Help.DATABASES) { show() })
-            content.addView(button(ctx, "Switch app", Help.APP) { reconnect() })
+            content.addView(button(ctx, "Switch app", Help.APP) {
+                prefs().edit().remove(PREF_APP).apply()
+                reconnect()
+            })
         }
     }
 
@@ -358,10 +382,12 @@ class ExplorerFragment : Fragment() {
             content.addView(text(ctx, "${result.truncatedCells} values are cut at the server's limit; they end in an ellipsis.", 14f, tooltip = Help.RESULT))
         }
         val paging = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
-        if (page.offset > 0) {
-            paging.addView(button(ctx, "Previous", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, maxOf(0, page.offset - Explorer.DEFAULT_PAGE_SIZE))) })
+        page.earlier.lastOrNull()?.let { previous ->
+            paging.addView(button(ctx, "Previous", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, previous, page.earlier.dropLast(1))) })
         }
-        result.nextOffset?.let { next -> paging.addView(button(ctx, "Next", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, next)) }) }
+        result.nextOffset?.let { next ->
+            paging.addView(button(ctx, "Next", Help.PAGING) { replace(Page.Rows(page.database, page.title, page.sql, next, page.earlier + page.offset)) })
+        }
         if (paging.childCount > 0) content.addView(paging)
     }
 

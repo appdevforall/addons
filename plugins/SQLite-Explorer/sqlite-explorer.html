@@ -41,7 +41,8 @@ and without copying database files around. It only reads: nothing it does change
   <li>When the app starts, it tells Code on the Go its port and token, and Code on the Go keeps them with the project. SQLite
       Explorer reads them through Code on the Go's plugin interface, which needs the <code>debugger.endpoints</code> permission.</li>
   <li>The plugin talks to the debugger with the Model Context Protocol (MCP) over HTTP, using the debugger's read-only tools.
-      The debugger opens its own read-only connections, so the app's own work is not disturbed and no statement can write.</li>
+      The debugger opens its own read-only connections, so no statement the plugin runs can write. On a database that is not in WAL
+      mode, a long read can hold up the app's own writes for a moment (see Limits).</li>
 </ul>
 
 <h2>Usage</h2>

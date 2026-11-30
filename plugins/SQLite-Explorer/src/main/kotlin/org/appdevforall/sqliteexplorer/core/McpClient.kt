@@ -16,7 +16,7 @@ class ToolException(message: String, val details: JSONObject?) : McpException(me
 /**
  * A minimal MCP client for the database debugger: `initialize`, then `tools/call`.
  *
- * One call at a time; not thread-safe. Calls block, so callers keep them off the main thread.
+ * Calls run one at a time ([callTool] is synchronized) and block, so callers keep them off the main thread.
  */
 class McpClient(
     private val port: Int,
@@ -33,7 +33,11 @@ class McpClient(
         require(token.isNotEmpty() && token.all { it in '!'..'~' }) { "The stored token is not usable." }
     }
 
-    /** Calls tool [name] and returns its structured result. Starts a session first if there is none. */
+    /**
+     * Calls tool [name] and returns its structured result. Starts a session first if there is none. Synchronized: a
+     * cancelled coroutine does not stop its blocking call, so a later one could otherwise overlap it on this session.
+     */
+    @Synchronized
     fun callTool(name: String, arguments: JSONObject = JSONObject()): JSONObject {
         if (sessionId == null) initialize()
         val params = JSONObject().put("name", name).put("arguments", arguments)

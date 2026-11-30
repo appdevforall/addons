@@ -30,7 +30,15 @@ object Connection {
                 // A Code on the Go before ADFA-7139 has no such class; an Error, so it must not escape as one.
                 null
             } ?: throw IllegalStateException(TOO_OLD)
-        return service.endpoints.map { Endpoint(it.applicationId, it.port, it.token, it.updatedAtMillis) }
+        val endpoints =
+            try {
+                service.endpoints
+            } catch (e: java.util.concurrent.CancellationException) {
+                // The same class as a coroutine's cancellation, which load() rethrows silently: the user would be left
+                // with a spinner. The service throws it when the plugin is disabled or its read is cancelled.
+                throw IllegalStateException("Code on the Go stopped the read: SQLite Explorer was disabled, or the read was cancelled. Try again.", e)
+            }
+        return endpoints.map { Endpoint(it.applicationId, it.port, it.token, it.updatedAtMillis) }
     }
 
     fun use(endpoint: Endpoint) {
