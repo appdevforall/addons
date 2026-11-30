@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -43,6 +44,7 @@ class HookRunnerTest {
         timeoutMs: Long = 60_000,
         capacity: Int = HookRunner.DEFAULT_QUEUE_CAPACITY,
         warnings: MutableList<String> = mutableListOf(),
+        thrown: MutableList<Throwable?> = mutableListOf(),
         timeoutAvailable: Boolean = true,
         clock: () -> Long = { testScheduler.currentTime },
     ) = HookRunner(
@@ -55,7 +57,10 @@ class HookRunnerTest {
         timeoutAvailable = { timeoutAvailable },
         clock = clock,
         elapsedClock = { testScheduler.currentTime },
-        warn = { warnings += it },
+        warn = { message, error ->
+            warnings += message
+            thrown += error
+        },
         capacity = capacity,
     )
 
@@ -274,15 +279,18 @@ class HookRunnerTest {
         runTest {
             var calls = 0
             val warnings = mutableListOf<String>()
+            val thrown = mutableListOf<Throwable?>()
+            val error = OutOfMemoryError("a huge script")
             val runner =
                 runner(
                     CommandRunner { _, _, _ -> success },
                     resolver =
                         ScriptResolver { event ->
-                            if (calls++ == 0) throw OutOfMemoryError("a huge script")
+                            if (calls++ == 0) throw error
                             oneScriptPerEvent.resolve(event)
                         },
                     warnings = warnings,
+                    thrown = thrown,
                 )
 
             runner.submit(HookEvent.buildStarted(project))
@@ -291,6 +299,7 @@ class HookRunnerTest {
 
             assertEquals(listOf(Hook.BUILD_SUCCEEDED), log.runs.value.map { it.hook })
             assertTrue(warnings.single().contains("OutOfMemoryError"))
+            assertSame(error, thrown.single())
         }
 
     @Test
@@ -377,13 +386,18 @@ class HookRunnerTest {
     fun anErrorFromTheCommandServiceIsRecordedAndTheQueueKeepsGoing() =
         runTest {
             var calls = 0
+            val warnings = mutableListOf<String>()
+            val thrown = mutableListOf<Throwable?>()
+            val error = NoSuchMethodError("executeCommand")
             val runner =
                 runner(
                     CommandRunner { _, _, _ ->
                         // A host whose plugin API differs from the one the plugin was built against.
-                        if (calls++ == 0) throw NoSuchMethodError("executeCommand")
+                        if (calls++ == 0) throw error
                         success
                     },
+                    warnings = warnings,
+                    thrown = thrown,
                 )
 
             runner.submit(HookEvent.buildStarted(project))
@@ -393,6 +407,10 @@ class HookRunnerTest {
             val runs = log.runs.value.reversed()
             assertEquals(listOf(Outcome.NOT_STARTED, Outcome.SUCCEEDED), runs.map { it.outcome })
             assertEquals("NoSuchMethodError: executeCommand", runs.first().output)
+            // Also logged, with the stack trace: the Hooks tab's log is lost on restart.
+            assertTrue(warnings.single(), warnings.single().endsWith("did not start: NoSuchMethodError: executeCommand"))
+            // Coroutines' stack-trace recovery may hand the catch a copy, so compare type and message.
+            assertSameKind(error, thrown.single())
         }
 
     // Rethrown, the Error would reach the thread's uncaught-exception handler, which ends the IDE.
@@ -400,12 +418,17 @@ class HookRunnerTest {
     fun runningOutOfMemoryInARunIsRecordedWithItsTypeAndTheQueueKeepsGoing() =
         runTest {
             var calls = 0
+            val warnings = mutableListOf<String>()
+            val thrown = mutableListOf<Throwable?>()
+            val error = OutOfMemoryError("Failed to allocate 8388624 bytes")
             val runner =
                 runner(
                     CommandRunner { _, _, _ ->
-                        if (calls++ == 0) throw OutOfMemoryError("Failed to allocate 8388624 bytes")
+                        if (calls++ == 0) throw error
                         success
                     },
+                    warnings = warnings,
+                    thrown = thrown,
                 )
 
             runner.submit(HookEvent.buildStarted(project))
@@ -415,6 +438,8 @@ class HookRunnerTest {
             val runs = log.runs.value.reversed()
             assertEquals(listOf(Outcome.NOT_STARTED, Outcome.SUCCEEDED), runs.map { it.outcome })
             assertEquals("OutOfMemoryError: Failed to allocate 8388624 bytes", runs.first().output)
+            assertTrue(warnings.single(), warnings.single().endsWith("did not start: OutOfMemoryError: Failed to allocate 8388624 bytes"))
+            assertSameKind(error, thrown.single())
         }
 
     @Test
@@ -505,4 +530,12 @@ class HookRunnerTest {
 
             assertEquals(listOf("a", ""), emitted.map { it.args.single() })
         }
+
+    private fun assertSameKind(
+        expected: Throwable,
+        actual: Throwable?,
+    ) {
+        assertEquals(expected.javaClass, actual?.javaClass)
+        assertEquals(expected.message, actual?.message)
+    }
 }

@@ -40,7 +40,7 @@ class HookResolver(
     private val trust: TrustStore,
     private val log: HookLog,
     private val verifiedDir: File,
-    private val warn: (String) -> Unit = {},
+    private val warn: (String, Throwable?) -> Unit = { _, _ -> },
 ) : ScriptResolver {
     override fun resolve(event: HookEvent): List<ResolvedScript> {
         if (!switches.enabled || !switches.isHookEnabled(event.hook)) return emptyList()
@@ -72,7 +72,7 @@ class HookResolver(
         val (bytes, sha) =
             when (val assessed = ScriptReview.assess(script, relativePath)) {
                 is ScriptReview.Assessment.Unreadable -> {
-                    warn("Shell Hooks: cannot read a project script: ${assessed.cause}")
+                    warn("Shell Hooks: cannot read a project script: ${assessed.cause}", null)
                     return null
                 }
                 is ScriptReview.Assessment.NotReviewable -> {
@@ -109,7 +109,7 @@ class HookResolver(
             copy.setExecutable(true, true)
             copy
         } catch (e: IOException) {
-            warn("Shell Hooks: cannot stage a trusted copy: ${e.message}")
+            warn("Shell Hooks: cannot stage a trusted copy: ${e.message}", e)
             null
         }
 

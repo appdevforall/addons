@@ -144,12 +144,12 @@ class HookRunner(
     private val ideVersion: String? = null,
     private val clock: () -> Long = System::currentTimeMillis,
     private val elapsedClock: () -> Long = { System.nanoTime() / 1_000_000 },
-    private val warn: (String) -> Unit = {},
+    private val warn: (String, Throwable?) -> Unit = { _, _ -> },
     capacity: Int = DEFAULT_QUEUE_CAPACITY,
 ) {
     private val queue =
         Channel<HookEvent>(capacity, BufferOverflow.DROP_OLDEST) { dropped ->
-            warn("Shell Hooks: queue full, dropped ${dropped.hook.id}")
+            warn("Shell Hooks: queue full, dropped ${dropped.hook.id}", null)
         }
 
     private val worker: Job =
@@ -174,7 +174,7 @@ class HookRunner(
                 throw e
             } catch (e: Throwable) {
                 // An Error too (say OutOfMemoryError): it must not end the worker for the session.
-                warn("Shell Hooks: cannot list scripts for ${event.hook.id}: $e")
+                warn("Shell Hooks: cannot list scripts for ${event.hook.id}: $e", e)
                 return
             }
         for (script in scripts) runOne(event, script)
@@ -207,8 +207,11 @@ class HookRunner(
                     // A refused start: the concurrency limit, or a permission the plugin lacks. An
                     // Error too: a LinkageError from a host with another API, or running out of
                     // memory while the IDE builds. Rethrown, it would reach the thread's
-                    // uncaught-exception handler and end Code on the Go, not just this run.
-                    Triple(Outcome.NOT_STARTED, null, notStarted(e))
+                    // uncaught-exception handler and end Code on the Go, not just this run. Logged as
+                    // well as recorded: the Hooks tab's log is in memory, so a restart or newer runs lose it.
+                    val reason = notStarted(e)
+                    warn("Shell Hooks: ${script.original.name} for ${event.hook.id} did not start: $reason", e)
+                    Triple(Outcome.NOT_STARTED, null, reason)
                 }
             }
         log.record(

@@ -20,7 +20,7 @@ object HookRunners {
         wrapper: () -> File?,
         timeoutMs: () -> Long,
         ideVersion: String?,
-        warn: (String) -> Unit,
+        warn: (String, Throwable?) -> Unit,
         elapsedClock: () -> Long = { System.nanoTime() / 1_000_000 },
     ): HookRunner =
         HookRunner(
