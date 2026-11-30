@@ -17,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -167,10 +166,10 @@ class CodeSuggestionsPlugin internal constructor(
                 // reports an edit to this plugin only after the editor has applied it, and nothing
                 // reports a cursor move, so a cancel can come too late: an unmoved cursor is what
                 // shows the answer still belongs where it was asked for.
+                // A job that a newer keystroke cancelled never runs the block, so it can't dismiss
+                // the newer job's suggestion: withContext checks for cancellation on entry and again
+                // when the main thread picks the block up, and the cancel itself runs on that thread.
                 withContext(mainDispatcher) {
-                    // A newer keystroke may have cancelled us while generating. Bail without
-                    // touching the editor so we don't dismiss the suggestion the newer job shows.
-                    ensureActive()
                     val editor = editorService ?: return@withContext
                     val cursor = editor.getCurrentCursorPosition()
                     if (cursor == null || cursor.line != cursorLine || cursor.column != cursorColumn) {
