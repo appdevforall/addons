@@ -37,7 +37,7 @@ class ToolResultsPrompt(
     /** The turn sent after a reply that re-issued the batch that had just succeeded. */
     suspend fun repeatedAfterSuccess(): String = renderRepeatedAfterSuccess(config.config(), terminalTool)
 
-    /** The model's own turn for a native reply that called [calls] and wrote nothing. */
+    /** The model's own call in words for a native reply that called [calls]: its turn, or what follows its prose. */
     suspend fun bareCall(calls: List<ToolCall>): String = renderBareCall(config.config(), calls)
 
     /** The turn sent after a reply that answered before calling [tool], which the run had to call first. */
@@ -143,33 +143,47 @@ class ToolResultsPrompt(
             )
 
         /**
-         * Renders the model's own turn for a native reply that called [calls] and wrote nothing: each call by
-         * name, with its arguments as `key=value`, each value on one line and cut to [BARE_CALL_VALUE_CHARS],
-         * since a file's content can be long.
+         * Renders the call text of a native reply that called [calls]: each call by name, with its
+         * arguments as `key=value`, each value on one line and cut to [BARE_CALL_VALUE_CHARS] characters
+         * (by code point), since a file's content can be long. Past [BARE_CALL_MAX_CALLS] calls, or
+         * [BARE_CALL_MAX_ARGS] arguments in one call, the rest is counted instead of listed.
          *
          * @param config the loaded prompt config.
          * @param calls the reply's calls, the terminal tool's left out.
-         * @return the turn to add to the transcript.
+         * @return the text to add to the transcript as the model's own turn, after any prose it wrote.
          */
-        fun renderBareCall(config: AgentPromptConfig, calls: List<ToolCall>): String =
-            PromptTemplateEngine.render(
-                config.agentLoop.bareCall,
-                mapOf(PromptVariables.CALLS to calls.joinToString("; ") { describe(it) }),
-            )
+        fun renderBareCall(config: AgentPromptConfig, calls: List<ToolCall>): String {
+            val listed = calls.take(BARE_CALL_MAX_CALLS).map { describe(it) }
+            val more = calls.size - listed.size
+            val text = if (more > 0) (listed + "and $more more").joinToString("; ") else listed.joinToString("; ")
+            return PromptTemplateEngine.render(config.agentLoop.bareCall, mapOf(PromptVariables.CALLS to text))
+        }
 
         private fun describe(call: ToolCall): String {
             if (call.args.isEmpty()) return call.name
-            return call.name + " with " +
-                call.args.entries.joinToString(", ") { (key, value) -> "$key=${oneShortLine(value.toString())}" }
+            val listed = call.args.entries.take(BARE_CALL_MAX_ARGS).map { (key, value) ->
+                "$key=${oneShortLine(value.toString())}"
+            }
+            val more = call.args.size - listed.size
+            return call.name + " with " + (if (more > 0) listed + "and $more more" else listed).joinToString(", ")
         }
 
         private fun oneShortLine(value: String): String {
-            val line = value.replace(Regex("\\s+"), " ").trim()
-            return if (line.length <= BARE_CALL_VALUE_CHARS) line else line.take(BARE_CALL_VALUE_CHARS) + "..."
+            val line = value.replace(WHITESPACE, " ").trim()
+            if (line.codePointCount(0, line.length) <= BARE_CALL_VALUE_CHARS) return line
+            return line.substring(0, line.offsetByCodePoints(0, BARE_CALL_VALUE_CHARS)) + "..."
         }
+
+        private val WHITESPACE = Regex("\\s+")
 
         /** The most characters of one argument value a bare call's turn keeps. */
         private const val BARE_CALL_VALUE_CHARS = 60
+
+        /** The most calls one bare call's turn lists; the rest are counted. */
+        private const val BARE_CALL_MAX_CALLS = 10
+
+        /** The most arguments of one call a bare call's turn lists; the rest are counted. */
+        private const val BARE_CALL_MAX_ARGS = 10
 
         /**
          * Renders every turn this class words, reaching each text and section, to catch a name typo.

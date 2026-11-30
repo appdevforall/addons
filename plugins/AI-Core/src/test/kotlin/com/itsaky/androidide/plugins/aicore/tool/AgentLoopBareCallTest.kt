@@ -28,16 +28,27 @@ class AgentLoopBareCallTest {
             bareCallTurn = { calls -> "Calling " + calls.joinToString { "${it.name} ${it.args["path"]}" } + "." },
         )
 
-    private suspend fun run(vararg replies: AgentLoop.ModelReply): List<ChatMessage> {
+    private suspend fun run(vararg replies: AgentLoop.ModelReply): List<ChatMessage> =
+        runWith(*replies) { calls -> calls.map { ToolResult.success("read", "contents") } }.first
+
+    private suspend fun runWith(
+        vararg replies: AgentLoop.ModelReply,
+        executeTools: suspend (List<ToolCall>) -> List<ToolResult>,
+    ): Pair<List<ChatMessage>, AgentLoop.Result> {
         var turn = 0
         val history = mutableListOf(ChatMessage(Role.USER, "read a.kt"))
-        loop().run(
-            history = history,
-            generate = { replies[turn++] },
-            executeTools = { calls -> calls.map { ToolResult.success("read", "contents") } },
-        )
-        return history
+        val result = loop().run(history = history, generate = { replies[turn++] }, executeTools = executeTools)
+        return history to result
     }
+
+    private fun bare(text: String) = AgentLoop.ModelReply(text, historyText = "")
+
+    private fun native(prose: String, text: String) = AgentLoop.ModelReply("$prose $text", historyText = prose)
+
+    private fun roles(history: List<ChatMessage>) = history.map { it.role }
+
+    private val failing: suspend (List<ToolCall>) -> List<ToolResult> =
+        { calls -> calls.map { ToolResult.failure("no", "detail") } }
 
     @Test
     fun aBareNativeCallIsStoredAsTheModelsTurnBeforeItsResults() = runTest {
@@ -49,15 +60,116 @@ class AgentLoopBareCallTest {
     }
 
     @Test
-    fun aNativeCallWithProseKeepsTheProseAsItsTurn() = runTest {
+    fun aNativeCallWithProseStoresTheProseThenTheCall() = runTest {
+        val history = run(native("Reading it.", call("read_file", "a.kt")), AgentLoop.ModelReply("All done."))
+
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), roles(history))
+        assertEquals("Reading it.\n\nCalling read_file a.kt.", history[1].content)
+    }
+
+    @Test
+    fun aNativeReplyWithProseAndSeveralCallsStoresTheProseThenEveryCall() = runTest {
         val history =
             run(
-                AgentLoop.ModelReply("Reading it. ${call("read_file", "a.kt")}", historyText = "Reading it."),
+                native("Reading both.", call("read_file", "a.kt") + call("read_file", "b.kt")),
                 AgentLoop.ModelReply("All done."),
             )
 
-        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), history.map { it.role })
-        assertEquals("Reading it.", history[1].content)
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), roles(history))
+        assertEquals("Reading both.\n\nCalling read_file a.kt, read_file b.kt.", history[1].content)
+    }
+
+    @Test
+    fun aTextModeReplyKeepsItsOwnTextBecauseItAlreadyHoldsTheCall() = runTest {
+        val written = "Reading it. ${call("read_file", "a.kt")}"
+
+        val history = run(AgentLoop.ModelReply(written), AgentLoop.ModelReply("All done."))
+
+        assertEquals(written, history[1].content)
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), roles(history))
+    }
+
+    @Test
+    fun aBareBatchOfSeveralCallsIsStoredAsOneTurnNamingEach() = runTest {
+        val history = run(bare(call("read_file", "a.kt") + call("read_file", "b.kt")), AgentLoop.ModelReply("All done."))
+
+        assertEquals("Calling read_file a.kt, read_file b.kt.", history[1].content)
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), roles(history))
+    }
+
+    @Test
+    fun aTerminalToolBesideRealCallsIsLeftOutOfTheStoredCall() = runTest {
+        val history = run(bare(call("read_file", "a.kt") + answer), AgentLoop.ModelReply("All done."))
+
+        assertEquals("Calling read_file a.kt.", history[1].content)
+        assertTrue(history[2].content.startsWith("<tool_response>"))
+    }
+
+    @Test
+    fun aCallRunEndedAsRepeatedLeavesNoCallTurnWithoutResults() = runTest {
+        val (history, result) =
+            runWith(
+                bare(call("read_file", "a.kt")),
+                bare(call("read_file", "a.kt")),
+                bare(call("read_file", "a.kt")),
+                executeTools = failing,
+            )
+
+        assertEquals(AgentLoop.StopReason.REPEATED, result.reason)
+        // Two batches ran: each a call turn then its results; the third was refused and has no turn.
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT, Role.USER), roles(history))
+        assertEquals(Role.USER, history.last().role)
+    }
+
+    @Test
+    fun aCallRunEndedAsCyclingLeavesNoCallTurnWithoutResults() = runTest {
+        val a = bare(call("read_file", "a.kt"))
+        val b = bare(call("read_file", "b.kt"))
+
+        val (history, result) = runWith(a, b, a, b, a) { calls -> calls.map { ToolResult.success("read", "contents") } }
+
+        assertEquals(AgentLoop.StopReason.CYCLING, result.reason)
+        assertEquals(Role.USER, history.last().role)
+        assertEquals(4, history.count { it.role == Role.ASSISTANT })
+    }
+
+    @Test
+    fun aRepeatThatAlsoAnswersLeavesNoCallTurnWithoutResults() = runTest {
+        val (history, result) =
+            runWith(bare(call("read_file", "a.kt")), bare(call("read_file", "a.kt") + answer)) { calls ->
+                calls.map { ToolResult.success("read", "contents") }
+            }
+
+        assertEquals(AgentLoop.StopReason.COMPLETED, result.reason)
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER), roles(history))
+    }
+
+    @Test
+    fun aSecondRepeatAfterTheAnswerWasAskedForLeavesNoCallTurnWithoutResults() = runTest {
+        val (history, result) =
+            runWith(
+                bare(call("read_file", "a.kt")),
+                bare(call("read_file", "a.kt")),
+                bare(call("read_file", "a.kt")),
+            ) { calls -> calls.map { ToolResult.success("read", "contents") } }
+
+        assertEquals(AgentLoop.StopReason.COMPLETED, result.reason)
+        // The first repeat's call turn is shown before the prompt asking for the answer; the second has none.
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT, Role.USER), roles(history))
+        assertEquals(REPEATED, history.last().content)
+    }
+
+    @Test
+    fun aRepeatWithProseIsShownAsProseThenCallBeforeTheTurnThatAsksForTheAnswer() = runTest {
+        val history =
+            run(
+                bare(call("read_file", "a.kt")),
+                native("Again.", call("read_file", "a.kt")),
+                bare(answer),
+            )
+
+        assertEquals("Again.\n\nCalling read_file a.kt.", history[3].content)
+        assertEquals(REPEATED, history[4].content)
     }
 
     @Test

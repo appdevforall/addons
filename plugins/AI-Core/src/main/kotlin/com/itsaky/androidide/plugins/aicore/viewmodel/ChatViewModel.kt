@@ -1427,7 +1427,7 @@ class ChatViewModel(
     ) {
         if (runChangedProject || currentBackendId == AiBackend.LOCAL_ID) return
         withContext(Dispatchers.Main) { setState(AgentState.Processing(str(R.string.msg_reviewing))) }
-        val evidence = withContext(Dispatchers.Main) { runEvidence.joinToString("\n\n") }
+        val evidence = withContext(Dispatchers.Main) { runEvidence.toList() }
         val started = System.currentTimeMillis()
         val response = try {
             val prompts = sharedPromptConfig.config()
@@ -2472,8 +2472,9 @@ class ChatViewModel(
                 // Only a finished agent turn carries a duration: null is a bubble process death
                 // cut mid sentence, zero the marker Stop leaves; neither was finished saying.
                 (it.sender == Sender.USER || (it.durationMs ?: 0L) > 0L) &&
-                // Blank means the model wrote nothing, which AgentLoop skips live too, so the
-                // bubble must not stand in for it: that bubble is "the action failed".
+                // Blank means the model wrote nothing, only a native call: this rebuild keeps no
+                // tool turns, so there is no call text to show, and the bubble must not stand in
+                // for it: that bubble is "the action failed".
                 (it.historyText ?: it.text).isNotBlank()
         }
         // Newest-first, so both budgets are spent on the turns nearest the next message.

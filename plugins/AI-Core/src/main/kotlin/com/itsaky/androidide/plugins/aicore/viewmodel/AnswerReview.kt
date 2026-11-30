@@ -22,8 +22,13 @@ internal object AnswerReview {
     /** A review not back by then is abandoned; the draft stands. */
     const val TIMEOUT_MS = 180_000L
 
-    /** Longest evidence sent; a run's web results can run past what is worth the tokens. */
+    /**
+     * Longest evidence sent, marker included; a run's web results can run past what is worth the
+     * tokens. When the entries do not fit, the oldest go (see [evidenceText]).
+     */
     const val EVIDENCE_CHARS = 60_000
+
+    private const val ENTRY_SEPARATOR = "\n\n"
 
     /** Fence that opens a code block; a reply holding one is what gets reviewed. */
     private const val FENCE = "```"
@@ -45,18 +50,49 @@ internal object AnswerReview {
         )
 
     /**
+     * The evidence the review is sent: [entries] in the order the calls ran, joined by blank
+     * lines. When they exceed [EVIDENCE_CHARS] the oldest whole entries are left out and a first
+     * line says how many, because the draft quotes the newest calls most and a cut at the end would
+     * strip exactly that. The newest entry is always kept, cut only if it alone exceeds the limit.
+     *
+     * @param entries what the run's tools returned, one call per entry, oldest first.
+     * @return the evidence text; empty when no entry has text.
+     */
+    fun evidenceText(entries: List<String>): String {
+        val texts = entries.map { it.trim() }.filter { it.isNotEmpty() }
+        if (texts.isEmpty()) return ""
+        fun size(from: Int): Int = (from until texts.size).sumOf { texts[it].length } +
+            ENTRY_SEPARATOR.length * (texts.size - from - 1)
+        if (size(0) <= EVIDENCE_CHARS) return texts.joinToString(ENTRY_SEPARATOR)
+        var first = 0
+        while (first < texts.size - 1 && markerFor(first).length + ENTRY_SEPARATOR.length + size(first) > EVIDENCE_CHARS) {
+            first++
+        }
+        val room = EVIDENCE_CHARS - markerFor(first).length - ENTRY_SEPARATOR.length
+        val kept = texts.subList(first, texts.size).toMutableList()
+        if (kept.size == 1 && kept[0].length > room) kept[0] = kept[0].take(room)
+        return markerFor(first) + ENTRY_SEPARATOR + kept.joinToString(ENTRY_SEPARATOR)
+    }
+
+    private fun markerFor(omitted: Int): String =
+        if (omitted == 1) "[1 earlier tool output was left out to fit.]"
+        else "[$omitted earlier tool outputs were left out to fit.]"
+
+    /**
      * @param config the loaded prompt config.
      * @param request what the user asked.
-     * @param evidence what the run's tools returned, one call per entry; empty when none ran.
+     * @param evidence what the run's tools returned, one call per entry, oldest first; empty when
+     *   none ran. See [evidenceText] for what is kept when it is long.
      * @param draft the answer to check.
      * @return the request's user turn, each part inserted verbatim.
      */
-    fun prompt(config: AgentPromptConfig, request: String, evidence: String, draft: String): String {
+    fun prompt(config: AgentPromptConfig, request: String, evidence: List<String>, draft: String): String {
+        val evidenceText = evidenceText(evidence)
         val values = mapOf(
             PromptVariables.ANSWER_REVIEW_NO_EVIDENCE to config.answerReview.noEvidence,
             PromptVariables.REQUEST to request.trim(),
-            PromptVariables.EVIDENCE to evidence.trim().take(EVIDENCE_CHARS),
-            PromptVariables.HAS_EVIDENCE to evidence.isNotBlank(),
+            PromptVariables.EVIDENCE to evidenceText,
+            PromptVariables.HAS_EVIDENCE to evidenceText.isNotEmpty(),
             PromptVariables.DRAFT to draft.trim(),
         )
         return PromptTemplateEngine.render(config.layout.answerReview, values)
@@ -88,8 +124,8 @@ internal object AnswerReview {
     fun problems(config: AgentPromptConfig): List<String> {
         val renders: List<() -> String> = listOf(
             { systemPrompt(config, "Monday, 1 January 2029, 09:00 (UTC, UTC+00:00)") },
-            { prompt(config, "q", "evidence", "draft") },
-            { prompt(config, "q", "", "draft") },
+            { prompt(config, "q", listOf("evidence"), "draft") },
+            { prompt(config, "q", emptyList(), "draft") },
         )
         return renders.mapNotNull { check ->
             try {

@@ -34,7 +34,7 @@ class AnswerReviewTest {
 
     @Test
     fun givenEvidence_whenBuildingTheTurn_thenRequestEvidenceAndDraftAreSentVerbatim() {
-        val turn = AnswerReview.prompt(shippedConfig, "Review {{this}}", "✓ web_search(query=q)\nKtor 3.6.0", draft)
+        val turn = AnswerReview.prompt(shippedConfig, "Review {{this}}", listOf("✓ web_search(query=q)\nKtor 3.6.0"), draft)
 
         assertEquals(
             "REQUEST:\nReview {{this}}\n\nEVIDENCE:\n✓ web_search(query=q)\nKtor 3.6.0\n\nDRAFT:\n$draft",
@@ -44,9 +44,44 @@ class AnswerReviewTest {
 
     @Test
     fun givenNoEvidence_whenBuildingTheTurn_thenTheReviewIsToldNothingWasChecked() {
-        val turn = AnswerReview.prompt(shippedConfig, "q", "  ", draft)
+        val turn = AnswerReview.prompt(shippedConfig, "q", listOf("  "), draft)
 
         assertTrue(turn.contains("EVIDENCE:\nNone. No tool ran"))
+    }
+
+    @Test
+    fun givenSeveralEntries_whenJoined_thenTheyKeepTheirOrderAndNothingIsMarked() {
+        assertEquals("first\n\nsecond", AnswerReview.evidenceText(listOf("first", " second ")))
+    }
+
+    @Test
+    fun givenMoreLargeEntriesThanFit_whenJoined_thenTheNewestSurvivesWholeAndAMarkerSaysWhatWentMissing() {
+        val entries = (1..10).map { "entry$it " + "x".repeat(12_000) } + ("newest " + "y".repeat(12_000))
+
+        val text = AnswerReview.evidenceText(entries)
+
+        assertTrue(text.length <= AnswerReview.EVIDENCE_CHARS)
+        assertTrue(text.endsWith(entries.last()))
+        assertTrue(text.startsWith("[") && text.lineSequence().first().contains("earlier tool outputs were left out"))
+        val kept = text.substringAfter("\n\n").split("\n\n")
+        assertEquals(entries.takeLast(kept.size), kept)
+        assertEquals("[${entries.size - kept.size} earlier tool outputs were left out to fit.]", text.lineSequence().first())
+    }
+
+    @Test
+    fun givenOneEntryLeftOut_whenJoined_thenTheMarkerIsSingular() {
+        val entries = listOf("a".repeat(30_000), "b".repeat(30_000))
+
+        val text = AnswerReview.evidenceText(entries)
+
+        assertTrue(text.startsWith("[1 earlier tool output was left out to fit.]\n\nb"))
+    }
+
+    @Test
+    fun givenOneEntryOverTheLimit_whenJoined_thenItIsCutToFit() {
+        val text = AnswerReview.evidenceText(listOf("z".repeat(AnswerReview.EVIDENCE_CHARS + 5)))
+
+        assertEquals(AnswerReview.EVIDENCE_CHARS, text.length)
     }
 
     @Test

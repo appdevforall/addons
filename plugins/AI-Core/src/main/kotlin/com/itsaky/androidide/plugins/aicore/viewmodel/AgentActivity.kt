@@ -71,7 +71,7 @@ object AgentActivity {
     /**
      * One call and its result, as the answer review reads them: unlike [logEntry], every tool keeps its output. The
      * review removes from a draft whatever its evidence does not hold, and given only "completed" it removed a rendered
-     * SQL template from the answer (ADFA-7340). Clipped as a web result is; the review caps the total.
+     * SQL template from the answer (ADFA-7340). Clipped as a web result is; [AnswerReview.evidenceText] caps the total, dropping the oldest entries.
      *
      * @param call the call that ran.
      * @param result what it returned.

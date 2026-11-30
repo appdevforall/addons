@@ -1,0 +1,175 @@
+package com.itsaky.androidide.plugins.aicore.viewmodel
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.itsaky.androidide.plugins.aicore.models.AgentState
+import com.itsaky.androidide.plugins.aicore.prompt.config.DirectoryPromptConfigSource
+import com.itsaky.androidide.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.SHIPPED_ROOT
+import com.itsaky.androidide.plugins.aicore.prompt.config.sharedPromptConfig
+import com.itsaky.androidide.plugins.services.LlmInferenceService
+import com.itsaky.androidide.plugins.services.LlmInferenceService.ChatMessage.Role
+import com.itsaky.androidide.plugins.services.SharedServices
+import io.mockk.every
+import io.mockk.mockk
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+private const val PROJECT_KEY = "a1b2c3d4e5f60718"
+private const val WAIT_MS = 5_000L
+private const val RESPOND_REPLY = """<tool_call>{"tool":"respond","args":{"message":"done"}}</tool_call>"""
+
+/**
+ * What [ChatViewModel] wires around the agent loop for a natively calling backend (ADFA-7340): the shipped call
+ * wording reaches the model's next turn, and the evidence the answer review reads lives exactly one run.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ChatViewModelBareCallTest {
+
+    private lateinit var context: Context
+    private val stored = ConcurrentHashMap<String, String>()
+    private val configScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val viewModels = mutableListOf<ChatViewModel>()
+    private val sentHistories = CopyOnWriteArrayList<List<LlmInferenceService.ChatMessage>>()
+
+    /** The size of the run's evidence as each model turn started, in order. */
+    private val evidenceSizes = CopyOnWriteArrayList<Int>()
+    private val generated = AtomicInteger()
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        SharedServices.clear()
+        context = mockk(relaxed = true)
+        val prefs = mockk<SharedPreferences>(relaxed = true)
+        val editor = mockk<SharedPreferences.Editor>(relaxed = true)
+        every { context.getSharedPreferences(any(), any()) } returns prefs
+        every { prefs.getString(any(), any()) } answers { stored[firstArg<String>()] ?: secondArg<String?>() }
+        every { prefs.edit() } returns editor
+        every { editor.putString(any(), any()) } answers {
+            val value = secondArg<String?>()
+            if (value == null) stored.remove(firstArg<String>()) else stored[firstArg()] = value
+            editor
+        }
+        runBlocking { sharedPromptConfig.preload(configScope, DirectoryPromptConfigSource(SHIPPED_ROOT)).await() }
+    }
+
+    @After
+    fun tearDown() {
+        clearAndAwait(viewModels)
+        SharedServices.clear()
+        Dispatchers.resetMain()
+        sharedPromptConfig.clear()
+        configScope.cancel()
+    }
+
+    @Test
+    fun givenANativeCallWithNoProse_whenTheRunContinues_thenTheNextTurnSeesTheShippedCallWording() {
+        val viewModel = newViewModel()
+
+        send(viewModel, "read a.kt")
+
+        // Turn 2's history: the prompt, then the model's own call in the shipped words. The results are the
+        // turn's prompt, which the service takes apart from the history.
+        val second = sentHistories[1]
+        assertEquals(listOf(Role.USER, Role.ASSISTANT), second.map { it.role })
+        assertEquals("Calling no_such_tool with path=a.kt.", second[1].content)
+    }
+
+    @Test
+    fun givenAToolRan_whenTheNextTurnStarts_thenItsOutputIsEvidenceAndItIsGoneWhenTheRunFinishes() {
+        val viewModel = newViewModel()
+
+        send(viewModel, "read a.kt")
+
+        assertEquals(listOf(0, 1), evidenceSizes.toList())
+        assertEquals(0, evidenceOf(viewModel).size)
+    }
+
+    @Test
+    fun givenARunThatRanATool_whenANewRunStarts_thenItsFirstTurnHasNoEvidence() {
+        val viewModel = newViewModel()
+        send(viewModel, "read a.kt")
+        evidenceSizes.clear()
+
+        send(viewModel, "again")
+
+        assertEquals(0, evidenceSizes.first())
+        assertTrue(evidenceOf(viewModel).isEmpty())
+    }
+
+    private fun evidenceOf(viewModel: ChatViewModel): List<*> {
+        val field = ChatViewModel::class.java.getDeclaredField("runEvidence").apply { isAccessible = true }
+        return field.get(viewModel) as List<*>
+    }
+
+    /** Sends [text] and waits for its run to finish. */
+    private fun send(viewModel: ChatViewModel, text: String) {
+        generated.set(0)
+        val turns = sentHistories.size
+        awaitCondition { viewModel.sendMessage(text) }
+        awaitCondition { sentHistories.size >= turns + 2 && viewModel.agentState.value !is AgentState.Processing }
+        awaitCondition { viewModel.canChangePrompts.value || viewModel.agentState.value is AgentState.Error }
+    }
+
+    /**
+     * A ViewModel whose backend answers each run's first turn with a native call that wrote no prose, and
+     * its second with the terminal tool. The tool does not exist, so the call fails; that is still a result.
+     */
+    private fun newViewModel(): ChatViewModel {
+        val backend = mockk<LlmInferenceService.ContextWindowReportingBackend>(relaxed = true)
+        every { backend.id } returns "claude"
+        every { backend.name } returns "claude"
+        every { backend.isAvailable } returns true
+        every { backend.contextWindowTokens } returns 200_000
+        val service = mockk<LlmInferenceService>(relaxed = true)
+        every { service.availableBackends } returns listOf(backend)
+        every { service.getBackend(any()) } returns backend
+        every { service.generateCompletion(any(), any()) } returns
+            CompletableFuture.completedFuture(LlmInferenceService.LlmResponse.failure("no titles"))
+        every { service.generateStreamingWithTools(any(), any(), any(), any(), any()) } answers {
+            sentHistories += arg<List<LlmInferenceService.ChatMessage>>(1).toList()
+            evidenceSizes += evidenceSize()
+            val callback = arg<LlmInferenceService.ToolStreamCallback>(4)
+            if (generated.getAndIncrement() == 0) {
+                callback.onToolCall(LlmInferenceService.ToolCallRequest("id1", "no_such_tool", mapOf("path" to "a.kt")))
+                callback.onComplete(LlmInferenceService.LlmResponse.success("", 4, 10))
+            } else {
+                callback.onComplete(LlmInferenceService.LlmResponse.success(RESPOND_REPLY, 4, 10))
+            }
+        }
+        SharedServices.register(LlmInferenceService::class.java, service)
+        return ChatViewModel { null }.apply {
+            initializeStorage(context, PROJECT_KEY)
+            checkBackendAvailability()
+            awaitCondition { isBackendAvailable.value }
+        }.also(viewModels::add).also { current = it }
+    }
+
+    private var current: ChatViewModel? = null
+
+    private fun evidenceSize(): Int = current?.let { evidenceOf(it).size } ?: 0
+
+    private fun awaitCondition(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        while (!condition()) {
+            check(System.currentTimeMillis() < deadline) { "condition not met within ${WAIT_MS}ms" }
+            Thread.sleep(10)
+        }
+    }
+}

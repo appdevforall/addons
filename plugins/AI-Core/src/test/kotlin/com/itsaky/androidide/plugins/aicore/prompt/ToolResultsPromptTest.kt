@@ -256,4 +256,31 @@ class ToolResultsPromptTest {
         assertFalse(text.contains("\n"))
         assertTrue(text, text.length < 140)
     }
+
+    @Test
+    fun givenMoreCallsThanTheLimit_whenWorded_thenTheRestAreCounted() {
+        val calls = (1..13).map { ToolCall("tool$it", emptyMap()) }
+
+        val text = ToolResultsPrompt.renderBareCall(shippedConfig, calls)
+
+        assertEquals("Calling " + (1..10).joinToString("; ") { "tool$it" } + "; and 3 more.", text)
+    }
+
+    @Test
+    fun givenMoreArgumentsThanTheLimit_whenWorded_thenTheRestAreCounted() {
+        val args = (1..12).associate { "k$it" to "v$it" }
+
+        val text = ToolResultsPrompt.renderBareCall(shippedConfig, listOf(ToolCall("t", args)))
+
+        assertEquals("Calling t with " + (1..10).joinToString(", ") { "k$it=v$it" } + ", and 2 more.", text)
+    }
+
+    @Test
+    fun givenAValueWhoseCutFallsInASurrogatePair_whenWorded_thenThePairIsNotSplit() {
+        val emoji = "\uD83D\uDE00"
+
+        val text = ToolResultsPrompt.renderBareCall(shippedConfig, listOf(ToolCall("t", mapOf("v" to emoji.repeat(61)))))
+
+        assertEquals("Calling t with v=" + emoji.repeat(60) + "....", text)
+    }
 }
