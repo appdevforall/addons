@@ -28,6 +28,9 @@ object Help {
     const val RESULT = "sqliteexplorer.result"
     const val CELL = "sqliteexplorer.cell"
     const val PAGING = "sqliteexplorer.paging"
+    const val REFRESH = "sqliteexplorer.refresh"
+    const val SWITCH_APP = "sqliteexplorer.switchapp"
+    const val COLUMN = "sqliteexplorer.column"
 
     private val more = listOf(PluginTooltipButton(description = "About SQLite Explorer", uri = "index.html", order = 0))
 
@@ -88,5 +91,16 @@ object Help {
         ),
         entry(CELL, "Tap a value to see all of it.", "<p>A BLOB is shown as hexadecimal, with its full size.</p>"),
         entry(PAGING, "Move between pages of rows.", "<p>Each page holds up to 100 rows.</p>"),
+        entry(REFRESH, "Read the list of the app's open databases again.", "<p>A database the app opened since the list was read appears after a refresh.</p>"),
+        entry(
+            SWITCH_APP,
+            "Choose another app of the open project.",
+            "<p>Forgets the remembered app and connects again. A project with several apps that have reported a debugger asks which one.</p>",
+        ),
+        entry(
+            COLUMN,
+            "A column of the result, with its declared type under its name.",
+            "<p>The type is empty for an expression. SQLite stores each value by its own type, so a value can differ from the declared one.</p>",
+        ),
     )
 }

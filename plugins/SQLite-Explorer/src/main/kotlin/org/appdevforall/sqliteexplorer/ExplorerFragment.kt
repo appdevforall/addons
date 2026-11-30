@@ -64,7 +64,12 @@ private sealed class Page {
     class Rows(val database: Database, val title: String, val sql: String, val offset: Long = 0, val earlier: List<Long> = emptyList()) : Page()
 
     class Text(val title: String, val body: String, val monospace: Boolean) : Page()
+
+    /** Stats or an integrity check: its own page, so it never cancels the database page's schema load. */
+    class Report(val database: Database, val kind: ReportKind) : Page()
 }
+
+private enum class ReportKind { STATS, QUICK_CHECK, FULL_CHECK }
 
 /** What the screen shows. It outlives the Fragment, so recreation (a font-scale change, a rotation) keeps the page. */
 private object ScreenState {
@@ -100,9 +105,10 @@ class ExplorerFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(24))
             addView(backButton, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            // Below the content: shown above it, they pushed every button down while a page loaded, then vanished.
+            addView(content)
             addView(spinner)
             addView(status)
-            addView(content)
         }
         return ScrollView(ctx).apply {
             isFillViewport = true
@@ -162,6 +168,7 @@ class ExplorerFragment : Fragment() {
             is Page.Query -> showQuery(page.database)
             is Page.Rows -> showRows(page)
             is Page.Text -> showText(page)
+            is Page.Report -> showReport(page)
         }
     }
 
@@ -267,8 +274,8 @@ class ExplorerFragment : Fragment() {
                     content.addView(text(ctx, "${database.name} (not available)", 16f, tooltip = Help.UNAVAILABLE))
                 }
             }
-            content.addView(button(ctx, "Refresh", Help.DATABASES) { show() })
-            content.addView(button(ctx, "Switch app", Help.APP) {
+            content.addView(button(ctx, "Refresh", Help.REFRESH) { show() })
+            content.addView(button(ctx, "Switch app", Help.SWITCH_APP) {
                 prefs().edit().remove(PREF_APP).apply()
                 reconnect()
             })
@@ -280,9 +287,9 @@ class ExplorerFragment : Fragment() {
         content.addView(heading(ctx, database.name, Help.DATABASES))
         content.addView(text(ctx, database.path, 13f, tooltip = Help.DATABASES))
         content.addView(button(ctx, "Query", Help.QUERY) { push(Page.Query(database)) })
-        content.addView(button(ctx, "Stats", Help.STATS) { loadStats(database) })
-        content.addView(button(ctx, "Quick integrity check", Help.INTEGRITY) { loadIntegrity(database, full = false) })
-        content.addView(button(ctx, "Full integrity check", Help.INTEGRITY) { loadIntegrity(database, full = true) })
+        content.addView(button(ctx, "Stats", Help.STATS) { push(Page.Report(database, ReportKind.STATS)) })
+        content.addView(button(ctx, "Quick integrity check", Help.INTEGRITY) { push(Page.Report(database, ReportKind.QUICK_CHECK)) })
+        content.addView(button(ctx, "Full integrity check", Help.INTEGRITY) { push(Page.Report(database, ReportKind.FULL_CHECK)) })
         load("Reading the schema...", { connected(it).schema(database.path) }) { schema -> addSchema(ctx, database, schema) }
     }
 
@@ -315,7 +322,18 @@ class ExplorerFragment : Fragment() {
         if (schema.truncated) content.addView(text(ctx, "The schema is too large to show in full: some entries or statements are cut.", 14f, tooltip = Help.SCHEMA_SQL))
     }
 
+    private fun showReport(page: Page.Report) {
+        val database = page.database
+        when (page.kind) {
+            ReportKind.STATS -> loadStats(database)
+            ReportKind.QUICK_CHECK -> loadIntegrity(database, full = false)
+            ReportKind.FULL_CHECK -> loadIntegrity(database, full = true)
+        }
+    }
+
     private fun loadStats(database: Database) {
+        val ctx = requireContext()
+        content.addView(heading(ctx, "Stats of ${database.name}", Help.STATS))
         load("Reading the stats...", { connected(it).stats(database.path) }) { stats ->
             val lines = ArrayList<String>()
             stats.sizeBytes?.let { lines += "Size: ${size(it)}" }
@@ -327,15 +345,17 @@ class ExplorerFragment : Fragment() {
                 counts.forEach { (table, n) -> lines += "  $table: $n" }
             }
             stats.rowCountsSkipped?.let { lines += ""; lines += it }
-            push(Page.Text("Stats of ${database.name}", lines.joinToString("\n"), monospace = false))
+            addBody(ctx, lines.joinToString("\n"), monospace = false)
         }
     }
 
     private fun loadIntegrity(database: Database, full: Boolean) {
+        val ctx = requireContext()
+        content.addView(heading(ctx, "${if (full) "Full" else "Quick"} check of ${database.name}", Help.INTEGRITY))
         load(if (full) "Running the full check. On a large database this takes a while..." else "Running the quick check...", { connected(it).integrity(database.path, full) }) { report ->
             val verdict = if (report.ok) "No problems found." else "Problems found:"
             val body = if (report.ok) verdict else verdict + "\n\n" + report.messages.joinToString("\n")
-            push(Page.Text("${if (full) "Full" else "Quick"} check of ${database.name}", body, monospace = !report.ok))
+            addBody(ctx, body, monospace = !report.ok)
         }
     }
 
@@ -363,7 +383,6 @@ class ExplorerFragment : Fragment() {
                     }
                 },
             )
-            withTooltip(this, Help.QUERY, consume = false)
         }
         content.addView(text(ctx, "One SQL statement", 14f, tooltip = Help.QUERY).apply { labelFor = field.id })
         content.addView(field)
@@ -396,7 +415,7 @@ class ExplorerFragment : Fragment() {
         content.addView(text(ctx, range, 14f, tooltip = Help.PAGING))
         content.addView(HorizontalScrollView(ctx).apply { addView(table(ctx, result)) })
         if (result.truncatedCells > 0) {
-            content.addView(text(ctx, (if (result.truncatedCells == 1) "1 value is" else "${result.truncatedCells} values are") + " cut at the server's limit; they end in an ellipsis.", 14f, tooltip = Help.RESULT))
+            content.addView(text(ctx, if (result.truncatedCells == 1) "1 value is cut at the server's limit; it ends in an ellipsis." else "${result.truncatedCells} values are cut at the server's limit; they end in an ellipsis.", 14f, tooltip = Help.RESULT))
         }
         val paging = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         page.earlier.lastOrNull()?.let { previous ->
@@ -413,7 +432,7 @@ class ExplorerFragment : Fragment() {
         val header = TableRow(ctx)
         result.columns.forEachIndexed { i, name ->
             val type = result.columnTypes.getOrNull(i)
-            header.addView(cellView(ctx, if (type.isNullOrEmpty()) name else "$name\n$type", bold = true).apply { withTooltip(this, Help.RESULT) })
+            header.addView(cellView(ctx, if (type.isNullOrEmpty()) name else "$name\n$type", bold = true).apply { withTooltip(this, Help.COLUMN) })
         }
         table.addView(header)
         result.rows.forEach { row ->
@@ -445,10 +464,18 @@ class ExplorerFragment : Fragment() {
     private fun showText(page: Page.Text) {
         val ctx = requireContext()
         content.addView(heading(ctx, page.title, Help.RESULT))
+        addBody(ctx, page.body, page.monospace)
+    }
+
+    /**
+     * Selectable text with no tooltip of its own: a long-press selects, and a tooltip would cover the selection menu.
+     * The page's heading carries the help.
+     */
+    private fun addBody(ctx: Context, body: String, monospace: Boolean) {
         content.addView(
-            text(ctx, page.body, 15f, tooltip = Help.RESULT, consume = false).apply {
+            text(ctx, body, 15f).apply {
                 setTextIsSelectable(true)
-                if (page.monospace) typeface = Typeface.MONOSPACE
+                if (monospace) typeface = Typeface.MONOSPACE
             },
         )
     }
@@ -463,12 +490,12 @@ class ExplorerFragment : Fragment() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun text(ctx: Context, content: String, sp: Float, bold: Boolean = false, tooltip: String? = null, consume: Boolean = true) = TextView(ctx).apply {
+    private fun text(ctx: Context, content: String, sp: Float, bold: Boolean = false, tooltip: String? = null) = TextView(ctx).apply {
         text = content
         setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
         if (bold) setTypeface(typeface, Typeface.BOLD)
         setPadding(0, dp(4), 0, dp(4))
-        if (tooltip != null) withTooltip(this, tooltip, consume)
+        if (tooltip != null) withTooltip(this, tooltip)
     }
 
     private fun heading(ctx: Context, content: String, tooltip: String) =
@@ -495,11 +522,11 @@ class ExplorerFragment : Fragment() {
         setBackgroundResource(android.R.drawable.editbox_background)
     }
 
-    /** Long-press shows the tooltip. [consume] false lets the press carry on to the view's own long-press. */
-    private fun withTooltip(view: View, tag: String, consume: Boolean = true) {
+    /** Long-press shows the tooltip. */
+    private fun withTooltip(view: View, tag: String) {
         view.setOnLongClickListener { v ->
             SqliteExplorerPlugin.tooltips()?.showTooltip(v, Help.CATEGORY, tag)
-            consume
+            true
         }
     }
 
