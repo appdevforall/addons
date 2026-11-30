@@ -80,6 +80,9 @@ private enum class ReportKind { STATS, QUICK_CHECK, FULL_CHECK }
 private object ScreenState {
     val stack = ArrayList<Page>()
     var queryText = ""
+
+    /** A connection check that hasn't finished. A recreation cancels it, so the recreated screen runs it again. */
+    var checkPending = false
 }
 
 class ExplorerFragment : Fragment() {
@@ -133,13 +136,15 @@ class ExplorerFragment : Fragment() {
             stack += if (Connection.explorer != null) Page.Databases else Page.Connect
         }
         val endpoint = Connection.endpoint
-        if (savedInstanceState == null && endpoint != null) {
-            // Opened anew, not recreated: the connection may belong to a project that is no longer open, or to an app
+        if (savedInstanceState == null && endpoint != null) ScreenState.checkPending = true
+        if (ScreenState.checkPending && endpoint != null) {
+            // Opened anew, or recreated before an earlier check finished: the connection may belong to a project that is no longer open, or to an app
             // that restarted with a new port and token. Code on the Go lists only the open project's apps, so keep
             // the connection only if it is still among them.
             backButton.visibility = View.GONE
             // A failed lookup counts as a mismatch: the Connect page then reports it and offers to try again.
             load("Checking the app...", { runCatching { Connection.endpoints() }.getOrDefault(emptyList()) }) { endpoints ->
+                ScreenState.checkPending = false
                 if (endpoints.any { it.applicationId == endpoint.applicationId && it.port == endpoint.port && it.token == endpoint.token }) {
                     show()
                 } else {
@@ -246,6 +251,7 @@ class ExplorerFragment : Fragment() {
     private fun connected(explorer: Explorer?): Explorer = explorer ?: throw McpException("Not connected to the app.")
 
     private fun reconnect() {
+        ScreenState.checkPending = false
         Connection.forget()
         stack.clear()
         stack += Page.Connect
