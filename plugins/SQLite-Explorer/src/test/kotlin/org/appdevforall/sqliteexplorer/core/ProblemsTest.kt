@@ -22,6 +22,10 @@ class ProblemsTest {
         assertFalse(old.reconnect)
 
         assertFalse(Problems.describe(SecurityException()).reconnect)
+
+        val disabled = Problems.describe(IllegalStateException("SQLite Explorer is disabled."))
+        assertEquals("SQLite Explorer is disabled.", disabled.message)
+        assertFalse(disabled.reconnect)
     }
 
     @Test

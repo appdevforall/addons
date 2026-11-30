@@ -25,6 +25,9 @@ object Problems {
             is McpException -> Problem(e.message.orEmpty(), reconnect = true)
             is SecurityException ->
                 Problem("SQLite Explorer lacks the debugger.endpoints permission. Reinstall the plugin.", reconnect = false)
+            // The plugin is disabled, not loaded, or Code on the Go is too old: reconnecting runs the same lookup and
+            // fails the same way. A cancelled read is retried with the Connect button, which stays on the page.
+            is IllegalStateException -> Problem(e.message ?: e.javaClass.simpleName, reconnect = false)
             else -> Problem(e.message ?: e.javaClass.simpleName, reconnect = true)
         }
 
