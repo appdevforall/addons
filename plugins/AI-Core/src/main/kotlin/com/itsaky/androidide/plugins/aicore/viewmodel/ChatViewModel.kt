@@ -361,7 +361,7 @@ class ChatViewModel(
      * keeps, every tool's output is here: the review removes what the evidence does not hold (ADFA-7340). Main thread
      * only.
      */
-    private val runEvidence = mutableListOf<String>()
+    private val runEvidence = mutableListOf<AnswerReview.Evidence>()
 
     /**
      * A reply of this run that holds code, for [reviewAnswer] to check once the run is done.
@@ -938,7 +938,10 @@ class ChatViewModel(
             results.forEachIndexed { index, result ->
                 toolCalls.getOrNull(index)?.let {
                     runToolLog += AgentActivity.logEntry(it, result)
-                    runEvidence += AgentActivity.evidenceEntry(it, result)
+                    runEvidence += AnswerReview.Evidence(
+                        AgentActivity.evidenceEntry(it, result),
+                        AgentActivity.keepsFullOutput(it, result),
+                    )
                 }
             }
             activityMessageId?.let { id ->

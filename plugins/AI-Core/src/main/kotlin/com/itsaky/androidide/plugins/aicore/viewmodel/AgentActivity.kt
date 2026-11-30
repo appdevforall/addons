@@ -66,12 +66,23 @@ object AgentActivity {
      * @return the entry, its first line naming the call and its arguments.
      */
     fun logEntry(call: ToolCall, result: ToolResult): String =
-        entry(call, result, keepOutput = call.name in WebAccess.TOOL_NAMES || !result.success)
+        entry(call, result, keepOutput = keepsFullOutput(call, result))
+
+    /**
+     * Whether a result's output is kept in full by [logEntry]: a web tool's, which holds the facts an answer is
+     * checked against, and a failure's, which says what went wrong. The answer review keeps these over a project
+     * tool's output when its evidence must be cut (see [AnswerReview.evidenceText]).
+     *
+     * @param call the call that ran.
+     * @param result what it returned.
+     */
+    fun keepsFullOutput(call: ToolCall, result: ToolResult): Boolean =
+        call.name in WebAccess.TOOL_NAMES || !result.success
 
     /**
      * One call and its result, as the answer review reads them: unlike [logEntry], every tool keeps its output. The
      * review removes from a draft whatever its evidence does not hold, and given only "completed" it removed a rendered
-     * SQL template from the answer (ADFA-7340). Clipped as a web result is; [AnswerReview.evidenceText] caps the total, dropping the oldest entries.
+     * SQL template from the answer (ADFA-7340). Clipped as a web result is; [AnswerReview.evidenceText] caps the total, dropping the oldest project outputs first.
      *
      * @param call the call that ran.
      * @param result what it returned.

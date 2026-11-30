@@ -131,7 +131,7 @@ class ChatViewModelBareCallTest {
         // seeding it is the only way to see the start-of-run clear on its own.
         val viewModel = newViewModel()
         @Suppress("UNCHECKED_CAST")
-        (evidenceOf(viewModel) as MutableList<String>).add("stale")
+        (evidenceOf(viewModel) as MutableList<AnswerReview.Evidence>).add(AnswerReview.Evidence("stale"))
 
         send(viewModel, "read a.kt")
 

@@ -50,47 +50,62 @@ internal object AnswerReview {
         )
 
     /**
-     * The evidence the review is sent: [entries] in the order the calls ran, joined by blank
-     * lines. When they exceed [EVIDENCE_CHARS] the oldest whole entries are left out and a first
-     * line says how many, because the draft quotes the newest calls most and a cut at the end would
-     * strip exactly that. The newest entry is always kept, cut (and the first line says so) only if it alone exceeds the limit.
+     * One tool call's entry in the review's evidence.
+     *
+     * @property text the entry, as [AgentActivity.evidenceEntry] words it.
+     * @property keep whether [evidenceText] drops it last: a web tool's output or a failure's
+     *   ([AgentActivity.keepsFullOutput]), not a project tool's.
+     */
+    data class Evidence(val text: String, val keep: Boolean = false)
+
+    /**
+     * The evidence the review is sent: [entries] in the order the calls ran, joined by blank lines.
+     * When they exceed [EVIDENCE_CHARS], whole entries are left out and a first line says how many.
+     * The oldest project outputs go first, so a web result the draft's facts rest on outlasts the files
+     * read after it; only when nothing else is left do the oldest [Evidence.keep] entries go. The last
+     * entry that remains is cut, and the first line says so, only if it alone exceeds the limit.
      * Evidence that fits has no marker.
      *
      * @param entries what the run's tools returned, one call per entry, oldest first.
      * @return the evidence text; empty when no entry has text.
      */
-    fun evidenceText(entries: List<String>): String {
-        val texts = entries.map { it.trim() }.filter { it.isNotEmpty() }
-        if (texts.isEmpty()) return ""
-        fun size(from: Int): Int = (from until texts.size).sumOf { texts[it].length } +
-            ENTRY_SEPARATOR.length * (texts.size - from - 1)
-        if (size(0) <= EVIDENCE_CHARS) return texts.joinToString(ENTRY_SEPARATOR)
-        var first = 0
-        while (first < texts.size - 1 && markerFor(first, false).length + ENTRY_SEPARATOR.length + size(first) > EVIDENCE_CHARS) {
-            first++
+    fun evidenceText(entries: List<Evidence>): String {
+        val all = entries.map { Evidence(it.text.trim(), it.keep) }.filter { it.text.isNotEmpty() }
+        if (all.isEmpty()) return ""
+        fun size(indices: List<Int>): Int = indices.sumOf { all[it].text.length } +
+            ENTRY_SEPARATOR.length * (indices.size - 1)
+        var kept = all.indices.toList()
+        if (size(kept) <= EVIDENCE_CHARS) return all.joinToString(ENTRY_SEPARATOR) { it.text }
+        val dropOrder = all.indices.filter { !all[it].keep } + all.indices.filter { all[it].keep }
+        var dropped = 0
+        while (kept.size > 1 &&
+            markerFor(dropped, false).length + ENTRY_SEPARATOR.length + size(kept) > EVIDENCE_CHARS
+        ) {
+            kept = kept - dropOrder[dropped]
+            dropped++
         }
-        val kept = texts.subList(first, texts.size).toMutableList()
-        val needsCut = kept.size == 1 &&
-            (if (first == 0) 0 else markerFor(first, false).length + ENTRY_SEPARATOR.length) + kept[0].length > EVIDENCE_CHARS
+        val texts = kept.map { all[it].text }.toMutableList()
+        val needsCut = texts.size == 1 &&
+            (if (dropped == 0) 0 else markerFor(dropped, false).length + ENTRY_SEPARATOR.length) +
+            texts[0].length > EVIDENCE_CHARS
         if (needsCut) {
-            val room = EVIDENCE_CHARS - markerFor(first, true).length - ENTRY_SEPARATOR.length
-            kept[0] = kept[0].take(room)
+            texts[0] = texts[0].take(EVIDENCE_CHARS - markerFor(dropped, true).length - ENTRY_SEPARATOR.length)
         }
-        val marker = if (first == 0 && !needsCut) null else markerFor(first, needsCut)
-        return listOfNotNull(marker).plus(kept).joinToString(ENTRY_SEPARATOR)
+        val marker = if (dropped == 0 && !needsCut) null else markerFor(dropped, needsCut)
+        return listOfNotNull(marker).plus(texts).joinToString(ENTRY_SEPARATOR)
     }
 
-    /** The line that opens evidence that was shortened: [omitted] whole outputs left out, and the newest [cut]. */
+    /** The line that opens evidence that was shortened: [omitted] whole outputs left out, and the last one kept [cut]. */
     private fun markerFor(omitted: Int, cut: Boolean): String {
         val left = when (omitted) {
             0 -> null
-            1 -> "1 earlier tool output was left out"
-            else -> "$omitted earlier tool outputs were left out"
+            1 -> "1 tool output was left out"
+            else -> "$omitted tool outputs were left out"
         }
         return when {
-            left != null && cut -> "[$left and the newest output was cut to fit.]"
+            left != null && cut -> "[$left and the one kept was cut to fit.]"
             left != null -> "[$left to fit.]"
-            else -> "[The newest tool output was cut to fit.]"
+            else -> "[The tool output was cut to fit.]"
         }
     }
 
@@ -102,7 +117,7 @@ internal object AnswerReview {
      * @param draft the answer to check.
      * @return the request's user turn, each part inserted verbatim.
      */
-    fun prompt(config: AgentPromptConfig, request: String, evidence: List<String>, draft: String): String {
+    fun prompt(config: AgentPromptConfig, request: String, evidence: List<Evidence>, draft: String): String {
         val evidenceText = evidenceText(evidence)
         val values = mapOf(
             PromptVariables.ANSWER_REVIEW_NO_EVIDENCE to config.answerReview.noEvidence,
@@ -156,7 +171,7 @@ internal object AnswerReview {
     fun problems(config: AgentPromptConfig): List<String> {
         val renders: List<() -> String> = listOf(
             { systemPrompt(config, "Monday, 1 January 2029, 09:00 (UTC, UTC+00:00)") },
-            { prompt(config, "q", listOf("evidence"), "draft") },
+            { prompt(config, "q", listOf(Evidence("evidence")), "draft") },
             { prompt(config, "q", emptyList(), "draft") },
         )
         return renders.mapNotNull { check ->
