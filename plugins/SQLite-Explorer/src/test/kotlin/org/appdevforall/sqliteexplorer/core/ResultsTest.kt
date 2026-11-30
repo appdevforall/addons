@@ -55,7 +55,8 @@ class ResultsTest {
         assertEquals("2.5", second[2].display)
         assertTrue((second[4] as Cell.Text).truncated)
         assertTrue((second[5] as Cell.Blob).truncated)
-        assertEquals("BLOB, 4096 bytes: abcd...", second[5].display)
+        // The server sends a cut BLOB's cut size, so the whole value is only known to be larger.
+        assertEquals("BLOB, over 4096 bytes: abcd...", second[5].display)
         assertFalse(QueryPage.parse(page).rows[0][4].truncated)
     }
 

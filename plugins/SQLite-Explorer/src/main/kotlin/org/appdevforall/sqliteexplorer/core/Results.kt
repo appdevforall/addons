@@ -63,9 +63,14 @@ sealed class Cell {
         override val display get() = value
     }
 
-    /** A BLOB: [hex] holds at most the server's limit, [bytes] is the whole value's size. */
+    /**
+     * A BLOB: [hex] holds at most the server's limit, and [bytes] is the size of what was sent. For a [truncated] BLOB
+     * that is the cut copy's size, not the whole value's: the server doesn't send the full length.
+     */
     class Blob(val hex: String, val bytes: Long, override val truncated: Boolean) : Cell() {
-        override val display get() = "BLOB, $bytes bytes" + if (hex.isEmpty()) "" else ": " + hex.take(PREVIEW_HEX_CHARS) + if (hex.length > PREVIEW_HEX_CHARS || truncated) "..." else ""
+        val size get() = if (truncated) "over $bytes bytes" else "$bytes bytes"
+
+        override val display get() = "BLOB, $size" + if (hex.isEmpty()) "" else ": " + hex.take(PREVIEW_HEX_CHARS) + if (hex.length > PREVIEW_HEX_CHARS || truncated) "..." else ""
     }
 
     companion object {

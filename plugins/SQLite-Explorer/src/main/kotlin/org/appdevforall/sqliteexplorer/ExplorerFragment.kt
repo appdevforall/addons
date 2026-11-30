@@ -132,6 +132,22 @@ class ExplorerFragment : Fragment() {
             stack.clear()
             stack += if (Connection.explorer != null) Page.Databases else Page.Connect
         }
+        val endpoint = Connection.endpoint
+        if (savedInstanceState == null && endpoint != null) {
+            // Opened anew, not recreated: the connection may belong to a project that is no longer open, or to an app
+            // that restarted with a new port and token. Code on the Go lists only the open project's apps, so keep
+            // the connection only if it is still among them.
+            backButton.visibility = View.GONE
+            // A failed lookup counts as a mismatch: the Connect page then reports it and offers to try again.
+            load("Checking the app...", { runCatching { Connection.endpoints() }.getOrDefault(emptyList()) }) { endpoints ->
+                if (endpoints.any { it.applicationId == endpoint.applicationId && it.port == endpoint.port && it.token == endpoint.token }) {
+                    show()
+                } else {
+                    reconnect()
+                }
+            }
+            return
+        }
         show()
     }
 
@@ -499,7 +515,7 @@ class ExplorerFragment : Fragment() {
     private fun showCell(column: String, cell: Cell) {
         val body =
             when (cell) {
-                is Cell.Blob -> "BLOB, ${cell.bytes} bytes${if (cell.truncated) ", first ${cell.hex.length / 2} shown" else ""}\n\n" + cell.hex.chunked(2).chunked(16).joinToString("\n") { it.joinToString(" ") }
+                is Cell.Blob -> "BLOB, ${cell.size}${if (cell.truncated) ", first ${cell.hex.length / 2} shown" else ""}\n\n" + cell.hex.chunked(2).chunked(16).joinToString("\n") { it.joinToString(" ") }
                 is Cell.Text -> cell.value + if (cell.truncated) "\n\n(Cut at the server's limit of 4 KiB.)" else ""
                 else -> cell.display
             }
