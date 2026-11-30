@@ -100,11 +100,19 @@ class McpClient(
             200, 202 -> Unit
             401 -> throw TokenRejectedException()
             404 -> if (sessionId != null) throw SessionExpiredException() else throw McpException("The app's server has no MCP endpoint here.")
-            else -> throw McpException("The app's server answered HTTP ${reply.status}${reply.body.take(200).let { if (it.isBlank()) "" else ": $it" }}")
+            else -> throw McpException("The app's server answered HTTP ${reply.status}${httpErrorDetail(reply.body).let { if (it.isBlank()) "" else ": $it" }}")
         }
         reply.sessionId?.let { sessionId = it }
         return reply
     }
+
+    /** A JSON-RPC error's message when the body holds one, else the start of the body as sent. */
+    private fun httpErrorDetail(body: String): String =
+        try {
+            JSONObject(body).optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
+        } catch (e: org.json.JSONException) {
+            null
+        } ?: body.take(200)
 
     private fun toolResult(name: String, result: JSONObject): JSONObject {
         if (result.optBoolean("isError", false)) {

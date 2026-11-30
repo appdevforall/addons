@@ -42,6 +42,7 @@ import org.appdevforall.sqliteexplorer.core.Problems
 import org.appdevforall.sqliteexplorer.core.QueryPage
 import org.appdevforall.sqliteexplorer.core.Schema
 import org.appdevforall.sqliteexplorer.core.Sql
+import org.appdevforall.sqliteexplorer.core.UnreachableException
 
 /**
  * The SQLite Explorer screen. Views are built in code, so there is no layout to inflate against the host's
@@ -66,7 +67,11 @@ private sealed class Page {
     class Text(val title: String, val body: String, val monospace: Boolean) : Page()
 
     /** Stats or an integrity check: its own page, so it never cancels the database page's schema load. */
-    class Report(val database: Database, val kind: ReportKind) : Page()
+    class Report(val database: Database, val kind: ReportKind) : Page() {
+        /** The finished result, kept so a recreation shows it instead of running the check again. */
+        var body: String? = null
+        var monospace = false
+    }
 }
 
 private enum class ReportKind { STATS, QUICK_CHECK, FULL_CHECK }
@@ -81,6 +86,9 @@ class ExplorerFragment : Fragment() {
     private val stack get() = ScreenState.stack
     private var scope: CoroutineScope? = null
     private var running: Job? = null
+
+    /** The last failure's message and buttons, removed before the next load so they don't pile up. */
+    private val problemViews = ArrayList<View>()
     private lateinit var content: LinearLayout
     private lateinit var status: TextView
     private lateinit var spinner: ProgressBar
@@ -159,6 +167,7 @@ class ExplorerFragment : Fragment() {
         spinner.visibility = View.GONE
         status.text = ""
         content.removeAllViews()
+        problemViews.clear()
         backButton.visibility = if (stack.size > 1) View.VISIBLE else View.GONE
         back.isEnabled = stack.size > 1
         when (val page = stack.last()) {
@@ -179,6 +188,7 @@ class ExplorerFragment : Fragment() {
     private fun <T> load(what: String, work: (Explorer?) -> T, done: (T) -> Unit) {
         val scope = scope ?: return
         running?.cancel()
+        clearProblem()
         spinner.visibility = View.VISIBLE
         status.text = what
         running = scope.launch {
@@ -194,13 +204,26 @@ class ExplorerFragment : Fragment() {
                 spinner.visibility = View.GONE
                 status.text = ""
                 val problem = Problems.describe(e)
+                // A remembered app that isn't running would be picked again on every reconnect, leaving no way to reach
+                // the project's other apps; forgetting it lets Connect ask again.
+                if (e is UnreachableException) prefs().edit().remove(PREF_APP).apply()
                 // Under the page's heading, where the result would have been, not above it.
-                content.addView(text(requireContext(), problem.message, 15f, tooltip = Help.STATUS))
+                addProblem(text(requireContext(), problem.message, 15f, tooltip = Help.STATUS))
                 if (problem.reconnect) {
-                    content.addView(button(requireContext(), "Reconnect", Help.CONNECT) { reconnect() })
+                    addProblem(button(requireContext(), "Reconnect", Help.CONNECT) { reconnect() })
                 }
             }
         }
+    }
+
+    private fun addProblem(view: View) {
+        problemViews += view
+        content.addView(view)
+    }
+
+    private fun clearProblem() {
+        problemViews.forEach { content.removeView(it) }
+        problemViews.clear()
     }
 
     /** The explorer, or a failure that offers to reconnect: the plugin was disabled, or the screen outlived it. */
@@ -232,13 +255,14 @@ class ExplorerFragment : Fragment() {
         load("Looking for the app...", { Connection.endpoints() }) { endpoints ->
             when (val outcome = EndpointChoice.choose(endpoints, prefs().getString(PREF_APP, null))) {
                 EndpointChoice.Outcome.NoneReported -> {
-                    status.text = Problems.NO_PROJECT_OR_APP
-                    content.addView(button(requireContext(), "Try again", Help.CONNECT) { connect() })
+                    addProblem(text(requireContext(), Problems.NO_PROJECT_OR_APP, 15f, tooltip = Help.STATUS))
+                    addProblem(button(requireContext(), "Try again", Help.CONNECT) { connect() })
                 }
                 is EndpointChoice.Outcome.One -> choose(outcome.endpoint)
                 is EndpointChoice.Outcome.Several -> {
                     val ctx = requireContext()
                     content.removeAllViews()
+                    problemViews.clear()
                     content.addView(heading(ctx, "Choose the app", Help.APP))
                     outcome.endpoints.forEach { endpoint -> content.addView(button(ctx, endpoint.applicationId, Help.APP) { choose(endpoint) }) }
                 }
@@ -329,17 +353,31 @@ class ExplorerFragment : Fragment() {
     }
 
     private fun showReport(page: Page.Report) {
+        val ctx = requireContext()
         val database = page.database
+        val title = when (page.kind) {
+            ReportKind.STATS -> "Stats of ${database.name}"
+            ReportKind.QUICK_CHECK -> "Quick check of ${database.name}"
+            ReportKind.FULL_CHECK -> "Full check of ${database.name}"
+        }
+        content.addView(heading(ctx, title, if (page.kind == ReportKind.STATS) Help.STATS else Help.INTEGRITY))
+        page.body?.let {
+            addBody(ctx, it, page.monospace)
+            return
+        }
+        val done = { body: String, monospace: Boolean ->
+            page.body = body
+            page.monospace = monospace
+            addBody(ctx, body, monospace)
+        }
         when (page.kind) {
-            ReportKind.STATS -> loadStats(database)
-            ReportKind.QUICK_CHECK -> loadIntegrity(database, full = false)
-            ReportKind.FULL_CHECK -> loadIntegrity(database, full = true)
+            ReportKind.STATS -> loadStats(database, done)
+            ReportKind.QUICK_CHECK -> loadIntegrity(database, full = false, done)
+            ReportKind.FULL_CHECK -> loadIntegrity(database, full = true, done)
         }
     }
 
-    private fun loadStats(database: Database) {
-        val ctx = requireContext()
-        content.addView(heading(ctx, "Stats of ${database.name}", Help.STATS))
+    private fun loadStats(database: Database, done: (String, Boolean) -> Unit) {
         load("Reading the stats...", { connected(it).stats(database.path) }) { stats ->
             val lines = ArrayList<String>()
             stats.sizeBytes?.let { lines += "Size: ${size(it)}" }
@@ -351,17 +389,15 @@ class ExplorerFragment : Fragment() {
                 counts.forEach { (table, n) -> lines += "  $table: $n" }
             }
             stats.rowCountsSkipped?.let { lines += ""; lines += it }
-            addBody(ctx, lines.joinToString("\n"), monospace = false)
+            done(lines.joinToString("\n"), false)
         }
     }
 
-    private fun loadIntegrity(database: Database, full: Boolean) {
-        val ctx = requireContext()
-        content.addView(heading(ctx, "${if (full) "Full" else "Quick"} check of ${database.name}", Help.INTEGRITY))
+    private fun loadIntegrity(database: Database, full: Boolean, done: (String, Boolean) -> Unit) {
         load(if (full) "Running the full check. On a large database this takes a while..." else "Running the quick check...", { connected(it).integrity(database.path, full) }) { report ->
             val verdict = if (report.ok) "No problems found." else "Problems found:"
             val body = if (report.ok) verdict else verdict + "\n\n" + report.messages.joinToString("\n")
-            addBody(ctx, body, monospace = !report.ok)
+            done(body, !report.ok)
         }
     }
 
@@ -447,7 +483,7 @@ class ExplorerFragment : Fragment() {
         result.rows.forEach { row ->
             val tableRow = TableRow(ctx)
             row.forEachIndexed { c, cell ->
-                val label = (if (cell.truncated) cell.display + "..." else cell.display).let { if (it.length > PREVIEW_CHARS) it.take(PREVIEW_CHARS) + "..." else it }
+                val label = (if (cell.truncated && cell !is Cell.Blob) cell.display + "..." else cell.display).let { if (it.length > PREVIEW_CHARS) it.take(PREVIEW_CHARS) + "..." else it }
                 tableRow.addView(
                     cellView(ctx, label, italic = cell == Cell.Null).apply {
                         setOnClickListener { showCell(result.columns[c], cell) }
@@ -550,7 +586,12 @@ class ExplorerFragment : Fragment() {
     /** Long-press shows the tooltip. */
     private fun withTooltip(view: View, tag: String) {
         view.setOnLongClickListener { v ->
-            SqliteExplorerPlugin.tooltips()?.showTooltip(v, Help.CATEGORY, tag)
+            try {
+                SqliteExplorerPlugin.tooltips()?.showTooltip(v, Help.CATEGORY, tag)
+            } catch (e: RuntimeException) {
+                // The host's tooltip service failed; a missing tooltip is better than a crashed IDE.
+            } catch (e: LinkageError) {
+            }
             true
         }
     }

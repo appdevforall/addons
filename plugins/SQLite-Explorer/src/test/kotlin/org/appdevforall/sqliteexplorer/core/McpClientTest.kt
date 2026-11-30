@@ -140,4 +140,20 @@ class McpClientTest {
             server.requests.map { it.second.optString("method") },
         )
     }
+
+    @Test
+    fun `an HTTP error shows the server's JSON-RPC message, not its raw body`() {
+        val busy = object : HttpTransport {
+            override fun post(port: Int, headers: Map<String, String>, body: String) =
+                HttpReply(503, null, JSONObject().put("jsonrpc", "2.0").put("id", JSONObject.NULL).put("error", JSONObject().put("code", -32000).put("message", "Too many connections")).toString())
+        }
+        val e = assertThrows(McpException::class.java) { McpClient(1, "tok", busy).callTool("list_databases") }
+        assertEquals("The app's server answered HTTP 503: Too many connections", e.message)
+
+        val plain = object : HttpTransport {
+            override fun post(port: Int, headers: Map<String, String>, body: String) = HttpReply(500, null, "boom")
+        }
+        val e2 = assertThrows(McpException::class.java) { McpClient(1, "tok", plain).callTool("list_databases") }
+        assertEquals("The app's server answered HTTP 500: boom", e2.message)
+    }
 }
