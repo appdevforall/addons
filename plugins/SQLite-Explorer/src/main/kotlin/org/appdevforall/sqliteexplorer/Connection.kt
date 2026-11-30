@@ -23,8 +23,13 @@ object Connection {
     fun endpoints(): List<Endpoint> {
         check(active) { "SQLite Explorer is disabled. Enable it in the Plugin Manager." }
         val context = SqliteExplorerPlugin.context ?: throw IllegalStateException("SQLite Explorer is not loaded.")
-        val service = context.services.get(DebuggerEndpointService::class.java)
-            ?: throw IllegalStateException("This Code on the Go does not offer the database debugger's endpoints. Update Code on the Go.")
+        val service =
+            try {
+                context.services.get(DebuggerEndpointService::class.java)
+            } catch (e: LinkageError) {
+                // A Code on the Go before ADFA-7139 has no such class; an Error, so it must not escape as one.
+                null
+            } ?: throw IllegalStateException(TOO_OLD)
         return service.endpoints.map { Endpoint(it.applicationId, it.port, it.token, it.updatedAtMillis) }
     }
 
@@ -32,6 +37,9 @@ object Connection {
         this.endpoint = endpoint
         explorer = Explorer(McpClient(endpoint.port, endpoint.token))
     }
+
+    private const val TOO_OLD =
+        "This Code on the Go is too old for SQLite Explorer: it cannot tell the plugin where the app's database debugger is. Update Code on the Go."
 
     fun forget() {
         endpoint = null
