@@ -47,8 +47,8 @@ and without copying database files around. It only reads: nothing it does change
 
 <h2>Usage</h2>
 <p><b>Code on the Go version:</b> SQLite Explorer needs a Code on the Go that tells plugins where the app's database debugger
-is and sends results in the debugger's current format. Code on the Go 26.48 and earlier do not; there, Connect says Code on the Go
-is too old.</p>
+is and sends results in the debugger's current format. Code on the Go 26.48 and earlier do not, so SQLite Explorer does not work
+with them.</p>
 <ol>
   <li>Open the app's project in Code on the Go's editor. Check that its <code>gradle.properties</code> has
       <code>cogo.sqliteDebugger=true</code>, and add that line if it does not.</li>
