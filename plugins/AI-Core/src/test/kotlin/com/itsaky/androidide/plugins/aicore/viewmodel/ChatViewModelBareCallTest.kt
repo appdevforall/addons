@@ -26,7 +26,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -98,7 +97,8 @@ class ChatViewModelBareCallTest {
         send(viewModel, "read a.kt")
 
         assertEquals(listOf(0, 1), evidenceSizes.toList())
-        assertEquals(0, evidenceOf(viewModel).size)
+        // finishActivity runs in the run's last finally, after the state turns Idle.
+        awaitCondition { evidenceOf(viewModel).isEmpty() }
     }
 
     @Test
@@ -110,7 +110,32 @@ class ChatViewModelBareCallTest {
         send(viewModel, "again")
 
         assertEquals(0, evidenceSizes.first())
-        assertTrue(evidenceOf(viewModel).isEmpty())
+        awaitCondition { evidenceOf(viewModel).isEmpty() }
+    }
+
+    @Test
+    fun givenANativeCallBesideProse_whenTheRunContinues_thenTheNextTurnSeesTheProseThenTheShippedCallWording() {
+        val viewModel = newViewModel(firstWritten = "Reading it.")
+
+        send(viewModel, "read a.kt")
+
+        assertEquals(
+            listOf(Role.USER to "read a.kt", Role.ASSISTANT to "Reading it.\n\nCalling no_such_tool with path=a.kt."),
+            sentHistories[1].map { it.role to it.content },
+        )
+    }
+
+    @Test
+    fun givenStaleEvidenceLeftBehind_whenANewRunStarts_thenItIsClearedBeforeTheFirstTurn() {
+        // finishActivity clears the evidence on every exit that ran a tool, so no real run leaves any behind;
+        // seeding it is the only way to see the start-of-run clear on its own.
+        val viewModel = newViewModel()
+        @Suppress("UNCHECKED_CAST")
+        (evidenceOf(viewModel) as MutableList<String>).add("stale")
+
+        send(viewModel, "read a.kt")
+
+        assertEquals(0, evidenceSizes.first())
     }
 
     private fun evidenceOf(viewModel: ChatViewModel): List<*> {
@@ -131,7 +156,7 @@ class ChatViewModelBareCallTest {
      * A ViewModel whose backend answers each run's first turn with a native call that wrote no prose, and
      * its second with the terminal tool. The tool does not exist, so the call fails; that is still a result.
      */
-    private fun newViewModel(): ChatViewModel {
+    private fun newViewModel(firstWritten: String = ""): ChatViewModel {
         val backend = mockk<LlmInferenceService.ContextWindowReportingBackend>(relaxed = true)
         every { backend.id } returns "claude"
         every { backend.name } returns "claude"
@@ -148,7 +173,7 @@ class ChatViewModelBareCallTest {
             val callback = arg<LlmInferenceService.ToolStreamCallback>(4)
             if (generated.getAndIncrement() == 0) {
                 callback.onToolCall(LlmInferenceService.ToolCallRequest("id1", "no_such_tool", mapOf("path" to "a.kt")))
-                callback.onComplete(LlmInferenceService.LlmResponse.success("", 4, 10))
+                callback.onComplete(LlmInferenceService.LlmResponse.success(firstWritten, 4, 10))
             } else {
                 callback.onComplete(LlmInferenceService.LlmResponse.success(RESPOND_REPLY, 4, 10))
             }

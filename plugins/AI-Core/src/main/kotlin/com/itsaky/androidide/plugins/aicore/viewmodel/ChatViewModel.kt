@@ -1458,10 +1458,12 @@ class ChatViewModel(
         if (corrected == null || generationEpoch.get() != epoch) return
         // The draft's turn, so a follow-up question builds on the answer the user was shown.
         val turn = history.indexOfLast {
-            it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT && it.content == draft.historyText
+            it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT &&
+                AnswerReview.correctedTurn(it.content, draft.historyText, corrected) != null
         }
         if (turn >= 0) {
-            history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, corrected)
+            val content = AnswerReview.correctedTurn(history[turn].content, draft.historyText, corrected)!!
+            history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, content)
         }
         withContext(Dispatchers.Main) {
             val shown = _messages.value.firstOrNull { it.id == draft.messageId } ?: return@withContext

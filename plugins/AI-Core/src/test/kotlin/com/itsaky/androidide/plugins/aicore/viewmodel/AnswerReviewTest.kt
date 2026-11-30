@@ -78,10 +78,46 @@ class AnswerReviewTest {
     }
 
     @Test
+    fun givenATurnThatIsTheDraft_whenCorrected_thenTheCorrectionReplacesIt() {
+        assertEquals("fixed", AnswerReview.correctedTurn("the draft", "the draft", "fixed"))
+    }
+
+    @Test
+    fun givenATurnThatIsTheDraftThenACallText_whenCorrected_thenTheCallTextStays() {
+        assertEquals(
+            "fixed\n\nCalling read_file with path=a.kt.",
+            AnswerReview.correctedTurn("the draft\n\nCalling read_file with path=a.kt.", "the draft", "fixed"),
+        )
+    }
+
+    @Test
+    fun givenAnotherTurn_whenCorrected_thenItIsNotTheDrafts() {
+        assertNull(AnswerReview.correctedTurn("the draft, longer", "the draft", "fixed"))
+        assertNull(AnswerReview.correctedTurn("other", "the draft", "fixed"))
+    }
+
+    @Test
     fun givenOneEntryOverTheLimit_whenJoined_thenItIsCutToFit() {
         val text = AnswerReview.evidenceText(listOf("z".repeat(AnswerReview.EVIDENCE_CHARS + 5)))
 
         assertEquals(AnswerReview.EVIDENCE_CHARS, text.length)
+        assertTrue(text.startsWith("[The newest tool output was cut to fit.]\n\nzzz"))
+        assertFalse(text.contains("[0 "))
+    }
+
+    @Test
+    fun givenAnOldEntryLeftOutAndTheNewestCut_whenJoined_thenOneMarkerSaysBoth() {
+        val text = AnswerReview.evidenceText(listOf("a".repeat(100), "b".repeat(AnswerReview.EVIDENCE_CHARS + 5)))
+
+        assertEquals(AnswerReview.EVIDENCE_CHARS, text.length)
+        assertTrue(
+            text.startsWith("[1 earlier tool output was left out and the newest output was cut to fit.]\n\nbbb"),
+        )
+    }
+
+    @Test
+    fun givenEntriesThatFit_whenJoined_thenThereIsNoMarker() {
+        assertFalse(AnswerReview.evidenceText(listOf("a", "b")).startsWith("["))
     }
 
     @Test

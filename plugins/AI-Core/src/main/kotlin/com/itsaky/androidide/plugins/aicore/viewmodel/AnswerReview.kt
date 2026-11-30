@@ -53,7 +53,8 @@ internal object AnswerReview {
      * The evidence the review is sent: [entries] in the order the calls ran, joined by blank
      * lines. When they exceed [EVIDENCE_CHARS] the oldest whole entries are left out and a first
      * line says how many, because the draft quotes the newest calls most and a cut at the end would
-     * strip exactly that. The newest entry is always kept, cut only if it alone exceeds the limit.
+     * strip exactly that. The newest entry is always kept, cut (and the first line says so) only if it alone exceeds the limit.
+     * Evidence that fits has no marker.
      *
      * @param entries what the run's tools returned, one call per entry, oldest first.
      * @return the evidence text; empty when no entry has text.
@@ -65,18 +66,33 @@ internal object AnswerReview {
             ENTRY_SEPARATOR.length * (texts.size - from - 1)
         if (size(0) <= EVIDENCE_CHARS) return texts.joinToString(ENTRY_SEPARATOR)
         var first = 0
-        while (first < texts.size - 1 && markerFor(first).length + ENTRY_SEPARATOR.length + size(first) > EVIDENCE_CHARS) {
+        while (first < texts.size - 1 && markerFor(first, false).length + ENTRY_SEPARATOR.length + size(first) > EVIDENCE_CHARS) {
             first++
         }
-        val room = EVIDENCE_CHARS - markerFor(first).length - ENTRY_SEPARATOR.length
         val kept = texts.subList(first, texts.size).toMutableList()
-        if (kept.size == 1 && kept[0].length > room) kept[0] = kept[0].take(room)
-        return markerFor(first) + ENTRY_SEPARATOR + kept.joinToString(ENTRY_SEPARATOR)
+        val needsCut = kept.size == 1 &&
+            (if (first == 0) 0 else markerFor(first, false).length + ENTRY_SEPARATOR.length) + kept[0].length > EVIDENCE_CHARS
+        if (needsCut) {
+            val room = EVIDENCE_CHARS - markerFor(first, true).length - ENTRY_SEPARATOR.length
+            kept[0] = kept[0].take(room)
+        }
+        val marker = if (first == 0 && !needsCut) null else markerFor(first, needsCut)
+        return listOfNotNull(marker).plus(kept).joinToString(ENTRY_SEPARATOR)
     }
 
-    private fun markerFor(omitted: Int): String =
-        if (omitted == 1) "[1 earlier tool output was left out to fit.]"
-        else "[$omitted earlier tool outputs were left out to fit.]"
+    /** The line that opens evidence that was shortened: [omitted] whole outputs left out, and the newest [cut]. */
+    private fun markerFor(omitted: Int, cut: Boolean): String {
+        val left = when (omitted) {
+            0 -> null
+            1 -> "1 earlier tool output was left out"
+            else -> "$omitted earlier tool outputs were left out"
+        }
+        return when {
+            left != null && cut -> "[$left and the newest output was cut to fit.]"
+            left != null -> "[$left to fit.]"
+            else -> "[The newest tool output was cut to fit.]"
+        }
+    }
 
     /**
      * @param config the loaded prompt config.
@@ -96,6 +112,22 @@ internal object AnswerReview {
             PromptVariables.DRAFT to draft.trim(),
         )
         return PromptTemplateEngine.render(config.layout.answerReview, values)
+    }
+
+    /**
+     * The history turn that held [draft], with the corrected answer in its place. A native reply that also made
+     * calls was stored as its prose, a blank line and the call text, so that text is kept: the results that
+     * follow answer it.
+     *
+     * @param turn an ASSISTANT turn's content.
+     * @param draft what the model wrote in the draft's reply (its history text).
+     * @param corrected the reviewed answer.
+     * @return the content to store instead of [turn]; null when [turn] is not the draft's.
+     */
+    fun correctedTurn(turn: String, draft: String, corrected: String): String? = when {
+        turn == draft -> corrected
+        turn.startsWith(draft + ENTRY_SEPARATOR) -> corrected + turn.removePrefix(draft)
+        else -> null
     }
 
     /**
