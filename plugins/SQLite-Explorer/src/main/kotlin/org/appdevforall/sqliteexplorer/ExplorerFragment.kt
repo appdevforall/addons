@@ -141,7 +141,9 @@ class ExplorerFragment : Fragment() {
             // Opened anew, or recreated before an earlier check finished: the connection may belong to a project that is no longer open, or to an app
             // that restarted with a new port and token. Code on the Go lists only the open project's apps, so keep
             // the connection only if it is still among them.
-            // No way back while checking: Back would show the retained page and skip the check. show() sets both again.
+            // No page to go back to while checking: going back within the explorer would show the retained page unchecked.
+            // System Back therefore falls through to the activity and closes the explorer, as on any root page, and
+            // reopening checks again. show() sets both from the stack once the check is done.
             backButton.visibility = View.GONE
             back.isEnabled = false
             // A failed lookup counts as a mismatch: the Connect page then reports it and offers to try again.
