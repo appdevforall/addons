@@ -42,6 +42,8 @@ object Connection {
     }
 
     fun use(endpoint: Endpoint) {
+        // A lookup that finished after the plugin was disabled must not connect again.
+        check(active) { "SQLite Explorer is disabled. Enable it in the Plugin Manager." }
         this.endpoint = endpoint
         explorer = Explorer(McpClient(endpoint.port, endpoint.token))
     }

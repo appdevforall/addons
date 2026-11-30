@@ -4,7 +4,9 @@ import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
+import android.text.Editable
 import android.text.InputType
+import android.text.TextWatcher
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -239,7 +241,8 @@ class ExplorerFragment : Fragment() {
         prefs().edit().putString(PREF_APP, endpoint.applicationId).apply()
         try {
             Connection.use(endpoint)
-        } catch (e: IllegalArgumentException) {
+        } catch (e: RuntimeException) {
+            // An unusable token, or the plugin disabled during the lookup.
             status.text = e.message
             return
         }
@@ -346,6 +349,18 @@ class ExplorerFragment : Fragment() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             minLines = 3
             gravity = Gravity.TOP or Gravity.START
+            // Kept as typed, so a recreation keeps a draft that was never run.
+            addTextChangedListener(
+                object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
+                    override fun afterTextChanged(s: Editable?) {
+                        queryText = s?.toString().orEmpty()
+                    }
+                },
+            )
             withTooltip(this, Help.QUERY, consume = false)
         }
         content.addView(text(ctx, "One SQL statement", 14f, tooltip = Help.QUERY).apply { labelFor = field.id })

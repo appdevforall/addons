@@ -64,7 +64,13 @@ class McpClient(
         protocolVersion = result.optString("protocolVersion").takeIf { it.isNotEmpty() } ?: PROTOCOL_VERSION
         if (sessionId == null) throw McpException("The app's server started no session.")
         val notification = JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized")
-        send(notification)
+        try {
+            send(notification)
+        } catch (e: IOException) {
+            // Without the notification the session is not ready; the next call starts the handshake again.
+            sessionId = null
+            throw e
+        }
     }
 
     /** Sends a JSON-RPC request and returns its `result`. */

@@ -112,4 +112,32 @@ class McpClientTest {
         assertThrows(IllegalArgumentException::class.java) { McpClient(1, "", server) }
         assertTrue(server.requests.isEmpty())
     }
+
+    @Test
+    fun `a failed initialized notification leaves no session, so the next call starts over`() {
+        var failNotification = true
+        val server = FakeServer()
+        val transport = object : HttpTransport {
+            override fun post(port: Int, headers: Map<String, String>, body: String): HttpReply {
+                if (JSONObject(body).optString("method") == "notifications/initialized" && failNotification) {
+                    failNotification = false
+                    server.requests += headers to JSONObject(body)
+                    return HttpReply(500, null, "")
+                }
+                return server.post(port, headers, body)
+            }
+        }
+        server.replies += toolOk(JSONObject().put("ok", true))
+        val client = McpClient(1, "tok", transport)
+
+        assertThrows(McpException::class.java) { client.callTool("get_stats") }
+        val result = client.callTool("get_stats")
+
+        assertTrue(result.getBoolean("ok"))
+        assertEquals(2, server.sessions)
+        assertEquals(
+            listOf("initialize", "notifications/initialized", "initialize", "notifications/initialized", "tools/call"),
+            server.requests.map { it.second.optString("method") },
+        )
+    }
 }
