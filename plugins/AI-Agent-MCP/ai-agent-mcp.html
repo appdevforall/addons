@@ -134,9 +134,11 @@
   templates and the Room schemas it exports, which Code on the Go reads and renders for
   the plugin. The plugin holds no filesystem or shell permission and opens no file or
   process itself, so it reads nothing else of your project. Project content reaches a
-  server only if the model puts it in a tool argument and you approve that call; the
-  SQL a template renders goes to the Agent, not to a server, until the Agent runs it
-  on your app's database.</p>
+  server only with a call you approve: a tool argument the model wrote, or a
+  <code>read_sql_template</code> call, whose template functions then send text from the
+  template (a table name, or the SQL <code>suggest_indexes</code> analyses) to your app's
+  SQLite debugger, on this device, without asking again. The SQL a template renders goes
+  to the Agent, not to a server, until the Agent runs it on your app's database.</p>
 
   <h2>Usage</h2>
   <ol>

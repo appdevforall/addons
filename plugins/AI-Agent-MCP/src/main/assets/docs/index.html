@@ -180,8 +180,11 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
       <code>*.sql.peb</code> templates and the Room schemas it exports, which Code on
       the Go reads and renders for the plugin. The plugin has no filesystem or shell
       permission and opens no file or process itself, so it reads nothing else of your
-      project or your files. Anything from your project reaches
-      a server only if the model puts it in an argument and you approve the call.</li>
+      project or your files. Anything from your project reaches a server only with a
+      call you approve: an argument the model wrote, or a
+      <code>read_sql_template</code> call, whose template functions then send text from
+      the template (a table name, or the SQL <code>suggest_indexes</code> analyses) to
+      your app's SQLite debugger, on this device, without asking again.</li>
     <li>Server and tool names are reduced here to the alphabet a tool name may
       use, and the Agent flattens and caps every description a plugin contributes
       before it reaches the prompt — so a server cannot forge instructions with
