@@ -116,7 +116,7 @@ class AnswerReviewTest {
     @Test
     fun givenWebOutputsAloneOverTheLimit_whenJoined_thenTheNewestSurviveAndTheProjectOutputGoesFirst() {
         val searches = (1..8).map { "search$it " + "w".repeat(12_000) }
-        val entries = searches.map { AnswerReview.Evidence(it, keep = true) } + AnswerReview.Evidence("read tiny")
+        val entries = listOf(AnswerReview.Evidence("read tiny")) + searches.map { AnswerReview.Evidence(it, keep = true) }
 
         val text = AnswerReview.evidenceText(entries)
 
@@ -125,6 +125,20 @@ class AnswerReviewTest {
         val kept = text.substringAfter("\n\n").split("\n\n")
         assertEquals(searches.takeLast(kept.size), kept)
         assertEquals("[${entries.size - kept.size} tool outputs were left out to fit.]", text.lineSequence().first())
+    }
+
+    @Test
+    fun givenFiveLargeWebOutputsThenASmallProjectOutput_whenJoined_thenTheNewestProjectOutputSurvives() {
+        val searches = (1..5).map { "search$it " + "w".repeat(12_000) }
+        val sql = "✓ read_sql_template(template=a.sql.peb)\nSELECT 1;"
+
+        val text = AnswerReview.evidenceText(
+            searches.map { AnswerReview.Evidence(it, keep = true) } + AnswerReview.Evidence(sql),
+        )
+
+        assertTrue(text.length <= AnswerReview.EVIDENCE_CHARS)
+        assertTrue(text.endsWith(sql))
+        assertTrue(text.lineSequence().first().contains("tool output"))
     }
 
     private fun ev(vararg texts: String) = texts.map { AnswerReview.Evidence(it) }

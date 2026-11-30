@@ -61,9 +61,10 @@ internal object AnswerReview {
     /**
      * The evidence the review is sent: [entries] in the order the calls ran, joined by blank lines.
      * When they exceed [EVIDENCE_CHARS], whole entries are left out and a first line says how many.
-     * The oldest project outputs go first, so a web result the draft's facts rest on outlasts the files
-     * read after it; only when nothing else is left do the oldest [Evidence.keep] entries go. The last
-     * entry that remains is cut, and the first line says so, only if it alone exceeds the limit.
+     * The newest entry always stays. Of the older ones the oldest project outputs go first, so a web result
+     * the draft's facts rest on outlasts the files read after it; only when none is left do the oldest
+     * [Evidence.keep] entries go. The newest entry is cut, and the first line says so, only if it alone
+     * exceeds the limit.
      * Evidence that fits has no marker.
      *
      * @param entries what the run's tools returned, one call per entry, oldest first.
@@ -76,7 +77,9 @@ internal object AnswerReview {
             ENTRY_SEPARATOR.length * (indices.size - 1)
         var kept = all.indices.toList()
         if (size(kept) <= EVIDENCE_CHARS) return all.joinToString(ENTRY_SEPARATOR) { it.text }
-        val dropOrder = all.indices.filter { !all[it].keep } + all.indices.filter { all[it].keep }
+        // The newest entry is never dropped: it is the call the draft most likely quotes, whatever its kind.
+        val older = all.indices.filter { it != all.lastIndex }
+        val dropOrder = older.filter { !all[it].keep } + older.filter { all[it].keep }
         var dropped = 0
         while (kept.size > 1 &&
             markerFor(dropped, false).length + ENTRY_SEPARATOR.length + size(kept) > EVIDENCE_CHARS
