@@ -141,7 +141,9 @@ class ExplorerFragment : Fragment() {
             // Opened anew, or recreated before an earlier check finished: the connection may belong to a project that is no longer open, or to an app
             // that restarted with a new port and token. Code on the Go lists only the open project's apps, so keep
             // the connection only if it is still among them.
+            // No way back while checking: Back would show the retained page and skip the check. show() sets both again.
             backButton.visibility = View.GONE
+            back.isEnabled = false
             // A failed lookup counts as a mismatch: the Connect page then reports it and offers to try again.
             load("Checking the app...", { runCatching { Connection.endpoints() }.getOrDefault(emptyList()) }) { endpoints ->
                 ScreenState.checkPending = false
