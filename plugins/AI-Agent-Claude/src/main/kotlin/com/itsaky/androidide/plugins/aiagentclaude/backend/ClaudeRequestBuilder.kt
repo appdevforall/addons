@@ -65,9 +65,10 @@ internal object ClaudeRequestBuilder {
      * a TOOL turn — and never the assistant `tool_use` block they answer, so they are sent as user
      * text rather than as `tool_result` blocks, which the API rejects without a matching call.
      * Runs of same-role turns still occur (AI Core stores no assistant turn for a reply with no
-     * text, and a restored chat can start with two user turns) and are merged into one; blank
-     * turns are dropped, since the API refuses an empty text block. SYSTEM turns join the top-level system prompt:
-     * the API has no system role inside `messages[]` that every model accepts.
+     * text and no call, and a restored chat can start with two user turns) and are merged into
+     * one; blank turns are dropped, since the API refuses an empty text block. SYSTEM turns join
+     * the top-level system prompt: the API has no system role inside `messages[]` that every model
+     * accepts.
      *
      * @param history the conversation so far, oldest first
      * @param prompt the current user turn, appended last

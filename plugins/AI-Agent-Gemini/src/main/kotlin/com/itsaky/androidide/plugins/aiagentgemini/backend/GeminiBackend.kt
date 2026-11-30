@@ -478,10 +478,10 @@ class GeminiBackend(
      *
      * Consecutive same-role turns are merged into one content, because the history a caller passes
      * does not always alternate. AI Core's agent loop stores no assistant turn for a reply with no
-     * text, so a user turn it adds next (asking the model to go on, or for a required tool) follows
-     * the previous user turn. A chat AI Core restores from its messages leaves out an agent reply
-     * that had no text or never finished, and starts with the compaction summary as a user turn.
-     * SYSTEM and TOOL turns, which other callers may send, also go as user turns here.
+     * text and no call, so a user turn it adds next (asking the model to go on, or for a required
+     * tool) follows the previous user turn. A chat AI Core restores from its messages leaves out
+     * an agent reply that had no text or never finished, and starts with the compaction summary as
+     * a user turn. SYSTEM and TOOL turns, which other callers may send, also go as user turns here.
      *
      * The system prompt is NOT one of these turns: [buildRequestJson] sends it as the request's
      * `systemInstruction`, where the API privileges it over anything a later turn says.
