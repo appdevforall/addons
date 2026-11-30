@@ -290,6 +290,18 @@ class SqlTemplateReadTest {
         assertTrue(none.errorMessage, none.errorMessage!!.startsWith("Unknown database /data/c.db"))
     }
 
+    @Test fun whenNoDatabaseWasReadTheReadFailsWithTheServersReasons() {
+        val errors =
+            JSONArray()
+                .put(JSONObject().put("database", "/data/a.db").put("error", "malformed\nsecond"))
+                .put(JSONObject().put("database", "/data/b.db").put("error", "locked"))
+        val result = read(FakeHost(), variablesJson(errors = errors).put("databases", JSONArray()))
+        assertFalse(result.success)
+        assertEquals("No database was read: /data/a.db: malformed second; /data/b.db: locked", result.errorMessage)
+        // No errors and no databases: nothing to explain, the template runs.
+        assertTrue(read(FakeHost(), variablesJson().put("databases", JSONArray())).success)
+    }
+
     @Test fun databasesTheServerDidNotReadAreSaidInTheSqlAndTheVariables() {
         val errors =
             JSONArray()

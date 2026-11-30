@@ -61,8 +61,8 @@ class SqlTemplateRead(
                         "{database, error}, one per database not read) and truncated (true when a server list " +
                         "stopped at 20000 rows). When a database was not read, or a list was cut, the returned SQL " +
                         "starts with a comment line saying so (-- not read: <database>: <reason>, -- truncated: ...): " +
-                        "do not take the result as complete. With database given, the read fails if that database " +
-                        "could not be read. distinct_values fails when the column has more distinct values than " +
+                        "do not take the result as complete. The read fails if the database named by database, or " +
+                        "every database, could not be read. distinct_values fails when the column has more distinct values than " +
                         "limit (up to $MAX_DISTINCT_LIMIT); sample_rows returns at most limit rows (up to $MAX_LIMIT), " +
                         "not all of them. Both fail rather than return a value the server cuts (text over 4096 " +
                         "bytes, a BLOB over 1024), and sample_rows reads every column. Values are the server's JSON: " +
@@ -201,6 +201,11 @@ class SqlTemplateRead(
                 "",
                 if (why != null) "$database was not read: $why" else "Unknown database $database: list_databases gives the names.",
             )
+        }
+        if (database == null && databases.isEmpty() && errors.isNotEmpty()) {
+            // Nothing was read, so db would not exist and the template would fail on that, not on why.
+            val why = errors.joinToString("; ") { (name, reason) -> "$name: ${oneLine(reason)}" }
+            return McpCallResult(false, "", "No database was read: $why")
         }
         val truncated = variables["truncated"] == true
         val all = LinkedHashMap<String, Any?>()
