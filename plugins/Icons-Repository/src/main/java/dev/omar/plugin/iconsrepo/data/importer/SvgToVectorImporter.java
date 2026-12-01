@@ -11,8 +11,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -62,9 +64,7 @@ public class SvgToVectorImporter implements IconImporter {
                 }
                 // One failing module must not hide the ones already written.
                 try {
-                    Path parentPath = Objects.requireNonNull(outputFile.getParentFile()).toPath();
-                    Files.createDirectories(parentPath);
-                    Files.write(outputFile.toPath(), rawXml.getBytes(StandardCharsets.UTF_8));
+                    writeAtomically(outputFile, rawXml.getBytes(StandardCharsets.UTF_8));
                     importedCount++;
                 } catch (IOException e) {
                     failed.add(displayPath(params, outputFile) + " (" + e.getMessage() + ")");
@@ -90,6 +90,28 @@ public class SvgToVectorImporter implements IconImporter {
             return ImportIconResult.success();
         } catch (Exception e) {
             return ImportIconResult.error(e.getMessage());
+        }
+    }
+
+    /**
+     * Files.write can leave a partial file behind, which findResource would then treat as an
+     * existing drawable and skip on every retry. Write a hidden staging file (aapt ignores
+     * dot-files) and move it into place only once it is complete.
+     */
+    private void writeAtomically(File outputFile, byte[] content) throws IOException {
+        Path target = outputFile.toPath();
+        Path dir = Objects.requireNonNull(target.getParent());
+        Files.createDirectories(dir);
+        Path staging = dir.resolve("." + outputFile.getName() + ".tmp");
+        try {
+            Files.write(staging, content);
+            try {
+                Files.move(staging, target, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(staging, target);
+            }
+        } finally {
+            Files.deleteIfExists(staging);
         }
     }
 
