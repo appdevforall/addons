@@ -91,7 +91,8 @@ object Help {
             "Stop the build or download in progress.",
             "<p>A cancelled or failed build saves nothing to your output folder: an unfinished APK that was already " +
                 "being written there is deleted, and the temporary files are deleted too. If the folder will not " +
-                "delete the unfinished file, the result names it so you can delete it by hand. Your add-on list and " +
+                "delete the unfinished file, the result says so, with its name if the folder reports one, so you can " +
+                "delete it by hand. Your add-on list and " +
                 "keystore choice stay as they are.</p>",
             more,
         ),
@@ -146,9 +147,10 @@ object Help {
             NAME_TAKEN,
             "The folder already has a file with this name. Choose another, or cancel the save.",
             "<p>The plugin looks for the name when you tap Build, and again just before saving, because a file can " +
-                "appear while the app is being built. If the name is taken you are asked for another one; a free " +
-                "name is filled in for you. The folder can still change the name when it creates the file, so the " +
-                "finished message names the file as it was saved.</p>" +
+                "appear while the app is being built. If it finds the name taken you are asked for another one; a free " +
+                "name is filled in for you. It can only find a taken name if the folder can be listed. The folder can " +
+                "still change the name when it creates the file, so the finished message names the file as the " +
+                "folder reports it, or says that the folder did not report a name.</p>" +
                 "<p>Save keeps the name you typed (spaces and other odd characters become dashes, and " +
                 "<code>.apk</code> is added). Cancel stops: nothing is built, or the APK that was built is deleted. " +
                 "The build waits for your answer, also if you leave this screen and come back.</p>",

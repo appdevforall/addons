@@ -512,8 +512,8 @@ object Session {
                     if (!finished) {
                         saved?.let { target ->
                             if (!AndroidBits.deleteDocument(context, target)) {
-                                val left = AndroidBits.displayName(context, target) ?: name
-                                val note = Naming.partialLeftNote(left, AndroidBits.treeLabel(tree))
+                                val left = AndroidBits.displayName(context, target)
+                                val note = Naming.partialLeftNote(name, left, AndroidBits.treeLabel(tree))
                                 // Posted, not called: once the job is cancelled nothing can follow this block. It runs
                                 // before the job's own completion, so [message] is still this build's outcome.
                                 main.post { if (gen == generation) report("$message\n$note", gen) }

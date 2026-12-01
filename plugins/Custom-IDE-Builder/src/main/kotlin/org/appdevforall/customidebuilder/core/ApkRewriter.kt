@@ -74,7 +74,9 @@ object ApkRewriter {
         var copied = 0
         RawZipFile(source).use { zip ->
             val keep = zip.entries.filter { e -> if (isDropped(e.name)) { dropped.add(e.name); false } else true }
-            val total = (keep.sumOf { it.compressedSize } + addons.sumOf { digests.getValue(it).size } + indexBytes.size).coerceAtLeast(1)
+            // One unit more than the bytes written, kept for closing the writer, so the copy never reaches 1.0 by
+            // itself; that matters when the index is empty, as in a thin build.
+            val total = keep.sumOf { it.compressedSize } + addons.sumOf { digests.getValue(it).size } + indexBytes.size + 1
             var done = 0L
             val advance = { n: Int -> done += n; checkCancelled(); onProgress(done.toDouble() / total) }
             RawZipWriter(FileOutputStream(output)).use { writer ->

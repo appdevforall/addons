@@ -58,9 +58,10 @@
     <li><b>Signing.</b> The copy is signed with a key from your own keystore, and the signature is checked
       before the file is saved.</li>
     <li><b>Output folder.</b> The finished APK is saved to a folder you choose, as
-      <code>&lt;app name&gt;-&lt;version&gt;-custom.apk</code>. If the folder already has a file with that
-      name, you are asked for another one. The folder can still change the name when it creates the file,
-      so the finished message names the file as it was saved.</li>
+      <code>&lt;app name&gt;-&lt;version&gt;-custom.apk</code>. If the plugin finds a file with that name
+      in the folder, you are asked for another one; it can only find one if the folder can be listed. The
+      folder can still change the name when it creates the file, so the finished message names the file as
+      the folder reports it, or says that the folder did not report a name.</li>
     <li><b>Release builds only.</b> It is made for the release build of Code on the Go, which reads its
       bundled add-ons from <code>assets/plugins/</code> and <code>assets/templates/</code> in its APK.</li>
     <li><b>Installing the copy.</b> It installs only after Code on the Go is uninstalled, because it is signed
@@ -111,14 +112,15 @@
     <li><b>Signing key.</b> Choose the keystore file, type the store password and tap <b>Read keys</b>,
       then pick the key. Leave the key password blank if it is the same as the store password.</li>
     <li><b>Output folder.</b> Choose it once; it is remembered.</li>
-    <li>If the folder already holds the file name, a dialog asks for another one, with a free name filled
-      in. The name is checked again just before saving, because a file can appear while the app is being
+    <li>If the plugin finds the file name already in the folder, a dialog asks for another one, with a free
+      name filled in. It can only find one if the folder can be listed. The name is checked again just before saving, because a file can appear while the app is being
       built; the build waits for your answer. <b>Cancel the save</b> stops, and an APK that was already
-      built is deleted. The finished message names the file the folder actually saved.</li>
+      built is deleted. The finished message names the file as the folder reports it, or says that the folder
+      did not report a name.</li>
     <li>Tap <b>Build APK</b>. Tap <b>Cancel</b> to stop it. A cancelled or failed
       build saves nothing: if it had already begun writing the APK to your folder, that unfinished file is
-      deleted. If the folder will not delete it, the result says that a partial file named
-      <i>name</i> remains in <i>folder</i> and should be deleted by hand. Disabling the plugin in the
+      deleted. If the folder will not delete it, the result says that a partial file remains
+      in <i>folder</i> and should be deleted by hand, with its name when the folder reports one. Disabling the plugin in the
       Plugin Manager during a build stops it the same way.</li>
   </ol>
   <p>Long-press any button or field on the screen for a short explanation.</p>

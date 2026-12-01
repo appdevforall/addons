@@ -57,9 +57,18 @@ object Naming {
                 "because a file with that name appeared in it at the same moment."
         }
 
-    /** What to add to the final message when a cancelled or failed save left the partial file [name] in [folder] and the provider would not delete it. */
-    fun partialLeftNote(name: String, folder: String): String =
-        "A partial file named $name remains in $folder and should be deleted by hand."
+    /**
+     * What to add to the final message when a cancelled or failed save left a partial file in [folder] and the
+     * provider would not delete it. [actual] is the name the folder reports, or null if it reports none: the
+     * provider may have renamed the file, so [requested] is then given only as the name that was asked for.
+     */
+    fun partialLeftNote(requested: String, actual: String?, folder: String): String =
+        if (actual != null) {
+            "A partial file named $actual remains in $folder and should be deleted by hand."
+        } else {
+            "A partial file remains in $folder and should be deleted by hand. The folder did not say what it named " +
+                "it; the name asked for was $requested, but the folder may have changed it."
+        }
 
     private fun clean(text: String): String =
         text.replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-', '.')
