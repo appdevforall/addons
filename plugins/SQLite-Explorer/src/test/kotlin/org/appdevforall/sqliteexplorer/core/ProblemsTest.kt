@@ -38,6 +38,12 @@ class ProblemsTest {
         assertTrue(function.startsWith("no such function: slugify"))
         assertTrue(function.endsWith(Problems.APP_FUNCTION_HINT))
 
+        // The integrity checks' wording for the same cause.
+        val integrity = Problems.describe(ToolException("unknown function: slugify()", null)).message
+        assertTrue(integrity.startsWith("unknown function: slugify()"))
+        assertTrue(integrity.endsWith(Problems.INTEGRITY_APP_FUNCTION_HINT))
+        assertTrue(integrity.contains(Problems.APP_FUNCTION_HINT))
+
         assertEquals("near \"SELEC\": syntax error", Problems.describe(ToolException("near \"SELEC\": syntax error", null)).message)
     }
 }

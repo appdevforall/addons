@@ -62,7 +62,10 @@ private sealed class Page {
      * Rows of [sql]: a table's rows, or a typed query's result. [earlier] holds the offsets of the pages before this
      * one, since a page the server ends early (its 4 MiB limit) is shorter than the page size.
      */
-    class Rows(val database: Database, val title: String, val sql: String, val offset: Long = 0, val earlier: List<Long> = emptyList()) : Page()
+    class Rows(val database: Database, val title: String, val sql: String, val offset: Long = 0, val earlier: List<Long> = emptyList()) : Page() {
+        /** The page read, kept so Back from a cell and a recreation show it instead of running the query again. */
+        var result: QueryPage? = null
+    }
 
     class Text(val title: String, val body: String, val monospace: Boolean) : Page()
 
@@ -146,13 +149,17 @@ class ExplorerFragment : Fragment() {
             // reopening checks again. show() sets both from the stack once the check is done.
             backButton.visibility = View.GONE
             back.isEnabled = false
-            // A failed lookup counts as a mismatch: the Connect page then reports it and offers to try again.
-            load("Checking the app...", { runCatching { Connection.endpoints() }.getOrDefault(emptyList()) }) { endpoints ->
+            // A failed lookup counts as a mismatch: the Connect page then shows why, and its Connect button tries again.
+            load("Checking the app...", { runCatching { Connection.endpoints() } }) { lookup ->
                 ScreenState.checkPending = false
+                val endpoints = lookup.getOrNull().orEmpty()
                 if (endpoints.any { it.applicationId == endpoint.applicationId && it.port == endpoint.port && it.token == endpoint.token }) {
                     show()
                 } else {
                     reconnect()
+                    lookup.exceptionOrNull()?.let { e ->
+                        addProblem(text(requireContext(), Problems.describe(e).message, 15f, tooltip = Help.STATUS))
+                    }
                 }
             }
             return
@@ -470,7 +477,12 @@ class ExplorerFragment : Fragment() {
     private fun showRows(page: Page.Rows) {
         val ctx = requireContext()
         content.addView(heading(ctx, page.title, Help.RESULT))
+        page.result?.let {
+            addResult(ctx, page, it)
+            return
+        }
         load("Running the query...", { connected(it).query(page.database.path, page.sql, page.offset, Explorer.DEFAULT_PAGE_SIZE) }) { result ->
+            page.result = result
             addResult(ctx, page, result)
         }
     }
