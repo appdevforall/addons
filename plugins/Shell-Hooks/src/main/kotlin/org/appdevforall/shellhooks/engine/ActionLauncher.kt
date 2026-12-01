@@ -40,7 +40,8 @@ object ActionLauncher {
         random: Random = Random.Default,
     ): File {
         val text = script(runner, action, target, environment)
-        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create $dir")
+        // Recheck after mkdirs: another action creating the same folder at once makes it return false.
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) throw IOException("Cannot create $dir")
         repeat(ATTEMPTS) {
             val file = File(dir, fileName(action.name, random))
             if (file.createNewFile()) {

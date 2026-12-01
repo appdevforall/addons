@@ -182,6 +182,27 @@ class ActionLauncherTest(
     }
 
     @Test
+    fun aFolderAnotherActionCreatesAtTheSameTimeIsUsed() {
+        // Plays back the race: the folder is missing when checked, then another action creates
+        // it first, so this action's mkdirs returns false.
+        val racing = object : File(dir.path) {
+            var checks = 0
+
+            override fun isDirectory() = checks++ > 0 && super.isDirectory()
+
+            override fun mkdirs(): Boolean {
+                File(path).mkdirs()
+                return false
+            }
+        }
+
+        val file = ActionLauncher.write(racing, dumper, File(work, "word-count"), File(work, "A.kt"), emptyMap())
+
+        assertEquals(dir.canonicalFile, file.parentFile.canonicalFile)
+        assertTrue(file.isFile)
+    }
+
+    @Test
     fun sweepEmptiesTheLaunchersFolderAndNothingElse() {
         val left = listOf(launcher(), launcher())
         val sibling = File(dir.parentFile, "cogo-hook-run.sh").apply { writeText("keep") }
