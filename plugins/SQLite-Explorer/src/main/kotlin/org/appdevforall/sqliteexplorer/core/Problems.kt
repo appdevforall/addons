@@ -35,7 +35,7 @@ object Problems {
     const val APP_FUNCTION_HINT =
         "Functions the app adds to its own connections, such as stored JavaScript functions, do not exist in the debugger's connections."
     const val INTEGRITY_APP_FUNCTION_HINT =
-        "$APP_FUNCTION_HINT A CHECK constraint or a NOT NULL generated column that calls one makes both integrity checks fail " +
+        "$APP_FUNCTION_HINT A CHECK constraint or a NOT NULL virtual generated column that calls one makes both integrity checks fail " +
             "this way, so they can't run on this database. An index that calls one fails only the full check: the quick check still runs."
 
     private fun explainToolError(message: String): String =
