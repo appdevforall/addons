@@ -51,6 +51,7 @@ public class SvgToVectorImporter implements IconImporter {
             // Never replace a drawable the project already has: a module that has one with this
             // name is skipped, and the user is told which.
             List<String> skipped = new ArrayList<>();
+            List<String> failed = new ArrayList<>();
             int importedCount = 0;
             for (File destDir : destDirs) {
                 File outputFile = new File(destDir, fileName);
@@ -59,17 +60,31 @@ public class SvgToVectorImporter implements IconImporter {
                     skipped.add(displayPath(params, existing));
                     continue;
                 }
-                Path parentPath = Objects.requireNonNull(outputFile.getParentFile()).toPath();
-                Files.createDirectories(parentPath);
-                Files.write(outputFile.toPath(), rawXml.getBytes(StandardCharsets.UTF_8));
-                importedCount++;
+                // One failing module must not hide the ones already written.
+                try {
+                    Path parentPath = Objects.requireNonNull(outputFile.getParentFile()).toPath();
+                    Files.createDirectories(parentPath);
+                    Files.write(outputFile.toPath(), rawXml.getBytes(StandardCharsets.UTF_8));
+                    importedCount++;
+                } catch (IOException e) {
+                    failed.add(displayPath(params, outputFile) + " (" + e.getMessage() + ")");
+                }
+            }
+
+            StringBuilder report = new StringBuilder();
+            if (!skipped.isEmpty()) {
+                report.append("Skipped, already exists: ").append(String.join(", ", skipped));
+            }
+            if (!failed.isEmpty()) {
+                if (report.length() > 0) report.append(". ");
+                report.append("Failed: ").append(String.join(", ", failed));
             }
 
             if (importedCount == 0) {
-                return ImportIconResult.error("Already exists, nothing imported: " + String.join(", ", skipped));
+                return ImportIconResult.error("Nothing imported. " + report);
             }
-            if (!skipped.isEmpty()) {
-                return ImportIconResult.success("Imported. Skipped, already exists: " + String.join(", ", skipped));
+            if (report.length() > 0) {
+                return ImportIconResult.success("Imported " + importedCount + ". " + report);
             }
 
             return ImportIconResult.success();
