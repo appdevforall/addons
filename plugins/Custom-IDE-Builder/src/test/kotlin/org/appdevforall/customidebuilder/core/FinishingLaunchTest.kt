@@ -41,6 +41,8 @@ class FinishingLaunchTest {
 
         job.cancel()
         held.runAll()
+        // The completion handler can run on the cancelling thread, so finish waits for post.
+        assertEquals(0, finished)
         runPosted()
 
         assertFalse(bodyRan)
