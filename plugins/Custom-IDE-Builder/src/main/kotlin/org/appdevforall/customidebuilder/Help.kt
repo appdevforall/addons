@@ -67,8 +67,8 @@ object Help {
             FOLDER,
             "The folder the signed APK is saved in.",
             "<p>Chosen once and remembered. The file is named after the app and its version, ending in " +
-                "<code>-custom.apk</code>. If the folder already has a file with that name, you are asked for " +
-                "another one.</p>",
+                "<code>-custom.apk</code>. If the plugin finds a file with that name in the folder, you are asked " +
+                "for another one; it can only find one if the folder can be listed.</p>",
             more,
         ),
         PluginTooltipEntry(
