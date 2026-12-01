@@ -28,6 +28,7 @@ Works with Code on the Go 26.48 and later (`plugin.min_ide_version` 26.48, `plug
 | `Signing.kt` | apksig: signs v1, v2 and v3, then verifies |
 | `Catalog.kt`, `Download.kt` | The v2 catalog, `minAppVersion` filtering, verified downloads from `addons.appdevforall.org` only |
 | `Pipeline.kt` | Rewrite, sign, verify, check alignment |
+| `FinishingLaunch.kt` | Launches a job and runs its end exactly once, even when a Cancel lands before the job starts |
 
 The Android side (`BuilderFragment`, `Session`, `AndroidBits`) is the screen, the file pickers and
 the Storage Access Framework output. A taken output name is a question held in `Session`
