@@ -336,8 +336,9 @@ object McpServers {
      * (`McpConnections.credentialsFor`): its 401 would otherwise mark the server refused after the
      * edit had cleared that, so the probe skipped it until the next edit, and its session would
      * replace the one for the new URL. A SQLite debugger entry counts by id: a call retried on its
-     * new endpoint (`EndpointRetry`) records its outcome under the entry it started with, and its
-     * session is keyed by URL and token anyway.
+     * new endpoint (`EndpointRetry`) records its outcome under the entry it started with. Its
+     * session is a different matter: `McpConnections` keeps one only for the entry's current URL,
+     * so a call that read the entry before its app moved does not close the new port's session.
      */
     fun isConfigured(server: McpServer): Boolean =
         if (AutomaticServers.isAutomatic(server.id)) AutomaticServers.endpoint(server.id) != null
