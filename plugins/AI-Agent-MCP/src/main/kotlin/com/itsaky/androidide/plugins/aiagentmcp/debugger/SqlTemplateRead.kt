@@ -235,7 +235,14 @@ class SqlTemplateRead(
         // database after a success when nothing said so. With two or more databases and none given, db is not set.
         if (selected != null) {
             val path = oneLine(selected["path"]?.toString() ?: selected["name"]?.toString() ?: "?")
-            header.append("-- database: ").append(path).append(if (database != null) " (given)" else " (the app's only database)").append('\n')
+            // With no database given, the one read is the app's only database only if nothing else went unread.
+            val how =
+                when {
+                    database != null -> " (given)"
+                    errors.isEmpty() -> " (the app's only database)"
+                    else -> " (the only database read)"
+                }
+            header.append("-- database: ").append(path).append(how).append('\n')
         }
         for ((name, why) in errors) header.append("-- not read: ").append(oneLine(name)).append(": ").append(oneLine(why)).append('\n')
         if (truncated) {

@@ -314,7 +314,7 @@ class SqlTemplateReadTest {
         val host = FakeHost { vars, _ -> "SELECT ${(vars["database_errors"] as List<*>).size}, ${vars["truncated"]}" }
         val result = read(host, two(errors = errors, truncated = true, only = "/data/a.db"))
         assertEquals(
-            "-- database: /data/a.db (the app's only database)\n" +
+            "-- database: /data/a.db (the only database read)\n" +
                 "-- not read: /data/b.db: malformed second line\n" +
                 "-- not read: /data/c.db: not read: time limit\n" +
                 "-- truncated: a list in the database variables stopped at the server's limit of 20000 rows\n" +
@@ -366,7 +366,7 @@ class SqlTemplateReadTest {
         val errors = JSONArray().put(JSONObject().put("database", "/data/b.db").put("error", "locked"))
         val gap = read(FakeHost(), two(errors = errors, truncated = true, only = "/data/a.db"))
         assertEquals(
-            listOf("-- database: /data/a.db (the app's only database)", "-- not read: /data/b.db: locked"),
+            listOf("-- database: /data/a.db (the only database read)", "-- not read: /data/b.db: locked"),
             gap.text.lines().take(2),
         )
         assertTrue(gap.text, gap.text.lines()[2].startsWith("-- truncated"))
