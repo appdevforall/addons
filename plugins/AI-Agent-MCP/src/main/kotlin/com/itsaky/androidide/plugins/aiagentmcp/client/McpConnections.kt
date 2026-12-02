@@ -51,8 +51,9 @@ object McpConnections {
      * A server no longer configured gets a session that is not kept: the caller is a call or a
      * listing that outlived the server's removal, and a session stored for it would outlive the
      * server with nothing left to close it. So does a server of the user's whose URL has been
-     * edited since the caller read it ([McpServers.isConfigured]): its session, for the old URL,
-     * would replace the one for the new. The check is made under this object's lock, which the
+     * edited since the caller read it ([McpServers.isConfigured]), and a SQLite debugger entry
+     * whose app has moved to a new port since: its session, for the old URL, would replace the one
+     * for the new. The checks are made under this object's lock, which the
      * removal of a SQLite debugger entry takes, to detach its session, only after the entry has
      * left the list; so either that removal takes the session out or this sees the entry gone. A
      * server of the user's is removed from the store after its session is ended, so its DELETE
@@ -97,6 +98,13 @@ object McpConnections {
             // token in one of its fields would be readable in a heap dump for just as long.
             val fresh = McpSession(server.url, { credentialsFor(server.id, server.url) })
             if (!McpServers.isConfigured(server)) return Found(fresh, kept = false)
+            // A SQLite debugger entry counts as configured by id, so a call that read the entry
+            // before its app moved to a new port still passes that check, with the old URL. Its key
+            // differs from the stored one only because the call is out of date: storing its session
+            // would close the one for the new port, sending a DELETE that ends the new process's
+            // session under any request still running on it. So it gets a session that is not
+            // kept, and its retry (`EndpointRetry`) reads the new URL and finds the stored session.
+            if (!hasCurrentUrl(server)) return Found(fresh, kept = false)
             stale = current?.second
             fresh.also { sessions[server.id] = key to it }
         }
@@ -106,6 +114,17 @@ object McpConnections {
             runCatchingRecoverable { it.close() }
         }
         return Found(session, kept = true)
+    }
+
+    /**
+     * Whether [server] carries the URL its SQLite debugger entry has now, the one built from the
+     * entry's stored endpoint. Always true for a server of the user's, whose URL
+     * [McpServers.isConfigured] already checks.
+     */
+    private fun hasCurrentUrl(server: McpServer): Boolean {
+        if (!AutomaticServers.isAutomatic(server.id)) return true
+        val endpoint = AutomaticServers.endpoint(server.id) ?: return false
+        return AutomaticServers.urlFor(endpoint) == server.url
     }
 
     /**
