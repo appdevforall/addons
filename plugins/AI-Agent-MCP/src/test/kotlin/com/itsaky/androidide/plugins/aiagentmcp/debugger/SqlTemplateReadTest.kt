@@ -57,6 +57,10 @@ class SqlTemplateReadTest {
         }
     }
 
+    private companion object {
+        const val ONLY_HEADER = "-- database: /data/app.db (the app's only database)\n"
+    }
+
     private val calls = mutableListOf<Pair<String, Map<String, Any?>>>()
 
     private fun variablesJson(
@@ -108,7 +112,7 @@ class SqlTemplateReadTest {
         val host = FakeHost(schemas = listOf(schema(2, "h2")))
         val result = SqlTemplateRead(host, app()).run(mapOf("template" to "sqlite/a.sql.peb"))
         assertTrue(result.errorMessage, result.success)
-        assertEquals("SELECT 1", result.text)
+        assertEquals(ONLY_HEADER + "SELECT 1", result.text)
         val vars = host.variables!!
         assertEquals("com.example", (vars["app"] as Map<*, *>)["package"])
         val db = vars["db"] as Map<*, *>
@@ -141,7 +145,7 @@ class SqlTemplateReadTest {
                 "SELECT $n"
             }
         val result = SqlTemplateRead(host, { n, a -> app(answers = answers)(n, a) }).run(mapOf("template" to "t.sql.peb"))
-        assertEquals("SELECT 42", result.text)
+        assertEquals(ONLY_HEADER + "SELECT 42", result.text)
         val (name, args) = calls.last()
         assertEquals("query", name)
         assertEquals("/data/app.db", args["database"])
@@ -155,7 +159,7 @@ class SqlTemplateReadTest {
                 val rows = functions.getValue("sample_rows").call(listOf("/data/app.db", "t", 5L)) as List<*>
                 (rows.single() as Map<*, *>).entries.joinToString { "${it.key}=${it.value}" }
             }
-        assertEquals("id=1, name=a", SqlTemplateRead(rowsHost, { n, a -> app(answers = answers)(n, a) }).run(mapOf("template" to "t.sql.peb")).text)
+        assertEquals(ONLY_HEADER + "id=1, name=a", SqlTemplateRead(rowsHost, { n, a -> app(answers = answers)(n, a) }).run(mapOf("template" to "t.sql.peb")).text)
         assertEquals("SELECT * FROM \"t\" LIMIT ?", calls.last().second["sql"])
         assertEquals("[5]", calls.last().second["args"].toString())
     }
@@ -273,7 +277,7 @@ class SqlTemplateReadTest {
     @Test fun theDatabaseArgumentGoesToTheServerAndSelectsDb() {
         val host = FakeHost { vars, _ -> ((vars["db"] as Map<*, *>)["path"]).toString() }
         val result = read(host, two(only = "/data/b.db"), mapOf("database" to "/data/b.db"))
-        assertEquals("/data/b.db", result.text)
+        assertEquals("-- database: /data/b.db (given)\n/data/b.db", result.text)
         assertEquals(mapOf("database" to "/data/b.db"), calls.single().second)
         // Two databases and none named: there is no db.
         assertFalse(read(host, two()).success)
@@ -310,14 +314,15 @@ class SqlTemplateReadTest {
         val host = FakeHost { vars, _ -> "SELECT ${(vars["database_errors"] as List<*>).size}, ${vars["truncated"]}" }
         val result = read(host, two(errors = errors, truncated = true, only = "/data/a.db"))
         assertEquals(
-            "-- not read: /data/b.db: malformed second line\n" +
+            "-- database: /data/a.db (the app's only database)\n" +
+                "-- not read: /data/b.db: malformed second line\n" +
                 "-- not read: /data/c.db: not read: time limit\n" +
                 "-- truncated: a list in the database variables stopped at the server's limit of 20000 rows\n" +
                 "SELECT 2, true",
             result.text,
         )
         val clean = read(FakeHost { vars, _ -> "SELECT ${vars["truncated"]}" })
-        assertEquals("SELECT false", clean.text)
+        assertEquals(ONLY_HEADER + "SELECT false", clean.text)
     }
 
     @Test fun aFailedOrUnreadableVariablesCallEndsTheRead() {
@@ -332,12 +337,39 @@ class SqlTemplateReadTest {
     // AI Core keeps only the first PromptToolBudget.MAX_DESCRIPTION_CHARS (200) characters of a contributed description.
     @Test fun theFirst200CharactersOfTheDescriptionCarryWhatTheModelNeeds() {
         val head = SqlTemplateRead.TOOL.description.take(200)
-        for (word in listOf("nothing is run", "No template: lists", "query or execute", "one statement at a time", "args", "-- not read", "-- truncated", "incomplete")) {
+        for (word in listOf("nothing is run", "No template: lists", "query or execute", "one statement at a time", "args", "-- not read", "-- truncated", "incomplete", "database", "optional")) {
             assertTrue("\"$word\" is not in the first 200 characters: $head", head.contains(word))
         }
         // The background follows, for the help page and any mode that shows the whole text.
         assertTrue(SqlTemplateRead.TOOL.description.length > 200)
         assertTrue(SqlTemplateRead.TOOL.description.contains("Pebble"))
+    }
+
+    @Test fun theDatabaseParameterSaysItIsOptionalAndAFilePathNotTheApp() {
+        val schema = SqlTemplateRead.TOOL.inputSchema
+        assertEquals(emptyList<String>(), schema["required"])
+        val properties = schema["properties"] as Map<*, *>
+        val text = (properties["database"] as Map<*, *>)["description"] as String
+        for (word in listOf("Optional", "Omit", "only database", "list_databases", "more than one", "file path", "not the app")) {
+            assertTrue("\"$word\" is not in: $text", text.contains(word))
+        }
+    }
+
+    @Test fun everySuccessfulResultStartsWithTheDatabaseItRead() {
+        // No argument and one database: it says the default was used.
+        val defaulted = read(FakeHost())
+        assertTrue(defaulted.text, defaulted.text.startsWith("-- database: /data/app.db (the app's only database)\nSELECT 1"))
+        // An argument that names a database: it says it was given.
+        val given = read(FakeHost(), two(), mapOf("database" to "/data/b.db"))
+        assertTrue(given.text, given.text.startsWith("-- database: /data/b.db (given)\nSELECT 1"))
+        // Ahead of the gap lines.
+        val errors = JSONArray().put(JSONObject().put("database", "/data/b.db").put("error", "locked"))
+        val gap = read(FakeHost(), two(errors = errors, truncated = true, only = "/data/a.db"))
+        assertEquals(
+            listOf("-- database: /data/a.db (the app's only database)", "-- not read: /data/b.db: locked"),
+            gap.text.lines().take(2),
+        )
+        assertTrue(gap.text, gap.text.lines()[2].startsWith("-- truncated"))
     }
 
     @Test fun aMoreThanLimitRowWithACutValueIsReportedAsMoreThanTheLimit() {

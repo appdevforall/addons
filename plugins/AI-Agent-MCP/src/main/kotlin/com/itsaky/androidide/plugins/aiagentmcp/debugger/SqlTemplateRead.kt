@@ -54,9 +54,11 @@ class SqlTemplateRead(
                 description =
                     // AI Core keeps only the first 200 characters of a contributed description, so the first
                     // sentences carry what the model needs most; a test holds them in that window.
-                    "Renders a project SQL template, returns SQL; nothing is run. No template: lists them. Run it via " +
-                        "query or execute, one statement at a time, user values as args. -- not read, -- truncated: " +
-                        "incomplete. " +
+                    "Renders a SQL template; nothing is run. No template: lists. database: optional, default: app's only one. " +
+                        "Run via query or execute, one statement at a time, args. -- not read, -- truncated: incomplete. " +
+                        "The result's first line, -- database: <path>, names the database it read; pass database " +
+                        "(a database file path from list_databases, not the app or package) only when the app has " +
+                        "several; the app's own SQL goes through query or execute, with user values as args. " +
                         "This is the sqlite3 shell's .read, with a Pebble template rendered by Code on the Go; the " +
                         "templates are the open project's *.sql.peb files. A template sees app, device, databases " +
                         "(each as $VARIABLES_TOOL returns it, plus schema_matches: true when the project's Room " +
@@ -88,7 +90,10 @@ class SqlTemplateRead(
                                 "database" to
                                     mapOf(
                                         "type" to "string",
-                                        "description" to "The database the template's db is, as list_databases gives it.",
+                                        "description" to
+                                            "Optional. Omit it to use the app's only database; give a database file path from " +
+                                            "list_databases only when the app has more than one. It is a database file path, " +
+                                            "not the app or its package.",
                                     ),
                             ),
                         "required" to emptyList<String>(),
@@ -226,6 +231,12 @@ class SqlTemplateRead(
 
         // One comment line per gap, ahead of the SQL: a result that left a database out must not look complete.
         val header = StringBuilder()
+        // First, so the model sees which database was read and that the default was fine: it re-called with a wrong
+        // database after a success when nothing said so. With two or more databases and none given, db is not set.
+        if (selected != null) {
+            val path = oneLine(selected["path"]?.toString() ?: selected["name"]?.toString() ?: "?")
+            header.append("-- database: ").append(path).append(if (database != null) " (given)" else " (the app's only database)").append('\n')
+        }
         for ((name, why) in errors) header.append("-- not read: ").append(oneLine(name)).append(": ").append(oneLine(why)).append('\n')
         if (truncated) {
             header.append("-- truncated: a list in the database variables stopped at the server's limit of 20000 rows\n")
