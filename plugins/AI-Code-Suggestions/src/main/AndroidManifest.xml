@@ -49,6 +49,13 @@
             android:name="plugin.main_class"
             android:value="com.itsaky.androidide.plugins.aicodesuggestions.CodeSuggestionsPlugin" />
 
+        <!-- Before showing a suggestion, the plugin asks the editor where the cursor is
+             (IdeEditorService.getCurrentCursorPosition), which the IDE allows only with
+             filesystem.read. Without it, every suggestion is dropped. -->
+        <meta-data
+            android:name="plugin.permissions"
+            android:value="filesystem.read" />
+
         <meta-data
             android:name="plugin.icon_day"
             android:value="assets/icon_day.png" />

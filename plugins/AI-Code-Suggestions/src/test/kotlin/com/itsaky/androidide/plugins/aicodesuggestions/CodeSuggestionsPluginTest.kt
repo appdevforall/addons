@@ -19,9 +19,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.w3c.dom.Element
+import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import javax.xml.parsers.DocumentBuilderFactory
 
 /**
  * Drives the plugin through the editor's content-change listener, as the IDE does, with a fake
@@ -46,7 +49,14 @@ class CodeSuggestionsPluginTest {
         val editor = mockk<IdeEditorService>(relaxed = true)
         every { editor.addContentChangeListener(capture(captured)) } just Runs
         every { editor.showInlineSuggestion(any()) } answers { shown.add(firstArg()) }
-        every { editor.getCurrentCursorPosition() } answers { cursor }
+        // As the IDE's IdeEditorServiceImpl does: the cursor is read-gated, and a plugin holds only
+        // the permissions its manifest declares.
+        every { editor.getCurrentCursorPosition() } answers {
+            if (READ !in declaredPermissions()) {
+                throw SecurityException("Plugin is missing required permissions: FILESYSTEM_READ")
+            }
+            cursor
+        }
 
         val llm = mockk<LlmInferenceService>()
         every { llm.generateCompletion(any(), any()) } answers {
@@ -123,5 +133,23 @@ class CodeSuggestionsPluginTest {
 
     private companion object {
         const val COMPLETION = "ction main() {"
+        const val READ = "filesystem.read"
+
+        /** The `plugin.permissions` this plugin's manifest declares. Gradle runs tests in the module folder. */
+        fun declaredPermissions(): Set<String> {
+            val manifest = File("src/main/AndroidManifest.xml")
+            val doc = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+                .newDocumentBuilder().parse(manifest)
+            val metaData = doc.getElementsByTagName("meta-data")
+            for (i in 0 until metaData.length) {
+                val element = metaData.item(i) as Element
+                if (element.getAttributeNS(ANDROID_NS, "name") == "plugin.permissions") {
+                    return element.getAttributeNS(ANDROID_NS, "value").split(',').map { it.trim() }.toSet()
+                }
+            }
+            return emptySet()
+        }
+
+        const val ANDROID_NS = "http://schemas.android.com/apk/res/android"
     }
 }
