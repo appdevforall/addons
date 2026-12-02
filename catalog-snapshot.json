@@ -8,8 +8,8 @@
       },
       "description": "Connects the AI Core Agent to Anthropic's Claude API with your own API key, billed to your Claude Console account. The Agent's tools are declared to Claude directly, so it reads and edits your project through structured calls. Prompts and any file contents the Agent sends go to Anthropic.",
       "download": {
-        "sha256": "3860fcb69349ce9bf591280629a13663e27a6ee8fcf3cc7d57fa1002025b7a3e",
-        "size": 10229130,
+        "sha256": "ce9f9fa0e662796b9d8c1119b8fef0e6a6bcca338b1a1e2d093441f6d803e582",
+        "size": 10229018,
         "url": "https://addons.appdevforall.org/dl/ai-agent-claude.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-agent-claude-night.png",
@@ -21,8 +21,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-agent-claude.html",
       "slug": "ai-agent-claude",
       "sourceTarball": {
-        "sha256": "9e2412589de27e1e602a108eafc6c68e69e108e36b7666af59c28ee941d55b3d",
-        "size": 627362,
+        "sha256": "9956396f37f1c9d0407706d36abe7857e1d349518aeafd8a46822d98b849a788",
+        "size": 640328,
         "url": "https://addons.appdevforall.org/src/ai-agent-claude-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Agent-Claude",
@@ -43,8 +43,8 @@
       },
       "description": "Connects the AI Core Agent and the other AI addons to Google's Gemini API with your own API key. Prompts and any file contents the Agent sends go to Google.",
       "download": {
-        "sha256": "3da340eda5b3ad47e946af204ff97659a840bd7213bdf6df5486cf5e92a34737",
-        "size": 10158977,
+        "sha256": "9bfac4c22c2a29168506be7acab4520773c0eaa90aaa8ae3215db070b1dbdda5",
+        "size": 10158853,
         "url": "https://addons.appdevforall.org/dl/ai-agent-gemini.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-agent-gemini-night.png",
@@ -56,8 +56,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-agent-gemini.html",
       "slug": "ai-agent-gemini",
       "sourceTarball": {
-        "sha256": "efb1db5fc85f7550f5e44bee93e7e4aec3529f8e9a559280ac54194f1a75b77c",
-        "size": 595950,
+        "sha256": "f4890882d8e2bee4995df11f3201227437de989ff608ede0b83b5af861af709f",
+        "size": 609144,
         "url": "https://addons.appdevforall.org/src/ai-agent-gemini-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Agent-Gemini",
@@ -78,8 +78,8 @@
       },
       "description": "Runs GGUF models on the device with llama.cpp and serves them to the AI Core Agent and the other AI addons. It asks for no network permission, so your prompts and code never leave the device.",
       "download": {
-        "sha256": "d6188762859b3f8a7ac3f8b326ab284d9da8375ec8c48c35126c94c692e6979e",
-        "size": 17474801,
+        "sha256": "9cbc1e80685810b60cdfd200682c2db0c9b12115e8f19f35916c182cd3f664fe",
+        "size": 17474805,
         "url": "https://addons.appdevforall.org/dl/ai-agent-local.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-agent-local-night.png",
@@ -91,8 +91,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-agent-local.html",
       "slug": "ai-agent-local",
       "sourceTarball": {
-        "sha256": "25358ad882367dded139ba314ec930e5c7bc8170c586ee44dc6f551dfcb06382",
-        "size": 4616319,
+        "sha256": "2b5c3ee92a5e2c13b3fe491dde1a4843dd3cad62ac38dd8559607c25bfe275e3",
+        "size": 4627712,
         "url": "https://addons.appdevforall.org/src/ai-agent-local-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Agent-Local",
@@ -114,8 +114,8 @@
       },
       "description": "Connects to MCP servers you configure and adds the tools they offer to the AI Core Agent, next to its own. Each tool starts switched off until you enable it. When the Agent calls a tool, the arguments it chose, which can include your code, are sent to the MCP server that offers that tool. This addon adds tools, not a model, so you still need an AI backend.",
       "download": {
-        "sha256": "3b413f2158090505b866edb0e247bf658f62dda277b0d189693a75b889e255ad",
-        "size": 10221508,
+        "sha256": "35aa966b1b1dd18eb6fa69e7d5d1a2930ac4e17c758c7ff08354ab264104b722",
+        "size": 10221388,
         "url": "https://addons.appdevforall.org/dl/ai-agent-mcp.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-agent-mcp-night.png",
@@ -127,8 +127,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-agent-mcp.html",
       "slug": "ai-agent-mcp",
       "sourceTarball": {
-        "sha256": "d2335ee674c700808ace072e783e5ef574664856c31cc795cc4f5cfe94050a2d",
-        "size": 589988,
+        "sha256": "3beefd7cc868495b290a8473f2ba8ee1ceda13d67f9eadbb93ea7bac2c2ddbb5",
+        "size": 603059,
         "url": "https://addons.appdevforall.org/src/ai-agent-mcp-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Agent-MCP",
@@ -149,8 +149,8 @@
       },
       "description": "Connects the AI Core Agent and the other AI addons to any server that speaks the OpenAI chat completions API: OpenAI itself, OpenRouter, or a local Ollama, LM Studio or llama-server. Set the server URL and, where needed, an API key. Prompts and any file contents the Agent sends go to that server.",
       "download": {
-        "sha256": "6783229e91d068d9d42564600cb3aa41ff2f0728f432a05e44c53c4246fe5ff7",
-        "size": 10298869,
+        "sha256": "d478f49adcc86269f8a69d723afb8a18678fee9b5549d05a5dfdbcfb5c7b4605",
+        "size": 10298745,
         "url": "https://addons.appdevforall.org/dl/ai-agent-openai.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-agent-openai-night.png",
@@ -162,8 +162,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-agent-openai.html",
       "slug": "ai-agent-openai",
       "sourceTarball": {
-        "sha256": "6ed6cad24d0c1a332577f53eb14f32bfc755f6286412296f62c30dfbec58fb92",
-        "size": 649299,
+        "sha256": "cc1cda54edc8abc22f699a07b219f98096cad7986656de9db731639c1ae5fafd",
+        "size": 661474,
         "url": "https://addons.appdevforall.org/src/ai-agent-openai-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Agent-OpenAI",
@@ -184,8 +184,8 @@
       },
       "description": "Adds grey ghost text to the editor that completes the line you are writing. It runs no model itself: AI Core sends the code before the cursor to the AI backend you select, which runs on the device or sends it to that backend's cloud service.",
       "download": {
-        "sha256": "b51eb83a95b46e4134f4fa4c84caa755a8e66be59e6f994f9db32d5ac30f8a62",
-        "size": 9785916,
+        "sha256": "4f854e45b8b7b0cdd5f4c665f3048b7bbe6c769431e8207b319b66790e47d27e",
+        "size": 9785792,
         "url": "https://addons.appdevforall.org/dl/ai-code-suggestions.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-code-suggestions-night.png",
@@ -197,8 +197,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-code-suggestions.html",
       "slug": "ai-code-suggestions",
       "sourceTarball": {
-        "sha256": "77d161b150e8b538f3231e5d8c774dede5de26abce4dbf97bed1302916ba7ec2",
-        "size": 522880,
+        "sha256": "f3da3b8f6d653f5b7842b1de7763cfe855472f81c7ecd450926506b1489a5980",
+        "size": 535180,
         "url": "https://addons.appdevforall.org/src/ai-code-suggestions-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Code-Suggestions",
@@ -219,8 +219,8 @@
       },
       "description": "Adds an Agent chat tab that can read, search and edit the open project, asking for your approval before it changes anything. It also routes requests from other AI addons, such as Code Suggestions, Speech to Text and Vector Search, to a model. AI Core runs no model itself: install at least one backend, such as AI Agent Local, Gemini, OpenAI or Claude. Prompts and any file contents the Agent sends go to the backend you select: they stay on the device with AI Agent Local, and go to that provider's service with a cloud backend.",
       "download": {
-        "sha256": "c944f4c56557a64c05ff7b18990527038033dd4ee386e50a2f7438175bd5f352",
-        "size": 11703380,
+        "sha256": "4846d9dd4cff8f67e48622d3c1da6ffa80606a1a6c5253d13f78241c211dfb64",
+        "size": 11703052,
         "url": "https://addons.appdevforall.org/dl/ai-core.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-core-night.png",
@@ -232,8 +232,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-core.html",
       "slug": "ai-core",
       "sourceTarball": {
-        "sha256": "26fef2666b67750c5b7d0479b7454f450fcc3555025235b273a573fee5a567d8",
-        "size": 1015401,
+        "sha256": "3372f69e0ee350bfe755f8aae9c65d543d0415dc3b76d48e3c9856ba4b4bbeb1",
+        "size": 1027480,
         "url": "https://addons.appdevforall.org/src/ai-core-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Core",
@@ -255,8 +255,8 @@
       },
       "description": "An offline \"Introduction to AI\" course from Learn AI Anywhere: 26 lesson videos plus interactive activities, the NeuroPocket app, and teacher resources. Everything runs fully offline inside Code on the Go — no internet required.",
       "download": {
-        "sha256": "4f6b1613abaafc9ffec352789a4491edc5edb88bb92b705448d448922cc3d16c",
-        "size": 123751932,
+        "sha256": "340ebb050961c3df3a25b4d044aebb2ab4056f378fc1db1a57b0850db4a513f2",
+        "size": 123751772,
         "url": "https://addons.appdevforall.org/dl/ai-literacy-course.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ai-literacy-course-night.png",
@@ -268,8 +268,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ai-literacy-course.html",
       "slug": "ai-literacy-course",
       "sourceTarball": {
-        "sha256": "3a0743ccc0e4e071f2c6cfbd45d1312f5bb074774ff854c329476e4913fcc94f",
-        "size": 536507,
+        "sha256": "c7d36de653f3a30de7824b0b349bbd4d13c3943b621f00b3ea340c338a513318",
+        "size": 549155,
         "url": "https://addons.appdevforall.org/src/ai-literacy-course-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/AI-Literacy-Course",
@@ -291,8 +291,8 @@
       },
       "description": "Opens an APK and shows what is inside it: the manifest, the resources, the DEX classes, and the signing information. You do not need a desktop tool to look into a build.",
       "download": {
-        "sha256": "24bcac9c4b86689ba59c6c77ddf726690134705800e641852570f619c4e35fbb",
-        "size": 4544755,
+        "sha256": "d9e46565ff4ae48ad6392ac59a2a8e8f85e92ee076edacc7cf41999b409a98a0",
+        "size": 4544827,
         "url": "https://addons.appdevforall.org/dl/apk-analyzer.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/apk-analyzer-night.png",
@@ -304,8 +304,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/apk-analyzer.html",
       "slug": "apk-analyzer",
       "sourceTarball": {
-        "sha256": "2460f90618b7f6e442ba6831de64b90f01ece0dd37b988b348699db23db37c9c",
-        "size": 510902,
+        "sha256": "b5c06371431bcbd6a43a7f033fe7e333f5cddfe69255df71fae8365829daae50",
+        "size": 523228,
         "url": "https://addons.appdevforall.org/src/apk-analyzer-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/APK-Analyzer",
@@ -326,8 +326,8 @@
       },
       "description": "Adds a shelf of reference books to the Code on the Go help system. The books are stored on the device, so they work with no network.",
       "download": {
-        "sha256": "2cc7a17311b527bf531c569070b7815cfb0838f0f6dd824b067afbe830a17c91",
-        "size": 21029612,
+        "sha256": "30db6024af10cc55b17e850e39be09873e6376a7479ce7cbfa7dc6aa80e3a098",
+        "size": 21029616,
         "url": "https://addons.appdevforall.org/dl/bookshelf.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/bookshelf-night.png",
@@ -339,8 +339,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/bookshelf.html",
       "slug": "bookshelf",
       "sourceTarball": {
-        "sha256": "ed6e71889e1372c0b7d4f5dfb4e7e43e2cbef22d37b6a873fe4e4e54abc2f276",
-        "size": 20866752,
+        "sha256": "fb6ac9a17302b15a3860a380cfdff62b9d710101e6d3fa52ad6645432dbbd150",
+        "size": 20879503,
         "url": "https://addons.appdevforall.org/src/bookshelf-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Bookshelf",
@@ -361,8 +361,8 @@
       },
       "description": "A wrench rocks on the editor toolbar while Gradle works, then a tick or a cross shows whether the build passed. When nothing is building the icon is greyed out.",
       "download": {
-        "sha256": "6abe1a55c7e0676892f6738b979cf5fedcdb15456b79540f22b7555f80a5d3a5",
-        "size": 693503,
+        "sha256": "a5d5c16c841812fe77b8213b46f6e6734a59f6a0f5b461468a61bdc69d452e2a",
+        "size": 693571,
         "url": "https://addons.appdevforall.org/dl/build-animation.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/build-animation-night.png",
@@ -374,8 +374,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/build-animation.html",
       "slug": "build-animation",
       "sourceTarball": {
-        "sha256": "1f468bbdeca21d87f731d9a6663c0319b494a69ca463bcd798aa3b2cd9929075",
-        "size": 516115,
+        "sha256": "b3387bc6e253470b78e4bea6c6b3aa65c21e2165ce0278d546136a075f98a015",
+        "size": 529048,
         "url": "https://addons.appdevforall.org/src/build-animation-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Build-Animation",
@@ -396,8 +396,8 @@
       },
       "description": "Records how long you work on each project and turns those records into an invoice. Useful when you write code for clients from the device.",
       "download": {
-        "sha256": "009c7be5d694e77ad28aaad999dd7b0a59057528467e7f6d2c3216fb7a19a278",
-        "size": 5663666,
+        "sha256": "a41de7166a924cd720f9a79270b4ee2aa41a035f6bc36d3933d5f9991366db1e",
+        "size": 5663750,
         "url": "https://addons.appdevforall.org/dl/client-time-tracker.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/client-time-tracker-night.png",
@@ -409,8 +409,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/client-time-tracker.html",
       "slug": "client-time-tracker",
       "sourceTarball": {
-        "sha256": "f229ef9f2cfa0b43fa84056dda7d524bf2822734277a16c6525fae0c4205d506",
-        "size": 604432,
+        "sha256": "6b1b5dc04a45f6c660898e9b9f2d31dad815e37ea67c6572e2f1267e4459e2c3",
+        "size": 617410,
         "url": "https://addons.appdevforall.org/src/client-time-tracker-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Client-Time-Tracker",
@@ -431,8 +431,8 @@
       },
       "description": "Two people edit the same file at the same time, over WiFi, with live cursors. There is no server and nothing leaves the local network.",
       "download": {
-        "sha256": "e8a526e56344db33221ddc1bca41ff166c9a216deb9f5fccc88051af50d351fb",
-        "size": 6735788,
+        "sha256": "052cb7c924335002083816d96969677d9c9b4df69c33fa4fca46fe3018544f69",
+        "size": 6736216,
         "url": "https://addons.appdevforall.org/dl/code-together.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/code-together-night.png",
@@ -444,8 +444,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/code-together.html",
       "slug": "code-together",
       "sourceTarball": {
-        "sha256": "be5cf42bff1c00adbcd84844ac09b522373bb85ef1c4b2c54b1c5bc8cee40a3e",
-        "size": 677910,
+        "sha256": "f57d44c330f9ed75e443592941b3c8917b44a46c4a88642c8f295464415c9fe9",
+        "size": 690835,
         "url": "https://addons.appdevforall.org/src/code-together-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Code-Together",
@@ -466,7 +466,7 @@
       },
       "description": "Installs a Custom Keyboard template on the New Project screen. It creates a working Android keyboard: the input method service, a key view with long-press alternatives, shift and symbols pages, and a setup screen that walks the user through turning it on. Each language is a JSON file you edit, with no code changes, so a keyboard for a language Android does not cover is a matter of writing its layout. It ships with English and Hindi layouts, and every key can type several code points, which scripts such as Devanagari need for conjuncts.",
       "download": {
-        "sha256": "1c54e55493793dbc450d4fbe095c1cd72b0d8d640217be28c9840d0e629c78b3",
+        "sha256": "111d2c9d73cbbd7abec0cf57fa5d8fb972705ac3c28bcb72b41e0a39d0d28607",
         "size": 216614,
         "url": "https://addons.appdevforall.org/dl/custom-keyboard.cgt"
       },
@@ -498,8 +498,8 @@
       },
       "description": "Keeps a personal library of code fragments. Save a block once, then insert it into any file from the editor.",
       "download": {
-        "sha256": "44946099be9181909223fc80e50c7cb26ca003ce21dca0b3ffe94d31337a1f46",
-        "size": 4592855,
+        "sha256": "c56e094488b7dbdecde1a6b27e2d4767af5c14fbbd9dceda79f170469fa8a091",
+        "size": 4592835,
         "url": "https://addons.appdevforall.org/dl/favorite-snippets.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/favorite-snippets-night.png",
@@ -511,8 +511,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/favorite-snippets.html",
       "slug": "favorite-snippets",
       "sourceTarball": {
-        "sha256": "8e9e0ce9bca1e26579537a760045893a2b108af4d160caa6c1e7e7b5acf60b33",
-        "size": 513794,
+        "sha256": "9c648d83deeca6cf6ef10feda705a22f84d7666bb5100ae28c9a3d3a1a9b746f",
+        "size": 526442,
         "url": "https://addons.appdevforall.org/src/favorite-snippets-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Favorite-Snippets",
@@ -533,7 +533,7 @@
       },
       "description": "Installs Flutter project templates so you can start a Flutter app from the New Project screen instead of building the structure by hand. Five starters, one for each state-management approach: plain setState, BLoC, Provider, GetX and Riverpod. Contributed to Code on the Go by RJ Ali, from an original idea by Raju Kumar.",
       "download": {
-        "sha256": "79eca57a921d46e7cb6dc6ebda061081fa6f1f5fbfbcae5d000acc86f1e0a8b3",
+        "sha256": "e369859f4305604ee33134491665ee29125a833a2bb5748075fc0e4446080f1b",
         "size": 117662,
         "url": "https://addons.appdevforall.org/dl/flutter-starter-kit.cgt"
       },
@@ -563,7 +563,7 @@
       },
       "description": "Installs three small Android game projects built with jMonkeyEngine, so you can start from a complete, playable game instead of an empty activity. Demo is a 3D Earth you spin by touch with an orbiting rocket, written in Java. Block Game is a falling-block puzzle and Bubble Wand is a first-person bubble shooter, both written in Kotlin. Each project builds and runs on the device.",
       "download": {
-        "sha256": "1c1d31b4baf44282162dfb55a901ed124c1764e8ecf7315c6b45148b34ac3a9b",
+        "sha256": "e3fa4eb873078e5599d1a216ca7ba377a66aaa40071bb3f7538f7d1fbf31fee8",
         "size": 22070537,
         "url": "https://addons.appdevforall.org/dl/fun-and-games-jme.cgt"
       },
@@ -595,7 +595,7 @@
       },
       "description": "Installs three small Android game projects built with libGDX, so you can start from a complete, playable game instead of an empty activity. Demo is a 3D Earth you spin by touch with an orbiting rocket, written in Java. Block Game is a falling-block puzzle and Bubble Wand is a first-person bubble shooter, both written in Kotlin. Each project builds and runs on the device. These are libGDX ports of the Fun and Games JME templates.",
       "download": {
-        "sha256": "b6344be820fb5a6c75ebf2c51dbb9144a6c0ca54f0aea28da9a9102127b158e8",
+        "sha256": "d614c2c6c2a7d3e389343c23d0e6097a6de71c78e55fc871671317ab4ccb03e3",
         "size": 10161502,
         "url": "https://addons.appdevforall.org/dl/fun-and-games-libgdx.cgt"
       },
@@ -627,8 +627,8 @@
       },
       "description": "Lists a curated set of small GGUF language models and downloads the one you choose. The AI addons then run that model on the device.",
       "download": {
-        "sha256": "0aed2711fceea381fead9029efa4ca1c6307ce4f94390e3267438309940661ff",
-        "size": 4854760,
+        "sha256": "4e27a0ce6be08f216018fb235abc9541913deaacdedee3c591478e4d0a8ede41",
+        "size": 4854876,
         "url": "https://addons.appdevforall.org/dl/get-ai-models.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/get-ai-models-night.png",
@@ -640,8 +640,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/get-ai-models.html",
       "slug": "get-ai-models",
       "sourceTarball": {
-        "sha256": "cbcd654e87c26f87a551db9c619ff4d1e8454dc152f5614cc9a460dc5851b3be",
-        "size": 564036,
+        "sha256": "28203957091cabe33c93fc387f32d8478d467f97fa834131872e481a2d77c0e7",
+        "size": 576639,
         "url": "https://addons.appdevforall.org/src/get-ai-models-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Get-AI-Models",
@@ -662,21 +662,21 @@
       },
       "description": "Browses a library of vector drawable icons and writes the one you pick straight into the project resources. Contributed to Code on the Go by Omar Haidar.",
       "download": {
-        "sha256": "bed6503a9a83b0b8510474210a6ec26078eafea8d4cddf7e429e29119409fe69",
-        "size": 8163791,
+        "sha256": "4fd00fc955c1c9f39894b5417d4351574cacab97207b0e85f088b387961ed4cb",
+        "size": 8368583,
         "url": "https://addons.appdevforall.org/dl/icons-repository.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/icons-repository-night.png",
       "iconUrl": "https://addons.appdevforall.org/p/icons-repository.png",
       "license": "AGPL-3.0-or-later",
-      "minAppVersion": "26.17",
+      "minAppVersion": "26.42",
       "name": "Icons Repository",
       "origin": "community",
       "pageUrl": "https://addons.appdevforall.org/p/icons-repository.html",
       "slug": "icons-repository",
       "sourceTarball": {
-        "sha256": "46ed6d461d8556735cd4ab2e2bae3ac81ab902b08b643817c1253a5f3b798c00",
-        "size": 2762203,
+        "sha256": "58ed1b6e6bd673993f86873e48c14e088172b6991c46bbaaaa452820114865b7",
+        "size": 2786637,
         "url": "https://addons.appdevforall.org/src/icons-repository-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Icons-Repository",
@@ -687,7 +687,7 @@
         "design"
       ],
       "type": "plugin",
-      "version": "1.0.1"
+      "version": "2.0.3"
     },
     {
       "addonId": "com.appdevforall.jvm.plugin",
@@ -697,8 +697,8 @@
       },
       "description": "Compiles a folder of Java and Kotlin files on the device and runs the main class you choose, with the arguments you give it. Output appears in Build Output. Adds a Java/Kotlin Program template.",
       "download": {
-        "sha256": "4652dd25828ab28dbb64e61253ceb0d7476607efedd1432089d05b991d1cf04a",
-        "size": 1090221,
+        "sha256": "6170cdcb010c09458068476859ad815d225ed0eb7a5d6e35d59a75f05861179a",
+        "size": 1090157,
         "url": "https://addons.appdevforall.org/dl/jvm-tools.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/jvm-tools-night.png",
@@ -710,8 +710,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/jvm-tools.html",
       "slug": "jvm-tools",
       "sourceTarball": {
-        "sha256": "bb6d29ecdda70c7e2f014091c2fe6287bdd3a314e3d775b0d10ad86f4e8b84d4",
-        "size": 538665,
+        "sha256": "693d25a7fcbd3124dab78f8c4c78e2802a3be4cafbb460fe56bceab4c5221c9c",
+        "size": 551673,
         "url": "https://addons.appdevforall.org/src/jvm-tools-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/JVM-Tools",
@@ -732,8 +732,8 @@
       },
       "description": "Draws a Jetpack Compose @Preview function without building and running the whole app, so you see a layout change quickly.",
       "download": {
-        "sha256": "0c700e1028cc82275b1a786accc8a55d6606fd0f6fc626e3ea8a4a485c9f2e2a",
-        "size": 30201683,
+        "sha256": "5394efc096f4e111cfbf5016b7f85ac26b636855adc7841d383f6c83df0b4d44",
+        "size": 30201839,
         "url": "https://addons.appdevforall.org/dl/jetpack-compose-preview.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/jetpack-compose-preview-night.png",
@@ -745,8 +745,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/jetpack-compose-preview.html",
       "slug": "jetpack-compose-preview",
       "sourceTarball": {
-        "sha256": "5aa033b1f8e3cbb259b35754378560d8579261c95bbfce1a46dca6213a176f66",
-        "size": 21636218,
+        "sha256": "82eba9a187198c72fbe95f476f78709386fc8b09f9962b8db919fe79ab10e3f3",
+        "size": 21648479,
         "url": "https://addons.appdevforall.org/src/jetpack-compose-preview-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Jetpack-Compose-Preview",
@@ -767,8 +767,8 @@
       },
       "description": "Generates an Android release keystore and stores it safely, so you can sign a release build without a desktop machine.",
       "download": {
-        "sha256": "873b9ad409c20e03fd220d106af27fff77e4acc8a61ec5f1f3a96b947e4f1e53",
-        "size": 7945181,
+        "sha256": "f71866c269561efafd322bda1c46beaddec81cd02bfe9d4590fd29bab158e2ec",
+        "size": 7945109,
         "url": "https://addons.appdevforall.org/dl/keystore-generator.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/keystore-generator-night.png",
@@ -780,8 +780,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/keystore-generator.html",
       "slug": "keystore-generator",
       "sourceTarball": {
-        "sha256": "f40f7a1b83c9c707b5ef6b750dd620a08a4fca704f2bd464ad953dd004d4ab71",
-        "size": 516740,
+        "sha256": "a559f3e71c625b488f8629017e98acec32032566800da8d88fa790843ab03a6b",
+        "size": 529153,
         "url": "https://addons.appdevforall.org/src/keystore-generator-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Keystore-Generator",
@@ -802,8 +802,8 @@
       },
       "description": "A visual editor for Android XML layouts. Drag a view onto the canvas and the editor writes the XML for you.",
       "download": {
-        "sha256": "528f2bf2a438c49da460448b5648db34eb4fb72ba55d85050d43b1ccfcba61ac",
-        "size": 9141770,
+        "sha256": "dae21b0b9f045e01a79419b89bf2a9eab3c0ed57ce8488efc1892868821295bd",
+        "size": 9141762,
         "url": "https://addons.appdevforall.org/dl/layout-editor.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/layout-editor-night.png",
@@ -815,8 +815,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/layout-editor.html",
       "slug": "layout-editor",
       "sourceTarball": {
-        "sha256": "ebdfea73a3efbea77a61d89aa6dfe9a94da376fd85479249d16c0706802b4b14",
-        "size": 1789002,
+        "sha256": "f2aa8cc21ee6a0f6d918064261ce8512d72c9862a9990da85295cf49e8608da9",
+        "size": 1801044,
         "url": "https://addons.appdevforall.org/src/layout-editor-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Layout-Editor",
@@ -837,8 +837,8 @@
       },
       "description": "Renders the Markdown or HTML file you are editing beside the source, and updates the preview as you type.",
       "download": {
-        "sha256": "ca1c6fdc8b030816f753ddf2a0220d88c1eb359975e57d0faae7d1afd15b7188",
-        "size": 4575825,
+        "sha256": "1cdc0726520e988f0d00a2e99c17fe3179882e1229161dee0624730f31592ff0",
+        "size": 4575885,
         "url": "https://addons.appdevforall.org/dl/markdown-previewer.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/markdown-previewer-night.png",
@@ -850,8 +850,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/markdown-previewer.html",
       "slug": "markdown-previewer",
       "sourceTarball": {
-        "sha256": "653a2cd8c9bb9048060837d29e65db9e15c6f02f9fda0b2d3405d4807cafc1e0",
-        "size": 511103,
+        "sha256": "e4e21924ab859a09b738f26c08ec18ab5e23231172a3f2a726d11830f7370c23",
+        "size": 523353,
         "url": "https://addons.appdevforall.org/src/markdown-previewer-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Markdown-Previewer",
@@ -872,8 +872,8 @@
       },
       "description": "Downloads and installs the Android NDK and CMake on the device, then adds a native activity template so you can start a C++ project.",
       "download": {
-        "sha256": "07bae35315c31634b67ca097a51a3089ac3590772aedfb76e6b502413ea9bbc9",
-        "size": 202752586,
+        "sha256": "03686085718283c23a01d7bb85e35b8c4a38f729f9b24d0f7905dcf4a0ab0d51",
+        "size": 202752590,
         "url": "https://addons.appdevforall.org/dl/ndk-installer.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/ndk-installer-night.png",
@@ -885,8 +885,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/ndk-installer.html",
       "slug": "ndk-installer",
       "sourceTarball": {
-        "sha256": "c838ac3bc54ee3a1b926b752acd68a36b399638d49ff7b34160635b47b171e4d",
-        "size": 636115,
+        "sha256": "e5df504f84c3f35a7145e50127ab669dcb8c2e9c1d15fef0ea2639c74ee6b9ae",
+        "size": 648782,
         "url": "https://addons.appdevforall.org/src/ndk-installer-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/NDK-Installer",
@@ -907,7 +907,7 @@
       },
       "description": "Installs two small native Android projects on the New Project screen. Each has one button that writes a series of lines to the Android log from native code, which Code on the Go shows in its App Logs window: one line at each priority, formatted values, a failed system call, and a line from a second thread. The C project uses C11 and the liblog calls directly; the C++ project uses C++17 with a type-safe stream logger and an RAII timer. Both need the NDK-Installer plugin, which provides the NDK and CMake.",
       "download": {
-        "sha256": "5e59a9ddc9ce33a98adcfb9d709bf4ab7e46d47f5bc5936abfd645914bde91aa",
+        "sha256": "d56c2d316c0729b1d56a67ff85e86129332608d17a54af5ecb83eb805333b2e9",
         "size": 352927,
         "url": "https://addons.appdevforall.org/dl/native-logging-demos.cgt"
       },
@@ -939,8 +939,8 @@
       },
       "description": "Takes the project you have open and writes it out as a Code on the Go template, so you can start new projects from it.",
       "download": {
-        "sha256": "7b4a576fd5a41ff6999aa0cd80d7a4d6c177f9a43916f790b92460f8237cbba8",
-        "size": 4642301,
+        "sha256": "c1a84b923bff5de6d654b1fe9db73152a743a4ceba334149f4a9d152a351b9ae",
+        "size": 4642425,
         "url": "https://addons.appdevforall.org/dl/project-to-template.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/project-to-template-night.png",
@@ -952,8 +952,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/project-to-template.html",
       "slug": "project-to-template",
       "sourceTarball": {
-        "sha256": "ceca0efbc09ccb1ee27a3a2ece3e3645a4fb26ab55ebd82cf3f7a67fb9922e14",
-        "size": 526075,
+        "sha256": "466c6f499cba5370904a3f6b6c759228145f5828c59cbf4bf6db1a272ecfbd27",
+        "size": 538774,
         "url": "https://addons.appdevforall.org/src/project-to-template-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Project-to-Template",
@@ -974,7 +974,7 @@
       },
       "description": "Installs Python and Flask starter projects and gives them a run experience inside the editor.",
       "download": {
-        "sha256": "1d96c45544e06a56ef82f463ded74a91cc8a31f0381826df7b3bc68b909c423f",
+        "sha256": "c5254a90892517e5f09cbab48afda2b7223285389757d25aaea887239c9ed27b",
         "size": 16113089,
         "url": "https://addons.appdevforall.org/dl/python-tools.cgp"
       },
@@ -987,8 +987,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/python-tools.html",
       "slug": "python-tools",
       "sourceTarball": {
-        "sha256": "b1aa4fcf808cac36393240814e2f68fb20bb4809b511bff596fc8695c1a20ab6",
-        "size": 608500,
+        "sha256": "786ef513b5d0f20bb40e66436b92d703b4dcd2633732aaa531e0f4336dcf5da5",
+        "size": 620956,
         "url": "https://addons.appdevforall.org/src/python-tools-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Python-Tools",
@@ -1009,8 +1009,8 @@
       },
       "description": "Gives each level of parentheses, brackets, and braces its own colour, so you can see which opening bracket matches which closing one.",
       "download": {
-        "sha256": "086ced01386096305d46ce3dd261134cebe2b31b48cad70b0e5f813c35e02047",
-        "size": 663188,
+        "sha256": "c4d65610adcfb79bf731f4cab7428efdcafffc5eeb205ef9d09eee74a53730a4",
+        "size": 663236,
         "url": "https://addons.appdevforall.org/dl/rainbow-brackets.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/rainbow-brackets-night.png",
@@ -1022,12 +1022,12 @@
       "pageUrl": "https://addons.appdevforall.org/p/rainbow-brackets.html",
       "slug": "rainbow-brackets",
       "sourceTarball": {
-        "sha256": "57cbae13c99f00b41cdb78524434bfbc1cf262ddd1f9f41e5275c7e0f326ceb3",
-        "size": 500863,
+        "sha256": "059b868c48db272aefc0907ceae263e09af24be8d719fe144c21e0e10c4e7c11",
+        "size": 513666,
         "url": "https://addons.appdevforall.org/src/rainbow-brackets-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Rainbow-Brackets",
-      "summary": "Colours brackets by depth so pairs are easy to see.",
+      "summary": "Colors brackets by depth so pairs are easy to see.",
       "tags": [
         "editor",
         "readability",
@@ -1044,8 +1044,8 @@
       },
       "description": "Fetches a comic from xkcd and shows it in the bottom sheet. A small break without leaving the editor.",
       "download": {
-        "sha256": "83273bbd3ca490c14c9b172befbfa55776629f839968bbc676919f99cebd51c8",
-        "size": 5042981,
+        "sha256": "6f66936d15d307df554232667c17c19d8dcbbb292c9668ee432263d097a89ad6",
+        "size": 5042905,
         "url": "https://addons.appdevforall.org/dl/random-xkcd.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/random-xkcd-night.png",
@@ -1057,8 +1057,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/random-xkcd.html",
       "slug": "random-xkcd",
       "sourceTarball": {
-        "sha256": "1a4c933ce91c49db2a7428ea018d9798fdeaecf653ad7eace1c93ef9b82ff379",
-        "size": 522191,
+        "sha256": "eace295bc7e7f51730ed732c45c2f9cf21b7df6a495b0f75891006e4d308076c",
+        "size": 534975,
         "url": "https://addons.appdevforall.org/src/random-xkcd-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Random-XKCD",
@@ -1078,8 +1078,8 @@
       },
       "description": "Turns the apps you build into a small web store that people on the same Wi-Fi network or hotspot open in their phone's browser, with no internet and no accounts. The companion Share Your Apps Server serves the store, and a store can be copied to another phone by QR code, typed code or sound.",
       "download": {
-        "sha256": "67c5955e799b9f7101780d87743e08a8f4bdfbfed4ff8ce9d48aaeaf04b335a0",
-        "size": 561092,
+        "sha256": "d09b32abe8ddea467a5b44017cbdfecd5af9c7cff99c0be7b852f37193945a60",
+        "size": 560944,
         "url": "https://addons.appdevforall.org/dl/share-your-apps.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/share-your-apps-night.png",
@@ -1091,8 +1091,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/share-your-apps.html",
       "slug": "share-your-apps",
       "sourceTarball": {
-        "sha256": "b8294935e775827b0139e44aaa77702cf7ca8c8f2de3f09c5037f9498f8fb85c",
-        "size": 8028780,
+        "sha256": "2ca3c25a33bcf5e30efe3ff9886116d1539147825f11619a2aca2205de7221fa",
+        "size": 8043147,
         "url": "https://addons.appdevforall.org/src/share-your-apps-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Share-Your-Apps",
@@ -1107,6 +1107,42 @@
       "version": "1.0.3"
     },
     {
+      "addonId": "org.appdevforall.shellhooks",
+      "author": {
+        "name": "App Dev For All",
+        "url": "https://www.appdevforall.org"
+      },
+      "description": "Hooks Code on the Go into the workflows you already script. Put an executable script in a hooks folder and it runs when a project opens or closes, a file is opened, saved or closed, or a build starts, succeeds or fails, with the file or project passed in $1. Scripts kept in a project run only after you review and trust them. Off until you turn it on.",
+      "download": {
+        "sha256": "c16c4025cd02a6ceab61825c1da13f117eb51a3305dc4e96c4db1a89d0a01388",
+        "size": 4719311,
+        "url": "https://addons.appdevforall.org/dl/shell-hooks.cgp"
+      },
+      "iconDarkUrl": "https://addons.appdevforall.org/p/shell-hooks-night.png",
+      "iconUrl": "https://addons.appdevforall.org/p/shell-hooks.png",
+      "license": "AGPL-3.0-or-later",
+      "minAppVersion": "26.48",
+      "name": "Shell Hooks",
+      "origin": "appdevforall",
+      "pageUrl": "https://addons.appdevforall.org/p/shell-hooks.html",
+      "slug": "shell-hooks",
+      "sourceTarball": {
+        "sha256": "3254330c688ceecf233ab2b2f37a9a791fc4c005cac3ab0fbf97d25f5c552b28",
+        "size": 594447,
+        "url": "https://addons.appdevforall.org/src/shell-hooks-src.tar.gz"
+      },
+      "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Shell-Hooks",
+      "summary": "Runs your shell scripts when the IDE opens a project, saves a file, or finishes a build.",
+      "tags": [
+        "shell",
+        "automation",
+        "scripts",
+        "hooks"
+      ],
+      "type": "plugin",
+      "version": "1.0.1"
+    },
+    {
       "addonId": "com.appdevforall.sketchtoui.plugin",
       "author": {
         "name": "App Dev For All",
@@ -1114,8 +1150,8 @@
       },
       "description": "Takes a photograph of a hand-drawn sketch, or a screenshot of an interface, and produces Android XML layout code from it.",
       "download": {
-        "sha256": "d486c1ed49bcc3bcd241262416c7ee8330b71d93f26a515b1f0cd30d0c155fab",
-        "size": 91965209,
+        "sha256": "e584b2ead369535096effc05dcecf637ef6af344305e42f1bb64598762ebf510",
+        "size": 91965213,
         "url": "https://addons.appdevforall.org/dl/sketch-to-ui.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/sketch-to-ui-night.png",
@@ -1127,8 +1163,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/sketch-to-ui.html",
       "slug": "sketch-to-ui",
       "sourceTarball": {
-        "sha256": "465931544cc244f1c276323859028b314fdf48c5b66db9723dd8712ecc38ec63",
-        "size": 11162456,
+        "sha256": "f7d813f6641d206339c7c17a2a12d3694ea465ba5e93f3c5f6a324810d9a896a",
+        "size": 11176111,
         "url": "https://addons.appdevforall.org/src/sketch-to-ui-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Sketch-to-UI",
@@ -1149,8 +1185,8 @@
       },
       "description": "Adds a microphone button to the editor toolbar. Speak, and the words are written at the cursor. With the AI Core addon installed, speech becomes code.",
       "download": {
-        "sha256": "e28df5cd5424b6344c9de50cd239ce863c833e9fea174a515b0b4fa07d176961",
-        "size": 9975005,
+        "sha256": "a651d09d27d982fd073819bfdab6b13a0a8b827b02d646930c60cfe142752138",
+        "size": 9974753,
         "url": "https://addons.appdevforall.org/dl/speech-to-text.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/speech-to-text-night.png",
@@ -1162,8 +1198,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/speech-to-text.html",
       "slug": "speech-to-text",
       "sourceTarball": {
-        "sha256": "6e1e6abad103d27f2af57367f07133ca55f22e8f3434b0a0762086b39a45a238",
-        "size": 536337,
+        "sha256": "b391f40b7b7dc1d66971d9eb0e317cfaba7a8e557ee118dae5cb56c064e6d2c9",
+        "size": 549733,
         "url": "https://addons.appdevforall.org/src/speech-to-text-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Speech-to-Text",
@@ -1184,8 +1220,8 @@
       },
       "description": "Ranks search results by how close their meaning is to the words you typed, so you find related code that a plain text search would miss. Needs AI Core and an agent plugin whose backend produces embeddings.",
       "download": {
-        "sha256": "a002ebeda76cee60bad2154a78aa74837dc3ca94448fccbc1eaff733ec43b8a0",
-        "size": 10062312,
+        "sha256": "8c22d24d89809347e9e0de27e179617b52c54bbe95ceeef370ad0ea0cc063702",
+        "size": 10062204,
         "url": "https://addons.appdevforall.org/dl/vector-search.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/vector-search-night.png",
@@ -1197,8 +1233,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/vector-search.html",
       "slug": "vector-search",
       "sourceTarball": {
-        "sha256": "ea2f006eeedc09bfc182e4b694fe7e6dde7440cfc5d291d76946c830cb2327bb",
-        "size": 579620,
+        "sha256": "9935b4a0e875bb0f440860f06b029edbe0677bcf0bfccafc1fc720778836956f",
+        "size": 592133,
         "url": "https://addons.appdevforall.org/src/vector-search-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Vector-Search",
@@ -1219,8 +1255,8 @@
       },
       "description": "Plays a short sound for each build result, so you know whether the build passed without watching the screen.",
       "download": {
-        "sha256": "ad073bbd8d2497c028c40c830cdcbb6347bf233cb1f2f8df1abb768e802f8ca1",
-        "size": 10131063,
+        "sha256": "d0c035084253f2e6e01600c19a8ff3527ba79b967a8895056635e042e6aa5691",
+        "size": 10131067,
         "url": "https://addons.appdevforall.org/dl/voice-alerts.cgp"
       },
       "iconDarkUrl": "https://addons.appdevforall.org/p/voice-alerts-night.png",
@@ -1232,8 +1268,8 @@
       "pageUrl": "https://addons.appdevforall.org/p/voice-alerts.html",
       "slug": "voice-alerts",
       "sourceTarball": {
-        "sha256": "64a5d1f2ae9b0da821415662559e80553c0b9416c56d1f668c5274e5d441e5fe",
-        "size": 719171,
+        "sha256": "97dc12d4d078a8dcbf9aae077ad63ae277eb3a9e6ddb5d47d5c8282f3e8f7381",
+        "size": 732044,
         "url": "https://addons.appdevforall.org/src/voice-alerts-src.tar.gz"
       },
       "sourceUrl": "https://github.com/appdevforall/plugin-examples/tree/main/plugins/Voice-Alerts",
@@ -1247,6 +1283,6 @@
       "version": "1.0.0"
     }
   ],
-  "generated": "2026-11-27T16:59:00Z",
+  "generated": "2026-12-02T06:45:08Z",
   "schemaVersion": 2
 }
