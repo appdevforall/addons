@@ -16,12 +16,14 @@ import org.json.JSONObject
  * @param tools the `tools/list` entries.
  * @param sessionId the `Mcp-Session-Id` to assign, or null for a server without sessions.
  * @param failing tools whose `tools/call` answers `isError` with the mapped text, by tool name.
+ * @param answers tools whose `tools/call` answers with the mapped text in place of "served by", by tool name.
  */
 class FakeMcpServer(
     val token: String,
     private val tools: List<JSONObject>,
     private val sessionId: String? = null,
     private val failing: Map<String, String> = emptyMap(),
+    private val answers: Map<String, String> = emptyMap(),
 ) {
 
     /**
@@ -72,7 +74,10 @@ class FakeMcpServer(
                             .put("isError", true)
                     } ?: JSONObject().put(
                         "content",
-                        JSONArray().put(JSONObject().put("type", "text").put("text", "served by $port")),
+                        JSONArray().put(
+                            JSONObject().put("type", "text")
+                                .put("text", answers[request.getJSONObject("params").optString("name")] ?: "served by $port"),
+                        ),
                     )
                     else -> JSONObject()
                 }

@@ -52,8 +52,11 @@
   <p>It is deliberately a plugin of its own rather than part of AI Core. AI Core
   declares the filesystem, shell and project permissions its own tools need and
   <b>no network access</b>; this plugin is the mirror image, declaring
-  <b>network.access</b>, plus <b>debugger.endpoints</b> to read the SQLite debugger
-  endpoints Code on the Go stores, <b>and nothing else</b>. That split is what lets you run the
+  <b>network.access</b>, plus <b>debugger.endpoints</b>, <b>and nothing else</b>.
+  <b>debugger.endpoints</b> reads the SQLite debugger endpoints Code on the Go stores and,
+  for <code>read_sql_template</code> only, lets the plugin ask Code on the Go to list and
+  render your project's <code>*.sql.peb</code> templates and to read the Room schemas
+  your project exports. That split is what lets you run the
   Agent without granting it the network, or add remote tools without widening
   what the Agent itself may touch.</p>
 
@@ -125,11 +128,17 @@
   which is a Kotlin Multiplatform library with no stated Android target, ships no
   HTTP engine, and required a Kotlin version these plugins do not standardise
   on.</p>
-  <p>The plugin declares <b>network.access</b> and <b>debugger.endpoints</b>, which
-  only reads the SQLite debugger endpoints Code on the Go stores, and nothing else. It holds no
-  filesystem, shell or project permission, so it cannot read your project;
-  project content reaches a server only if the model puts it in a tool argument
-  and you approve that call.</p>
+  <p>The plugin declares <b>network.access</b> and <b>debugger.endpoints</b>, and nothing
+  else. <b>debugger.endpoints</b> reads the SQLite debugger endpoints Code on the Go stores
+  and, for <code>read_sql_template</code> only, your project's <code>*.sql.peb</code>
+  templates and the Room schemas it exports, which Code on the Go reads and renders for
+  the plugin. The plugin holds no filesystem or shell permission and opens no file or
+  process itself, so it reads nothing else of your project. Project content reaches a
+  server only with a call you approve: a tool argument the model wrote, or a
+  <code>read_sql_template</code> call, whose template functions then send text from the
+  template (a table name, or the SQL <code>suggest_indexes</code> analyses) to your app's
+  SQLite debugger, on this device, without asking again. The SQL a template renders goes
+  to the Agent, not to a server, until the Agent runs it on your app's database.</p>
 
   <h2>Usage</h2>
   <ol>
@@ -149,8 +158,8 @@
   </ol>
   <div class="note">
     New tools always arrive switched <b>off</b>, including on the connection
-    that discovers them. The one exception is four read-only tools (list databases, get schema,
-    query and get events) of the SQLite debugger entry that Code on the Go
+    that discovers them. The one exception is five read-only tools (list databases, get schema,
+    query, get events and read SQL template) of the SQLite debugger entry that Code on the Go
     supplies for your own debug app. Its tool that changes the app's database, execute, is offered
     only after you turn on <b>Let the Agent change app databases</b>, and every call of it asks for
     your approval. Nothing a server adds later becomes visible to the model

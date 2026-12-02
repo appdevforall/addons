@@ -43,8 +43,10 @@ private const val TAG = "$LOG_PREFIX.McpPlugin"
  * Connects the Agent to Model Context Protocol servers.
  *
  * Deliberately a plugin of its own rather than part of AI Core: everything here is network work,
- * so it declares `network.access`, plus `debugger.endpoints` to read the SQLite debugger endpoints
- * Code on the Go stores, and nothing else, while AI Core declares the filesystem, shell and project
+ * so it declares `network.access`, plus `debugger.endpoints`, and nothing else. That permission reads the
+ * SQLite debugger endpoints Code on the Go stores and, for `read_sql_template` only, lets Code on the Go list
+ * and render the project's `*.sql.peb` templates and read its Room schemas for the plugin, which opens no
+ * file itself. AI Core declares the filesystem, shell and project
  * permissions its own tools need and no network at all.
  */
 class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
@@ -647,12 +649,12 @@ class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
                 add-on, you must also install AI Core. Then go to <b>Preferences → MCP
                 servers</b> and add a server. Each tool stays off until you turn it
                 on.<br><br>The one exception is the SQLite debugger entry that CoGo adds
-                for an app you build with the SQLite debugger: four of its read-only tools
-                start on (list databases, get schema, query, and get events). This version
+                for an app you build with the SQLite debugger: five of its read-only tools
+                start on (list databases, get schema, query, get events, and read SQL template). This version
                 doesn't list that entry on the MCP servers screen. Its tool that changes the
                 app's database, execute, stays off until you turn on <b>Let the Agent change
                 app databases</b> on that screen.<br><br>The Agent asks for your approval
-                every time it uses a tool. For those four, you can choose Always Allow,
+                every time it uses a tool. For those five, you can choose Always Allow,
                 which lasts for the rest of the chat (needs AI Core 3.6.0 or later). Never
                 for execute.
             """.trimIndent(),
