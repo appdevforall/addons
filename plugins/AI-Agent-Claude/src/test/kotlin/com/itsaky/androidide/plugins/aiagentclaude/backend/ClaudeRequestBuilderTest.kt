@@ -154,6 +154,18 @@ class ClaudeRequestBuilderTest {
     }
 
     @Test
+    fun givenAnInlineSuggestionOnHaiku55_whenBuilt_thenItGetsRoomToThinkAndLowEffort() {
+        // AI Code Suggestions asks for 64 tokens. Haiku 5.5 often thinks first, and at 64 the
+        // reply ended at max_tokens with nothing but a thinking block (ADFA-7286).
+        val suggestion = config().apply { maxTokens = 64 }
+        val body = ClaudeRequestBuilder.body(hi(), "claude-haiku-5-5", false, suggestion)
+
+        assertEquals(ClaudeRequestBuilder.BLOCKING_THINKING_FLOOR, body.getInt("max_tokens"))
+        assertEquals(ClaudeRequestBuilder.BLOCKING_EFFORT, body.getJSONObject("output_config").getString("effort"))
+        assertFalse(body.has("thinking"))
+    }
+
+    @Test
     fun givenASmallJobOnAModelThatAlwaysThinks_whenBuilt_thenItGetsRoomToThinkFirst() {
         // Opus 5.5 thinks whatever it is asked; 512 tokens could be spent before the reply began.
         val title = config().apply { maxTokens = 512 }
