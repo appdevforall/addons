@@ -80,4 +80,28 @@ class AnswerReviewTest {
 
         assertEquals(listOf("layout.yml: layout.answer_review: unknown name {{DRAFTT}}"), AnswerReview.problems(config))
     }
+
+    @Test
+    fun givenCodeAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
+        // CodeRabbit on #183: answer A holds code, a tool call fails, answer B holds code too. B is
+        // not reviewed, and A must not be either: its corrected draft would replace A's bubble.
+        val afterA = AnswerReview.candidateAfter(null, "A", draft, lastToolFailed = false)
+        assertEquals("A", afterA)
+        assertNull(AnswerReview.candidateAfter(afterA, "B", draft, lastToolFailed = true))
+    }
+
+    @Test
+    fun givenProseAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
+        assertNull(AnswerReview.candidateAfter("A", "B", "The build failed: the SDK is missing.", lastToolFailed = true))
+    }
+
+    @Test
+    fun givenProseWithoutAFailure_whenTheRunGoesOn_thenTheEarlierCodeReplyStaysUnderReview() {
+        assertEquals("A", AnswerReview.candidateAfter("A", "B", "That should do it.", lastToolFailed = false))
+    }
+
+    @Test
+    fun givenALaterReviewedCodeReply_whenTheRunGoesOn_thenItReplacesTheEarlierOne() {
+        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = false))
+    }
 }

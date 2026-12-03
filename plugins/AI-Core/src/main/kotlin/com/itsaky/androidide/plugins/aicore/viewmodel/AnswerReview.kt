@@ -44,6 +44,24 @@ internal object AnswerReview {
     fun reviews(displayText: String, lastToolFailed: Boolean): Boolean = !lastToolFailed && holdsCode(displayText)
 
     /**
+     * The reply a finished run reviews, once a turn has shown [displayText]: that turn's, when it is
+     * reviewed. An answer after a failed tool call is not, and it supersedes an earlier code reply:
+     * reviewing that one when the run ends would rewrite a bubble above the failure, which the user
+     * no longer reads as the answer. A later answer without code and without a failure leaves the
+     * earlier reply under review, as before.
+     * @param current the reply under review so far, or null.
+     * @param turn this turn's reply.
+     * @param displayText this turn's bubble text.
+     * @param lastToolFailed whether this run's most recent tool call failed.
+     * @return the reply to review, or null for none.
+     */
+    fun <T> candidateAfter(current: T?, turn: T, displayText: String, lastToolFailed: Boolean): T? = when {
+        reviews(displayText, lastToolFailed) -> turn
+        lastToolFailed -> null
+        else -> current
+    }
+
+    /**
      * @param config the loaded prompt config.
      * @param currentTime the device's date and time, as the prompt words it.
      * @return the request's system prompt.
