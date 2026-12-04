@@ -264,8 +264,7 @@ Debug a mismatch against the on-device store (`adb root` first):
 `sqlite3 /data/data/com.itsaky.androidide/databases/documentation.db "SELECT c.category,
 t.tag, substr(t.summary,1,40) FROM Tooltips t JOIN TooltipCategories c ON c.id=t.categoryId
 WHERE c.category LIKE 'plugin_%'"`. If the row is present but the tooltip still shows `n/a`,
-the bug is the **lookup** (step 1 or 3), not registration. (The unused `ide_tooltip_table` is
-a red herring — plugin entries live in `Tooltips` + `TooltipCategories`.)
+the bug is the **lookup** (step 1 or 3), not registration.
 
 ---
 
