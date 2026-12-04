@@ -34,7 +34,7 @@ class AnswerReviewTest {
 
     @Test
     fun givenEvidence_whenBuildingTheTurn_thenRequestEvidenceAndDraftAreSentVerbatim() {
-        val turn = AnswerReview.prompt(shippedConfig, "Review {{this}}", "✓ web_search(query=q)\nKtor 3.6.0", draft)
+        val turn = AnswerReview.prompt(shippedConfig, "Review {{this}}", listOf(AnswerReview.Evidence("✓ web_search(query=q)\nKtor 3.6.0")), draft)
 
         assertEquals(
             "REQUEST:\nReview {{this}}\n\nEVIDENCE:\n✓ web_search(query=q)\nKtor 3.6.0\n\nDRAFT:\n$draft",
@@ -44,9 +44,129 @@ class AnswerReviewTest {
 
     @Test
     fun givenNoEvidence_whenBuildingTheTurn_thenTheReviewIsToldNothingWasChecked() {
-        val turn = AnswerReview.prompt(shippedConfig, "q", "  ", draft)
+        val turn = AnswerReview.prompt(shippedConfig, "q", listOf(AnswerReview.Evidence("  ")), draft)
 
         assertTrue(turn.contains("EVIDENCE:\nNone. No tool ran"))
+    }
+
+    @Test
+    fun givenSeveralEntries_whenJoined_thenTheyKeepTheirOrderAndNothingIsMarked() {
+        assertEquals("first\n\nsecond", AnswerReview.evidenceText(ev("first", " second ")))
+    }
+
+    @Test
+    fun givenMoreLargeEntriesThanFit_whenJoined_thenTheNewestSurvivesWholeAndAMarkerSaysWhatWentMissing() {
+        val entries = (1..10).map { "entry$it " + "x".repeat(12_000) } + ("newest " + "y".repeat(12_000))
+
+        val text = AnswerReview.evidenceText(ev(entries))
+
+        assertTrue(text.length <= AnswerReview.EVIDENCE_CHARS)
+        assertTrue(text.endsWith(entries.last()))
+        assertTrue(text.startsWith("[") && text.lineSequence().first().contains("tool outputs were left out"))
+        val kept = text.substringAfter("\n\n").split("\n\n")
+        assertEquals(entries.takeLast(kept.size), kept)
+        assertEquals("[${entries.size - kept.size} tool outputs were left out to fit.]", text.lineSequence().first())
+    }
+
+    @Test
+    fun givenOneEntryLeftOut_whenJoined_thenTheMarkerIsSingular() {
+        val entries = listOf("a".repeat(30_000), "b".repeat(30_000))
+
+        val text = AnswerReview.evidenceText(ev(entries))
+
+        assertTrue(text.startsWith("[1 tool output was left out to fit.]\n\nb"))
+    }
+
+    @Test
+    fun givenATurnThatIsTheDraft_whenCorrected_thenTheCorrectionReplacesIt() {
+        assertEquals("fixed", AnswerReview.correctedTurn("the draft", "the draft", "fixed"))
+    }
+
+    @Test
+    fun givenATurnThatIsTheDraftThenACallText_whenCorrected_thenTheCallTextStays() {
+        assertEquals(
+            "fixed\n\nCalling read_file with path=a.kt.",
+            AnswerReview.correctedTurn("the draft\n\nCalling read_file with path=a.kt.", "the draft", "fixed"),
+        )
+    }
+
+    @Test
+    fun givenAnotherTurn_whenCorrected_thenItIsNotTheDrafts() {
+        assertNull(AnswerReview.correctedTurn("the draft, longer", "the draft", "fixed"))
+        assertNull(AnswerReview.correctedTurn("other", "the draft", "fixed"))
+    }
+
+    @Test
+    fun givenAWebSearchThenManyLargeFileReads_whenJoined_thenTheSearchSurvivesAndTheOldestReadsGo() {
+        val search = "✓ web_search(query=ktor)\nKtor 3.6.0 is current"
+        val reads = (1..12).map { "✓ read_file(path=F$it.kt)\nF$it " + "x".repeat(12_000) }
+
+        val text = AnswerReview.evidenceText(listOf(AnswerReview.Evidence(search, keep = true)) + reads.map { AnswerReview.Evidence(it) })
+
+        assertTrue(text.length <= AnswerReview.EVIDENCE_CHARS)
+        val body = text.substringAfter("\n\n")
+        assertTrue(body.startsWith(search))
+        assertTrue(body.endsWith(reads.last()))
+        assertFalse(text.contains("F1.kt"))
+        val kept = body.split("\n\n").drop(1)
+        assertEquals(reads.takeLast(kept.size), kept)
+        assertEquals("[${reads.size - kept.size} tool outputs were left out to fit.]", text.lineSequence().first())
+    }
+
+    @Test
+    fun givenWebOutputsAloneOverTheLimit_whenJoined_thenTheNewestSurviveAndTheProjectOutputGoesFirst() {
+        val searches = (1..8).map { "search$it " + "w".repeat(12_000) }
+        val entries = listOf(AnswerReview.Evidence("read tiny")) + searches.map { AnswerReview.Evidence(it, keep = true) }
+
+        val text = AnswerReview.evidenceText(entries)
+
+        assertTrue(text.length <= AnswerReview.EVIDENCE_CHARS)
+        assertFalse(text.contains("read tiny"))
+        val kept = text.substringAfter("\n\n").split("\n\n")
+        assertEquals(searches.takeLast(kept.size), kept)
+        assertEquals("[${entries.size - kept.size} tool outputs were left out to fit.]", text.lineSequence().first())
+    }
+
+    @Test
+    fun givenFiveLargeWebOutputsThenASmallProjectOutput_whenJoined_thenTheNewestProjectOutputSurvives() {
+        val searches = (1..5).map { "search$it " + "w".repeat(12_000) }
+        val sql = "✓ read_sql_template(template=a.sql.peb)\nSELECT 1;"
+
+        val text = AnswerReview.evidenceText(
+            searches.map { AnswerReview.Evidence(it, keep = true) } + AnswerReview.Evidence(sql),
+        )
+
+        assertTrue(text.length <= AnswerReview.EVIDENCE_CHARS)
+        assertTrue(text.endsWith(sql))
+        assertTrue(text.lineSequence().first().contains("tool output"))
+    }
+
+    private fun ev(vararg texts: String) = texts.map { AnswerReview.Evidence(it) }
+
+    private fun ev(texts: List<String>) = texts.map { AnswerReview.Evidence(it) }
+
+    @Test
+    fun givenOneEntryOverTheLimit_whenJoined_thenItIsCutToFit() {
+        val text = AnswerReview.evidenceText(ev("z".repeat(AnswerReview.EVIDENCE_CHARS + 5)))
+
+        assertEquals(AnswerReview.EVIDENCE_CHARS, text.length)
+        assertTrue(text.startsWith("[The tool output was cut to fit.]\n\nzzz"))
+        assertFalse(text.contains("[0 "))
+    }
+
+    @Test
+    fun givenAnOldEntryLeftOutAndTheNewestCut_whenJoined_thenOneMarkerSaysBoth() {
+        val text = AnswerReview.evidenceText(ev("a".repeat(100), "b".repeat(AnswerReview.EVIDENCE_CHARS + 5)))
+
+        assertEquals(AnswerReview.EVIDENCE_CHARS, text.length)
+        assertTrue(
+            text.startsWith("[1 tool output was left out and the one kept was cut to fit.]\n\nbbb"),
+        )
+    }
+
+    @Test
+    fun givenEntriesThatFit_whenJoined_thenThereIsNoMarker() {
+        assertFalse(AnswerReview.evidenceText(ev("a", "b")).startsWith("["))
     }
 
     @Test

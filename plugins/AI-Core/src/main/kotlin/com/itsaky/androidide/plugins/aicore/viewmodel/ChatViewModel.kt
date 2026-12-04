@@ -229,6 +229,7 @@ class ChatViewModel(
         terminalTool = RESPOND_TOOL,
         unfinishedTurn = toolResultsPrompt::unfinished,
         repeatedAfterSuccessTurn = toolResultsPrompt::repeatedAfterSuccess,
+        bareCallTurn = toolResultsPrompt::bareCall,
         requiredToolTurn = toolResultsPrompt::requiredTool,
         unappliedWriteTurn = toolResultsPrompt::unappliedWrite,
     )
@@ -354,6 +355,13 @@ class ChatViewModel(
 
     /** Each executed call with its result, for the activity row's [ChatMessage.toolLog]. Main thread only. */
     private val runToolLog = mutableListOf<String>()
+
+    /**
+     * Each executed call with its output, for [reviewAnswer]'s evidence. Unlike [runToolLog], which the exported chat
+     * keeps, every tool's output is here: the review removes what the evidence does not hold (ADFA-7340). Main thread
+     * only.
+     */
+    private val runEvidence = mutableListOf<AnswerReview.Evidence>()
 
     /**
      * A reply of this run that holds code, for [reviewAnswer] to check once the run is done.
@@ -928,7 +936,13 @@ class ChatViewModel(
 
         withContext(Dispatchers.Main) {
             results.forEachIndexed { index, result ->
-                toolCalls.getOrNull(index)?.let { runToolLog += AgentActivity.logEntry(it, result) }
+                toolCalls.getOrNull(index)?.let {
+                    runToolLog += AgentActivity.logEntry(it, result)
+                    runEvidence += AnswerReview.Evidence(
+                        AgentActivity.evidenceEntry(it, result),
+                        AgentActivity.keepsFullOutput(it, result),
+                    )
+                }
             }
             activityMessageId?.let { id ->
                 _messages.value.firstOrNull { it.id == id }?.let { putActivity(it.text, it.status) }
@@ -1109,6 +1123,7 @@ class ChatViewModel(
         activityMessageId = null
         runToolNames.clear()
         runToolLog.clear()
+        runEvidence.clear()
         runCodeReply = null
         runChangedProject = false
         // Created here, on Main, so the retry point below names the prompt it belongs to.
@@ -1415,7 +1430,7 @@ class ChatViewModel(
     ) {
         if (runChangedProject || currentBackendId == AiBackend.LOCAL_ID) return
         withContext(Dispatchers.Main) { setState(AgentState.Processing(str(R.string.msg_reviewing))) }
-        val evidence = withContext(Dispatchers.Main) { runToolLog.joinToString("\n\n") }
+        val evidence = withContext(Dispatchers.Main) { runEvidence.toList() }
         val started = System.currentTimeMillis()
         val response = try {
             val prompts = sharedPromptConfig.config()
@@ -1446,10 +1461,12 @@ class ChatViewModel(
         if (corrected == null || generationEpoch.get() != epoch) return
         // The draft's turn, so a follow-up question builds on the answer the user was shown.
         val turn = history.indexOfLast {
-            it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT && it.content == draft.historyText
+            it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT &&
+                AnswerReview.correctedTurn(it.content, draft.historyText, corrected) != null
         }
         if (turn >= 0) {
-            history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, corrected)
+            val content = AnswerReview.correctedTurn(history[turn].content, draft.historyText, corrected)!!
+            history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, content)
         }
         withContext(Dispatchers.Main) {
             val shown = _messages.value.firstOrNull { it.id == draft.messageId } ?: return@withContext
@@ -2024,6 +2041,7 @@ class ChatViewModel(
         activityMessageId = null
         runToolNames.clear()
         runToolLog.clear()
+        runEvidence.clear()
     }
 
     /**
@@ -2459,8 +2477,9 @@ class ChatViewModel(
                 // Only a finished agent turn carries a duration: null is a bubble process death
                 // cut mid sentence, zero the marker Stop leaves; neither was finished saying.
                 (it.sender == Sender.USER || (it.durationMs ?: 0L) > 0L) &&
-                // Blank means the model wrote nothing, which AgentLoop skips live too, so the
-                // bubble must not stand in for it: that bubble is "the action failed".
+                // Blank means the model wrote nothing, only a native call: this rebuild keeps no
+                // tool turns, so there is no call text to show, and the bubble must not stand in
+                // for it: that bubble is "the action failed".
                 (it.historyText ?: it.text).isNotBlank()
         }
         // Newest-first, so both budgets are spent on the turns nearest the next message.
