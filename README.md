@@ -45,6 +45,7 @@ See the official [plugin documentation](https://www.appdevforall.org/codeonthego
 | [`plugins/Random-XKCD/`](plugins/Random-XKCD/) | Shows xkcd comics in the editor's bottom sheet. |
 | [`plugins/Shell-Hooks/`](plugins/Shell-Hooks/) | Runs your shell scripts when the IDE opens a project, saves a file, or finishes a build. |
 | [`plugins/Sketch-to-UI/`](plugins/Sketch-to-UI/) | Turns a drawing or screenshot into an Android layout. |
+| [`plugins/SQLite-Explorer/`](plugins/SQLite-Explorer/) | Browses and queries the databases of the app you are building. |
 | [`plugins/Speech-to-Text/`](plugins/Speech-to-Text/) | Dictates code and text into the editor with your voice. |
 | [`plugins/Vector-Search/`](plugins/Vector-Search/) | Searches the project by meaning, not only by exact text. |
 | [`plugins/Voice-Alerts/`](plugins/Voice-Alerts/) | Plays a sound when a build finishes or fails. |
