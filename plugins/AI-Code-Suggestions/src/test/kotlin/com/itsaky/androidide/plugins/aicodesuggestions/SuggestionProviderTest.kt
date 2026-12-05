@@ -1,0 +1,62 @@
+package com.itsaky.androidide.plugins.aicodesuggestions
+
+import com.itsaky.androidide.plugins.services.LlmInferenceService
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.CompletableFuture
+
+/** What the provider asks the LLM for, and how it cleans up the reply. */
+class SuggestionProviderTest {
+
+    @Test
+    fun theRequestSendsNoStopSequences() {
+        // Claude's API rejects a whitespace-only stop sequence, and a fence stop empties a reply
+        // that opens with a fence (ADFA-7286).
+        val config = slot<LlmInferenceService.LlmConfig>()
+        val llm = mockk<LlmInferenceService>()
+        every { llm.generateCompletion(any(), capture(config)) } answers {
+            CompletableFuture.completedFuture(LlmInferenceService.LlmResponse.success("foo()", 1, 1L))
+        }
+
+        val suggestion = runBlocking {
+            SuggestionProvider(llm).getSuggestion("val x = fo", 0, 10, "kotlin", "fo")
+        }
+
+        assertEquals("foo()", suggestion)
+        assertTrue(
+            "stop sequences were sent: ${config.captured.stopSequences}",
+            config.captured.stopSequences.isNullOrEmpty(),
+        )
+    }
+
+    @Test
+    fun aReplyWithALeadingBlankLineKeepsItsCode() {
+        assertEquals("foo()", SuggestionProvider.sanitizeCompletion("\n\nfoo()"))
+    }
+
+    @Test
+    fun aLeadInLineBeforeAFencedBlockIsDropped() {
+        assertEquals(
+            "foo()",
+            SuggestionProvider.sanitizeCompletion("Here is the completion:\n\n```kotlin\nfoo()\n```"),
+        )
+    }
+
+    @Test
+    fun aReplyThatOpensWithAFenceKeepsItsCode() {
+        assertEquals("foo()", SuggestionProvider.sanitizeCompletion("```kotlin\nfoo()\n```"))
+    }
+
+    @Test
+    fun aUsableLineBeforeAFencedBlockWinsOverTheBlock() {
+        assertEquals(
+            "foo()",
+            SuggestionProvider.sanitizeCompletion("foo()\n\n```kotlin\nbar()\n```"),
+        )
+    }
+}
