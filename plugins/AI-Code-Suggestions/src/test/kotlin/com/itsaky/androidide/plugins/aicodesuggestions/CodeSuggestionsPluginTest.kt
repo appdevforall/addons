@@ -11,7 +11,7 @@ import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.slot
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -21,6 +21,7 @@ import org.junit.Before
 import org.junit.Test
 import org.w3c.dom.Element
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -37,7 +38,27 @@ class CodeSuggestionsPluginTest {
 
     private val prompts = LinkedBlockingQueue<String>()
     private val shown = LinkedBlockingQueue<String>()
-    private val plugin = CodeSuggestionsPlugin(Dispatchers.Unconfined)
+
+    /** Gates the fake LLM's answer: a test that must act while the model works replaces it with a pending one. */
+    @Volatile
+    private var modelAnswer = CompletableFuture.completedFuture(Unit)
+
+    /** One entry each time the plugin has finished the main-thread block that checks the cursor and shows the answer. */
+    private val answerProcessed = LinkedBlockingQueue<Unit>()
+
+    /** One entry per cursor read: true if it returned, false if it threw, so a failure can't pass as a drop. */
+    private val cursorReads = LinkedBlockingQueue<Boolean>()
+
+    private val mainThread = object : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            try {
+                block.run()
+            } finally {
+                answerProcessed.add(Unit)
+            }
+        }
+    }
+    private val plugin = CodeSuggestionsPlugin(mainThread)
     private lateinit var listener: EditorContentChangeListener
 
     @Volatile
@@ -53,15 +74,17 @@ class CodeSuggestionsPluginTest {
         // the permissions its manifest declares.
         every { editor.getCurrentCursorPosition() } answers {
             if (READ !in declaredPermissions()) {
+                cursorReads.add(false)
                 throw SecurityException("Plugin is missing required permissions: FILESYSTEM_READ")
             }
+            cursorReads.add(true)
             cursor
         }
 
         val llm = mockk<LlmInferenceService>()
         every { llm.generateCompletion(any(), any()) } answers {
             prompts.add(firstArg())
-            CompletableFuture.completedFuture(LlmInferenceService.LlmResponse.success(COMPLETION, 1, 1L))
+            modelAnswer.thenApply { LlmInferenceService.LlmResponse.success(COMPLETION, 1, 1L) }
         }
 
         val services = mockk<ServiceRegistry>()
@@ -108,21 +131,36 @@ class CodeSuggestionsPluginTest {
 
     @Test
     fun aCursorMoveWhileTheModelWorksDropsItsAnswer() {
+        modelAnswer = CompletableFuture()
         type("fun")
-        cursor = CursorPosition(0, 0, 0)
-
         assertNotNull("the LLM was never asked", prompts.poll(5, TimeUnit.SECONDS))
-        assertNull("the answer for \"fun\" appeared at the moved cursor", shown.poll(1, TimeUnit.SECONDS))
+        cursor = CursorPosition(0, 0, 0)
+        modelAnswer.complete(Unit)
+
+        assertAnswerWasCheckedAndDropped("the answer for \"fun\" appeared at the moved cursor")
     }
 
     @Test
     fun anEditTheHostHasNotReportedYetDropsTheAnswer() {
+        modelAnswer = CompletableFuture()
         type("fun")
+        assertNotNull("the LLM was never asked", prompts.poll(5, TimeUnit.SECONDS))
         // The editor has applied a space, but its content-change report hasn't reached the plugin.
         cursor = CursorPosition(0, 4, 4)
+        modelAnswer.complete(Unit)
 
-        assertNotNull("the LLM was never asked", prompts.poll(5, TimeUnit.SECONDS))
-        assertNull("the answer for \"fun\" appeared after the space", shown.poll(1, TimeUnit.SECONDS))
+        assertAnswerWasCheckedAndDropped("the answer for \"fun\" appeared after the space")
+    }
+
+    /**
+     * Waits until the plugin has processed the model's answer, so that "nothing shown" means the
+     * cursor check dropped it, not that processing was slow or failed: the cursor read must have
+     * returned, and the main-thread block must have finished.
+     */
+    private fun assertAnswerWasCheckedAndDropped(message: String) {
+        assertEquals("the plugin never read the cursor", true, cursorReads.poll(5, TimeUnit.SECONDS))
+        assertNotNull("the plugin never finished processing the answer", answerProcessed.poll(5, TimeUnit.SECONDS))
+        assertTrue("$message: $shown", shown.isEmpty())
     }
 
     /** Reports [text] as a one-line Kotlin file with the cursor at its end. */
