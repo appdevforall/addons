@@ -35,8 +35,9 @@ fi
 MODEL_PATH="$1"
 RUN_AS_PKG="${2:-}"
 # adb joins its arguments into one command line that the device shell parses once, so the path is
-# single-quoted for that shell, with each ' inside it written as '\''.
-Q_PATH="'$(printf '%s' "$MODEL_PATH" | sed "s/'/'\\\\''/g")'"
+# single-quoted for that shell, with each ' inside it written as '\''. Parameter expansion, not command
+# substitution, so a trailing newline in the path is kept.
+Q_PATH="'${MODEL_PATH//\'/\'\\\'\'}'"
 
 NDK_DIR=$(find "$ANDROID_HOME/ndk" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -1 || true)
 if [[ -z "$NDK_DIR" ]]; then
