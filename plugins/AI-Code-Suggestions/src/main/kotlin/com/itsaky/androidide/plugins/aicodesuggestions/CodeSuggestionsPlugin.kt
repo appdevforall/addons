@@ -11,13 +11,14 @@ import com.itsaky.androidide.plugins.services.IdeEditorService
 import com.itsaky.androidide.plugins.services.LlmInferenceService
 import com.itsaky.androidide.plugins.services.SharedServices
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val TAG = "CodeSuggestionsPlugin"
 private const val DEBOUNCE_MS = 800L
@@ -34,7 +35,12 @@ private const val DEBOUNCE_MS = 800L
  * - Language-aware suggestions (Kotlin, Java, Python, etc.)
  * - Graceful degradation when ai-core plugin not loaded
  */
-class CodeSuggestionsPlugin : IPlugin, DocumentationExtension {
+class CodeSuggestionsPlugin internal constructor(
+    private val mainDispatcher: CoroutineDispatcher,
+) : IPlugin, DocumentationExtension {
+
+    /** The IDE creates plugins through this no-argument constructor. */
+    constructor() : this(Dispatchers.Main)
 
     private val scope = CoroutineScope(Dispatchers.IO)
     private lateinit var context: PluginContext
@@ -133,14 +139,17 @@ class CodeSuggestionsPlugin : IPlugin, DocumentationExtension {
 
         // Extract the word/prefix being typed (most recent word)
         val prefix = extractPrefix(fileContent, cursorLine, cursorColumn)
+
+        // Every edit supersedes the pending request, including one that leaves no word to
+        // complete: otherwise typing "fun" and a space shows a suggestion for "fun" after the space.
+        debounceJob?.cancel()
         if (prefix.isEmpty() || prefix.length < 2) {
             // Too short to suggest
             editorService!!.dismissInlineSuggestion()
             return
         }
 
-        // Debounce: cancel previous job and start new one
-        debounceJob?.cancel()
+        // Debounce: start a new request once typing pauses
         debounceJob = scope.launch {
             delay(DEBOUNCE_MS)
 
@@ -153,15 +162,26 @@ class CodeSuggestionsPlugin : IPlugin, DocumentationExtension {
                     prefix = prefix
                 )
 
-                // A newer keystroke may have cancelled us while generating. Bail without
-                // touching the editor so we don't dismiss the suggestion the newer job shows.
-                ensureActive()
-
-                if (suggestion.isNotEmpty()) {
-                    editorService!!.showInlineSuggestion(suggestion)
-                    Log.d(TAG, "Showing suggestion: '$suggestion'")
-                } else {
-                    editorService!!.dismissInlineSuggestion()
+                // On the main thread, where the editor applies edits and moves the cursor. The host
+                // reports an edit to this plugin only after the editor has applied it, and nothing
+                // reports a cursor move, so a cancel can come too late: an unmoved cursor is what
+                // shows the answer still belongs where it was asked for.
+                // A job that a newer keystroke cancelled never runs the block, so it can't dismiss
+                // the newer job's suggestion: withContext checks for cancellation on entry and again
+                // when the main thread picks the block up, and the cancel itself runs on that thread.
+                withContext(mainDispatcher) {
+                    val editor = editorService ?: return@withContext
+                    val cursor = editor.getCurrentCursorPosition()
+                    if (cursor == null || cursor.line != cursorLine || cursor.column != cursorColumn) {
+                        Log.d(TAG, "Cursor moved since the request; dropping its suggestion")
+                        return@withContext
+                    }
+                    if (suggestion.isNotEmpty()) {
+                        editor.showInlineSuggestion(suggestion)
+                        Log.d(TAG, "Showing suggestion: '$suggestion'")
+                    } else {
+                        editor.dismissInlineSuggestion()
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
