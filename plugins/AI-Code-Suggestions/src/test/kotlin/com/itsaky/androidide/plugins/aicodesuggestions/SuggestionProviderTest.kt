@@ -51,4 +51,12 @@ class SuggestionProviderTest {
     fun aReplyThatOpensWithAFenceKeepsItsCode() {
         assertEquals("foo()", SuggestionProvider.sanitizeCompletion("```kotlin\nfoo()\n```"))
     }
+
+    @Test
+    fun aUsableLineBeforeAFencedBlockWinsOverTheBlock() {
+        assertEquals(
+            "foo()",
+            SuggestionProvider.sanitizeCompletion("foo()\n\n```kotlin\nbar()\n```"),
+        )
+    }
 }
