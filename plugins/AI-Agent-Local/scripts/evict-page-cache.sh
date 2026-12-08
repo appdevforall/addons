@@ -19,8 +19,12 @@
 #                                 shell user can't open it -- pass the app id (e.g.
 #                                 com.itsaky.androidide) to run the evictor via `run-as`. Omit it
 #                                 for a file under /sdcard, which the shell can read directly.
+#                                 `run-as` works only when that app is a debuggable build (a debug
+#                                 CoGo APK); with a release CoGo it fails with "package not
+#                                 debuggable". Building this plugin's debug variant doesn't help.
 #
-# Requirements: ANDROID_HOME points at an SDK with an installed NDK; a connected device.
+# Requirements: ANDROID_HOME points at an SDK with an installed NDK; a connected device. Runs on a
+# Linux or macOS host.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -44,7 +48,17 @@ if [[ -z "$NDK_DIR" ]]; then
   echo "no NDK found under $ANDROID_HOME/ndk" >&2
   exit 1
 fi
-CLANG="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang"
+# The NDK's prebuilt toolchain folder is named after the host. On macOS it is darwin-x86_64 even on
+# Apple silicon, where it runs under Rosetta.
+case "$(uname -s)" in
+  Linux) HOST_TAG=linux-x86_64 ;;
+  Darwin) HOST_TAG=darwin-x86_64 ;;
+  *)
+    echo "unsupported host $(uname -s): this script runs on Linux or macOS" >&2
+    exit 1
+    ;;
+esac
+CLANG="$NDK_DIR/toolchains/llvm/prebuilt/$HOST_TAG/bin/aarch64-linux-android33-clang"
 
 BIN_LOCAL="$(mktemp -t evict_cache.XXXXXX)"
 trap 'rm -f "$BIN_LOCAL"' EXIT
