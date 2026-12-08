@@ -194,6 +194,17 @@ class ApkRewriterTest {
     }
 
     @Test
+    fun aThinBuildAlsoReportsOneOnlyAfterTheZipIsClosed() {
+        val source = tmp.newFile("thin.apk")
+        TestSupport.syntheticApk(source)
+        val seen = ArrayList<Double>()
+        ApkRewriter.rewrite(source, tmp.newFile("thin-out.apk"), emptyList(), onProgress = { seen.add(it) })
+        assertTrue(seen.size > 1)
+        assertEquals(1.0, seen.last(), 0.0)
+        assertTrue("1.0 is reported once, at the end", seen.dropLast(1).all { it < 1.0 })
+    }
+
+    @Test
     fun aSourceWithTrailingJunkBetweenEntriesAndDirectoryIsStillCopied() {
         val source = tmp.newFile("signed-like.apk")
         TestSupport.syntheticApk(source)

@@ -11,7 +11,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.appdevforall.customidebuilder.core.AddonDownloader
 import org.appdevforall.customidebuilder.core.AddonKind
@@ -45,6 +44,7 @@ import org.appdevforall.customidebuilder.core.SelectionResult
 import org.appdevforall.customidebuilder.core.Staging
 import org.appdevforall.customidebuilder.core.TemplateCheck
 import org.appdevforall.customidebuilder.core.WorkDirs
+import org.appdevforall.customidebuilder.core.launchFinishing
 import java.io.File
 import java.security.cert.X509Certificate
 
@@ -645,8 +645,8 @@ object Session {
                     if (!finished) {
                         saved?.let { target ->
                             if (!AndroidBits.deleteDocument(context, target)) {
-                                val left = AndroidBits.displayName(context, target) ?: name
-                                val note = Naming.partialLeftNote(left, AndroidBits.treeLabel(tree))
+                                val left = AndroidBits.displayName(context, target)
+                                val note = Naming.partialLeftNote(name, left, AndroidBits.treeLabel(tree))
                                 // Posted, not called: once the job is cancelled nothing can follow this block. It runs
                                 // before the job's own completion, so [message] is still this build's outcome.
                                 main.post { if (gen == generation) report("$message\n$note", gen) }
@@ -765,7 +765,10 @@ object Session {
         message = ""
         changed()
         val gen = generation
-        val started = (scope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }).launch {
+        val runIn = scope ?: CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
+        // A Cancel or a disable can land before the job starts, which skips any finally in it: the end of
+        // the job is posted from its completion handler then.
+        val started = launchFinishing(runIn, { main.post(it) }, { finishLaunch(gen, endsBuild) }) {
             try {
                 block(gen)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -773,19 +776,21 @@ object Session {
             } catch (e: Exception) {
                 // Nothing else catches here, and an uncaught exception would take the whole IDE down with it.
                 report("$title failed: ${e.message ?: e.javaClass.simpleName}", gen)
-            } finally {
-                if (gen == generation) {
-                    if (endsBuild) passwordsToClear = true
-                    busy = false
-                    stage = ""
-                    progress = 0
-                    progressGate.reset("", 0)
-                    changed()
-                }
             }
         }
         started.invokeOnCompletion { zero(secrets) }
         job = started
         return true
+    }
+
+    /** The end of a job started by [launch], on the main thread; dropped when [end] has started a new generation. */
+    private fun finishLaunch(gen: Int, endsBuild: Boolean) {
+        if (gen != generation) return
+        if (endsBuild) passwordsToClear = true
+        busy = false
+        stage = ""
+        progress = 0
+        progressGate.reset("", 0)
+        changed()
     }
 }

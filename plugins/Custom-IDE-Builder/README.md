@@ -22,7 +22,7 @@ Works with Code on the Go 26.48 and later (`plugin.min_ide_version` 26.48, `plug
 | `ApkRewriter.kt` | Copies the host APK entry by entry, drops the old bundle and v1 signature, adds the add-ons and a new index |
 | `Bundle.kt` | The bundle index, byte for byte as Code on the Go's build writes it |
 | `Selection.kt` | Validates the chosen add-ons: duplicate plugin IDs, duplicate template names, `core.cgt`, entry names |
-| `Naming.kt` | The output file name; cleans a typed one, finds a free `<stem>-2.apk` when the folder already holds the name, and words the note when the provider saved a different name |
+| `Naming.kt` | The output file name; cleans a typed one, finds a free `<stem>-2.apk` when the folder already holds the name, and words the notes for a file the provider saved under a different name and for a partial file it would not delete |
 | `Staging.kt` | Names the copy of a picked file (`<n>/addon.cgp`, never the provider's name) and checks a path is inside the staging folder before any write or delete |
 | `Keystores.kt` | Detects PKCS12 or BKS, rejects JKS with the `keytool` conversion, loads a key |
 | `Signing.kt` | apksig: signs v1, v2 and v3, then verifies |
@@ -38,6 +38,7 @@ Works with Code on the Go 26.48 and later (`plugin.min_ide_version` 26.48, `plug
 | `ContactBranding.kt` | Writes the contact details into their string resources in every config, and reads them back |
 | `HostSupport.kt` | Whether the installed Code on the Go has the contact strings (`about_website_url`), and the refusal when not |
 | `MinSdk.kt` | A plugin's `minSdkVersion`, `plugin.id` and `plugin.main_class` from its binary manifest, and the warning when the minimum is above the host's. The platform's `getPackageArchiveInfo` is not used: it refuses a plugin for a newer Android than the device's (F50) |
+| `FinishingLaunch.kt` | Launches a job and runs its end exactly once, even when a Cancel lands before the job starts |
 
 The Android side (`BuilderFragment`, `Session`, `AndroidBits`, `IconImages`) is the screen, the file
 pickers, the Storage Access Framework output, and the bitmap work: decoding the chosen picture, scaling it
