@@ -69,6 +69,27 @@ class BrandingPipelineTest {
     }
 
     @Test
+    fun aBrandedCopyCanBeBrandedAgainWithItsIconsReplaced() {
+        val first = run(Branding("My IDE", icons))
+        val again = BrandIcons(
+            launcher = Density.values().associateWith { ArscSupport.png("L2-${it.qualifier}") },
+            foreground = Density.values().associateWith { ArscSupport.png("F2-${it.qualifier}") },
+            notification = Density.values().associateWith { ArscSupport.png("N2-${it.qualifier}") },
+            mark = Density.values().associateWith { ArscSupport.png("M2-${it.qualifier}") },
+        )
+        val second = run(Branding("Their IDE", again), hostFile = first.apk)
+        assertTrue(second.verify.verified)
+        ZipFile(second.apk).use { zip ->
+            val names = zip.entries().asSequence().map { it.name }.toList()
+            assertEquals("each icon written once", names.size, names.toSet().size)
+            val table = ArscSupport.load(zip.getInputStream(zip.getEntry("resources.arsc")).readBytes())
+            assertEquals("Their IDE", ArscSupport.strings(table, "string")["string/app_name [fr]"])
+            assertArrayEquals(ArscSupport.png("L2-xhdpi"), zip.getInputStream(zip.getEntry("res/custom-ide-builder/launcher-xhdpi.png")).readBytes())
+            assertArrayEquals(ArscSupport.png("M2-xxxhdpi"), zip.getInputStream(zip.getEntry("res/custom-ide-builder/mark-xxxhdpi.png")).readBytes())
+        }
+    }
+
+    @Test
     fun aCompressedHostTableComesOutStored() {
         val out = run(Branding("My IDE", icons), host(method = ZipEntry.DEFLATED))
         RawZipFile(out.apk).use { z -> assertTrue(z.entries.first { it.name == "resources.arsc" }.isStored) }

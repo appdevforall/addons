@@ -98,8 +98,9 @@ object ApkRewriter {
                     dropped.add(e.name)
                     false
                 } else {
-                    // Replaced below, STORED and aligned.
-                    !(branded != null && e.name == RESOURCE_TABLE)
+                    // Replaced below, STORED and aligned. A copy branded before carries icons under ICON_DIR at the same
+                    // paths a new branding writes, so those are replaced too; any other clash is still refused.
+                    !(branded != null && (e.name == RESOURCE_TABLE || (e.name.startsWith("${BrandingRules.ICON_DIR}/") && e.name in extra)))
                 }
             }
             val clashing = keep.firstOrNull { it.name in extra }
