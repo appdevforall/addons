@@ -29,7 +29,7 @@ See the official [plugin documentation](https://www.appdevforall.org/codeonthego
 | [`plugins/AI-Code-Suggestions/`](plugins/AI-Code-Suggestions/) | Shows inline code completions as you type. |
 | [`plugins/AI-Literacy-Course/`](plugins/AI-Literacy-Course/) | An offline "Introduction to AI" course with lesson videos and activities. |
 | [`plugins/Code-Together/`](plugins/Code-Together/) | Pair programming between two devices on the same network. |
-| [`plugins/CotGX-NDK/`](plugins/CotGX-NDK/) | Compiles C++ on the device with a bundled NDK and Clang toolchain. Contributed by Aman Khan. |
+| [`plugins/CotGX-NDK/`](plugins/CotGX-NDK/) | Compiles C++ on the device with a custom NDK and Clang toolchain, downloaded separately. Contributed by Aman Khan. |
 | [`plugins/AI-Core/`](plugins/AI-Core/) | The agent chat and the inference router every other AI addon needs. |
 | [`plugins/Favorite-Snippets/`](plugins/Favorite-Snippets/) | Saves your own code snippets and inserts them in the editor. |
 | [`plugins/Get-AI-Models/`](plugins/Get-AI-Models/) | Downloads small language models for on-device AI addons. |

@@ -77,12 +77,20 @@ CotGX-NDK/
 
 ## Building the plugin
 
+From `plugins/CotGX-NDK/` in a checkout of this repository:
+
 ```bash
 # Build release plugin
 ../../gradlew assemblePlugin
 
 # Build debug plugin
 ../../gradlew assemblePluginDebug
+```
+
+From the root of the source archive (`gradlew` and `libs/` sit beside this file there):
+
+```bash
+./gradlew assemblePlugin
 ```
 
 ### Build output

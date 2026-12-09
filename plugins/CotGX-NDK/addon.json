@@ -1,5 +1,5 @@
 {
-  "summary": "Compiles C++ on the device with a bundled NDK and Clang toolchain.",
+  "summary": "Compiles C++ on the device with a custom NDK and Clang toolchain, downloaded separately.",
   "description": "An on-device C++ build environment: installs a custom NDK, finds the Clang toolchain and sysroot, and compiles the active project's native sources for arm64-v8a. Contributed to Code on the Go by Aman Khan.",
   "tags": [
     "ndk",
