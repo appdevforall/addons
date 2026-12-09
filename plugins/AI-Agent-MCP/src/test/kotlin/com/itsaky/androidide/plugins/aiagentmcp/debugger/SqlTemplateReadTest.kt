@@ -555,4 +555,51 @@ class SqlTemplateReadTest {
         }
         assertEquals("the app's own failure cancelled the call, which would stop its retry", 2, cancels)
     }
+
+    // The call the read cancels on a timeout fails on the render thread, after the read has cancelled it. That failure
+    // is the cancel's own doing: the read still fails with the timeout, and does not rethrow the dropped socket's
+    // exception, which McpToolSource would record as the app failing. Deterministic: the cancel returns only once the
+    // blocked function has thrown.
+    @Test fun aCallTheReadCancelledDoesNotReplaceTheTimeout() {
+        val blocked = java.util.concurrent.CountDownLatch(1)
+        val dropped = java.util.concurrent.CountDownLatch(1)
+        var function: Thread? = null
+        val host =
+            object : SqlTemplateService {
+                override fun getRoomSchemas(): List<RoomSchema> = emptyList()
+
+                override fun listTemplates(): List<String> = emptyList()
+
+                override fun render(
+                    templatePath: String,
+                    variables: Map<String, *>,
+                    functions: Map<String, SqlTemplateFunction>,
+                    timeoutMillis: Long,
+                ): String {
+                    // The host's render thread, still in row_count when the host stops waiting.
+                    function = Thread { runCatching { functions.getValue("row_count").call(listOf("/data/app.db", "t")) } }
+                    function!!.start()
+                    blocked.await()
+                    throw SqlTemplateException("$templatePath: the render did not finish within 110000 ms", null)
+                }
+            }
+        val read =
+            SqlTemplateRead(host, { name, _ ->
+                if (name == SqlTemplateRead.VARIABLES_TOOL) {
+                    McpCallResult(true, variablesJson().toString())
+                } else {
+                    blocked.countDown()
+                    dropped.await()
+                    throw java.net.SocketException("Socket closed")
+                }
+            }, cancel = {
+                dropped.countDown()
+                function!!.join()
+            })
+
+        val result = read.run(mapOf("template" to "t.sql.peb"))
+
+        assertFalse(result.success)
+        assertEquals("t.sql.peb: the render did not finish within 110000 ms", result.errorMessage)
+    }
 }

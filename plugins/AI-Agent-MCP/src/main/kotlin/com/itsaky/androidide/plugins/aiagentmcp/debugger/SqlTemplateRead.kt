@@ -9,7 +9,6 @@ import com.itsaky.androidide.plugins.services.SqlTemplateService
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The SQLite debugger's `.read` with a Pebble template (ADFA-7302): a tool this plugin adds to each debugger entry whose
@@ -283,7 +282,9 @@ class SqlTemplateRead(
                     // call to the app: SqlTemplateRenderer interrupts it, which a socket read ignores. Cancelling ends
                     // that request. Not when a call to the app threw: that ended the render, nothing is left running,
                     // and the exception is rethrown for the retry, which a cancelled call would refuse.
-                    if (callFailure.thrown.get() == null) cancel()
+                    // Stopped first: the cancelled call then fails on the render thread, and that failure is the
+                    // cancel's doing, not the app's, so it must not be rethrown in place of this one.
+                    if (callFailure.stop() == null) cancel()
                     throw e
                 }
             McpCallResult(true, header.toString() + sql)
@@ -296,7 +297,7 @@ class SqlTemplateRead(
         } catch (e: Exception) {
             // The service's own failures too (IllegalStateException, SecurityException, CancellationException):
             // told apart from the app's, which failed() rethrows.
-            callFailure.thrown.get()?.let { throw it }
+            callFailure.thrown()?.let { throw it }
             hostFailed(e)
         }
     }
@@ -311,14 +312,42 @@ class SqlTemplateRead(
     private fun oneLine(text: String) = text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ")
 
     /**
-     * What the template's functions did wrong, for [failed].
+     * What the template's functions did wrong, for [failed]: the first exception a tool call threw, which [run]
+     * rethrows, and the first failed result's message, which the host's own message must carry.
      *
-     * @property thrown the first exception a tool call threw, which [run] rethrows.
-     * @property message the first failed result's message, which the host's own message must carry.
+     * Written on the host's render thread and read on the caller's, so every access holds this object's lock. [stop]
+     * freezes both once the render has failed: a call still running then (one the read cancels) fails afterwards
+     * because of the cancel, and what it throws must not replace why the render failed.
      */
     private class CallFailure {
-        val thrown = AtomicReference<Exception>()
-        val message = AtomicReference<String>()
+        private var stopped = false
+        private var thrown: Exception? = null
+        private var message: String? = null
+
+        /** Keeps [e] unless an exception was kept already or [stop] was called. */
+        @Synchronized
+        fun recordThrown(e: Exception) {
+            if (!stopped && thrown == null) thrown = e
+        }
+
+        /** Keeps [why] unless a message was kept already or [stop] was called. */
+        @Synchronized
+        fun recordMessage(why: String) {
+            if (!stopped && message == null) message = why
+        }
+
+        /** Freezes what was recorded, ignoring every later record. @return the exception kept before. */
+        @Synchronized
+        fun stop(): Exception? {
+            stopped = true
+            return thrown
+        }
+
+        @Synchronized
+        fun thrown(): Exception? = thrown
+
+        @Synchronized
+        fun message(): String? = message
     }
 
     /**
@@ -333,7 +362,7 @@ class SqlTemplateRead(
         databases: List<Map<String, Any?>>,
     ): McpCallResult? {
         if (database != null || databases.size < 2) return null
-        if (callFailure.thrown.get() != null || callFailure.message.get() != null) return null
+        if (callFailure.thrown() != null || callFailure.message() != null) return null
         if (e.message?.contains(MISSING_DB) != true) return null
         val names = databases.joinToString(", ") { oneLine(it["path"]?.toString() ?: it["name"]?.toString() ?: "?") }
         return McpCallResult(
@@ -348,9 +377,9 @@ class SqlTemplateRead(
         e: Exception,
         callFailure: CallFailure,
     ): McpCallResult {
-        callFailure.thrown.get()?.let { throw it }
+        callFailure.thrown()?.let { throw it }
         val hosts = e.message
-        val server = callFailure.message.get()
+        val server = callFailure.message()
         // The host's message says where in the template; the server's says what went wrong. Both reach the caller.
         val text =
             when {
@@ -462,12 +491,12 @@ class SqlTemplateRead(
             try {
                 callTool(name, arguments)
             } catch (e: Exception) {
-                callFailure.thrown.compareAndSet(null, e)
+                callFailure.recordThrown(e)
                 throw e
             }
         if (!result.success) {
             val why = result.errorMessage ?: "$name failed"
-            callFailure.message.compareAndSet(null, why)
+            callFailure.recordMessage(why)
             throw IllegalStateException(why)
         }
         return plain(JSONObject(result.text)) as Map<String, Any?>

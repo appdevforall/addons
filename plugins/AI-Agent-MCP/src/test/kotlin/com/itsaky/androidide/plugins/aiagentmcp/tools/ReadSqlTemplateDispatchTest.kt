@@ -225,5 +225,7 @@ class ReadSqlTemplateDispatchTest {
             finished.await(5, TimeUnit.SECONDS),
         )
         assertTrue("the abandoned call answered", outcome.get().isFailure)
+        assertTrue(read.errorMessage, read.errorMessage!!.contains("did not finish within"))
+        assertEquals("the cancelled call was taken for the app failing", McpServerHealth.State.AVAILABLE, state())
     }
 }
