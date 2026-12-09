@@ -12,6 +12,9 @@ class HttpReply(val status: Int, val sessionId: String?, val body: String)
 fun interface HttpTransport {
     /** POSTs [body] (JSON) to the debugger at [port] with [headers]. Throws [UnreachableException] when nothing answers. */
     fun post(port: Int, headers: Map<String, String>, body: String): HttpReply
+
+    /** Aborts the [post] in flight, if any, which then throws an [IOException]. Callable from any thread. */
+    fun cancel() {}
 }
 
 class UnreachableException(message: String, cause: Throwable? = null) : IOException(message, cause)
@@ -27,9 +30,18 @@ class LoopbackTransport(
     // The server stops a statement after 50 s and every tool answers within 60 s.
     private val readTimeoutMs: Int = 65_000,
 ) : HttpTransport {
+    // Calls never overlap (McpClient serializes them), so one slot is enough.
+    @Volatile
+    private var current: HttpURLConnection? = null
+
+    override fun cancel() {
+        current?.disconnect()
+    }
+
     override fun post(port: Int, headers: Map<String, String>, body: String): HttpReply {
         require(port in 1..65535) { "Port $port is out of range." }
         val connection = URL("http", "127.0.0.1", port, MCP_PATH).openConnection() as HttpURLConnection
+        current = connection
         try {
             connection.requestMethod = "POST"
             connection.instanceFollowRedirects = false
@@ -50,6 +62,7 @@ class LoopbackTransport(
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             return HttpReply(status, connection.getHeaderField(SESSION_HEADER)?.takeIf { it.isNotBlank() }, text)
         } finally {
+            current = null
             connection.disconnect()
         }
     }

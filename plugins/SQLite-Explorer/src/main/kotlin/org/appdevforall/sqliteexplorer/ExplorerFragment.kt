@@ -28,9 +28,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import org.appdevforall.sqliteexplorer.core.Cell
 import org.appdevforall.sqliteexplorer.core.Database
@@ -225,7 +227,20 @@ class ExplorerFragment : Fragment() {
         status.text = what
         running = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { work(Connection.explorer) }
+                val explorer = Connection.explorer
+                // supervisorScope so a failed call is rethrown here, not cancelling the screen's scope.
+                val result =
+                    supervisorScope {
+                        val call = async(Dispatchers.IO) { work(explorer) }
+                        try {
+                            call.await()
+                        } catch (e: CancellationException) {
+                            // Cancelling the coroutine would not stop the blocked read, which holds the client's lock
+                            // against the next call: abort the connection.
+                            explorer?.cancel()
+                            throw e
+                        }
+                    }
                 spinner.visibility = View.GONE
                 status.text = ""
                 done(result)

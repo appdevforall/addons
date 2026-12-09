@@ -3,6 +3,7 @@ package org.appdevforall.sqliteexplorer.core
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
+import java.util.concurrent.CancellationException
 
 /** The server refused or failed the request itself: bad token, unknown session, malformed reply. */
 open class McpException(message: String, cause: Throwable? = null) : IOException(message, cause)
@@ -28,6 +29,10 @@ class McpClient(
     private var protocolVersion: String? = null
     private var nextId = 1L
 
+    // Written under the lock by callTool, read by cancel() from any thread.
+    @Volatile private var inFlight = false
+    @Volatile private var cancelled = false
+
     init {
         // A CR or LF would forge a second header.
         require(token.isNotEmpty() && token.all { it in '!'..'~' }) { "The stored token is not usable." }
@@ -39,17 +44,37 @@ class McpClient(
      */
     @Synchronized
     fun callTool(name: String, arguments: JSONObject = JSONObject()): JSONObject {
-        if (sessionId == null) initialize()
-        val params = JSONObject().put("name", name).put("arguments", arguments)
-        val reply =
-            try {
-                request("tools/call", params)
-            } catch (e: SessionExpiredException) {
-                // The app restarted its server with the same port and token, or the session timed out.
-                initialize()
-                request("tools/call", params)
-            }
-        return toolResult(name, reply)
+        cancelled = false
+        inFlight = true
+        try {
+            if (sessionId == null) initialize()
+            val params = JSONObject().put("name", name).put("arguments", arguments)
+            val reply =
+                try {
+                    request("tools/call", params)
+                } catch (e: SessionExpiredException) {
+                    // The app restarted its server with the same port and token, or the session timed out.
+                    initialize()
+                    request("tools/call", params)
+                }
+            return toolResult(name, reply)
+        } catch (e: IOException) {
+            // Aborting the connection makes its read fail; that is the caller's cancel, not a failure of the app.
+            if (cancelled) throw CancellationException("The call was cancelled.").also { it.initCause(e) }
+            throw e
+        } finally {
+            inFlight = false
+        }
+    }
+
+    /**
+     * Aborts the [callTool] in flight, which then throws a [CancellationException], so the next call need not wait for
+     * the blocked read to time out. Does nothing when no call is running. Callable from any thread.
+     */
+    fun cancel() {
+        if (!inFlight) return
+        cancelled = true
+        transport.cancel()
     }
 
     private fun initialize() {

@@ -33,6 +33,9 @@ object EndpointChoice {
 
 /** The read-only tools of the app's database debugger, with their results parsed. Calls block. */
 class Explorer(private val client: McpClient) {
+    /** Aborts the call in flight, if any. Callable from any thread. */
+    fun cancel() = client.cancel()
+
     fun databases(): List<Database> = Database.parseList(client.callTool("list_databases"))
 
     fun schema(database: String): Schema = Schema.parse(client.callTool("get_schema", on(database)))
