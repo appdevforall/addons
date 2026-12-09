@@ -81,8 +81,23 @@ class MinSdkTest {
         refused(good.withInt(0, 0x00080004), "a manifest with the wrong magic")
         refused(good.withInt(12, good.size), "a manifest whose string pool is larger than the rest of the file")
         refused(good.withInt(12, 4), "a manifest whose string pool is smaller than its own header")
+        refused(good.withInt(16, 0x04000000), "a manifest whose string pool counts 64M strings")
+        refused(good.withInt(20, 0x04000000), "a manifest whose string pool counts 64M styles")
+        refused(good.withInt(16, -1), "a manifest whose string count reads as negative")
         refused(ByteArray(0), "an empty file")
         refused(ByteArray(15), "a file shorter than two chunk headers")
+    }
+
+    @Test
+    fun aFortyByteManifestCountingMillionsOfStringsIsRefusedWithoutAllocating() {
+        // Consistent sizes, a 32-byte string pool, and 64M strings: ARSCLib would size an array of 64M offsets.
+        val b = java.nio.ByteBuffer.allocate(40).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.putInt(0, 0x00080003).putInt(4, 40).putShort(8, 1).putShort(10, 28).putInt(12, 32).putInt(16, 0x04000000)
+        val mx = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val before = mx.getThreadAllocatedBytes(Thread.currentThread().id)
+        refused(b.array(), "a 40-byte manifest counting 64M strings")
+        val allocated = mx.getThreadAllocatedBytes(Thread.currentThread().id) - before
+        assertTrue("allocated $allocated bytes", allocated < 16L * 1024 * 1024)
     }
 
     @Test

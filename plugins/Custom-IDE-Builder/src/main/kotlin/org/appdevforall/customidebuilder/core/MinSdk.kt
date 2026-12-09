@@ -38,6 +38,10 @@ internal object CompiledXml {
         // Every compiled manifest starts with its string pool, and that chunk has to fit in what follows.
         val poolSize = b.getInt(12)
         if (b.getShort(8).toInt() != RES_STRING_POOL_TYPE || poolSize < STRING_POOL_HEADER || poolSize > bytes.size - 8) return "its string pool does not fit"
+        // ARSCLib sizes the offset arrays from the two counts before reading them, so they must fit in the pool too.
+        val headerSize = b.getShort(10).toInt() and 0xFFFF
+        val offsets = 4L * ((b.getInt(16).toLong() and 0xFFFFFFFFL) + (b.getInt(20).toLong() and 0xFFFFFFFFL))
+        if (headerSize < STRING_POOL_HEADER || headerSize + offsets > poolSize) return "its string pool counts more strings than it holds"
         return null
     }
 
