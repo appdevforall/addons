@@ -230,8 +230,17 @@ class McpToolSource internal constructor(
                 McpConnections.withSession(target) { session ->
                     if (target.automatic && tool.name == SqlTemplateRead.TOOL_NAME) {
                         readTemplate(arguments, call.handle::cancel) { name, args ->
-                            reachedApp = true
-                            session.callTool(name, args, call.handle)
+                            TemplateToolAccess.call(
+                                target,
+                                name,
+                                refused = {
+                                    // Not reachedApp: the app was not contacted, and the render fails with this.
+                                    McpCallResult(false, "", string(R.string.mcp_error_template_tool_off, name, target.name))
+                                },
+                            ) {
+                                reachedApp = true
+                                session.callTool(name, args, call.handle)
+                            }
                         }
                     } else {
                         session.callTool(tool.name, arguments, call.handle)

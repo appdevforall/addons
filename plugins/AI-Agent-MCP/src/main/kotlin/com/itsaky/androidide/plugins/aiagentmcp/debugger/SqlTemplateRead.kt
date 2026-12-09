@@ -37,6 +37,17 @@ class SqlTemplateRead(
         /** The server tool this one needs; an older debugger has no such tool, and its entry gets no `.read`. */
         const val VARIABLES_TOOL = "get_template_variables"
 
+        private const val QUERY_TOOL = "query"
+        private const val INTEGRITY_TOOL = "integrity_check"
+        private const val SUGGEST_INDEXES_TOOL = "suggest_indexes"
+        private const val LINT_FOREIGN_KEYS_TOOL = "lint_foreign_keys"
+
+        /**
+         * The server tools the template's functions call, besides [VARIABLES_TOOL]. All read-only: a template reads, and
+         * the model runs what it renders. `McpToolSource` lets a template reach these on an entry without user switches.
+         */
+        val FUNCTION_TOOLS: Set<String> = linkedSetOf(QUERY_TOOL, INTEGRITY_TOOL, SUGGEST_INDEXES_TOOL, LINT_FOREIGN_KEYS_TOOL)
+
         /** The whole render, functions included: more than one server call's 50 s, as a template may call several. */
         const val TIMEOUT_MILLIS = 110_000L
 
@@ -396,12 +407,12 @@ class SqlTemplateRead(
                     val columns = (result["columns"] as? List<String>).orEmpty()
                     whole(result).map { row -> columns.indices.associate { columns[it] to row.getOrNull(it) } }
                 },
-            "integrity" to SqlTemplateFunction { args -> tool(callFailure, "integrity_check", mapOf("database" to path(args, 0))) },
+            "integrity" to SqlTemplateFunction { args -> tool(callFailure, INTEGRITY_TOOL, mapOf("database" to path(args, 0))) },
             "suggest_indexes" to
                 SqlTemplateFunction { args ->
-                    tool(callFailure, "suggest_indexes", mapOf("database" to path(args, 0), "sql" to string(args, 1, "sql")))
+                    tool(callFailure, SUGGEST_INDEXES_TOOL, mapOf("database" to path(args, 0), "sql" to string(args, 1, "sql")))
                 },
-            "lint_foreign_keys" to SqlTemplateFunction { args -> tool(callFailure, "lint_foreign_keys", mapOf("database" to path(args, 0))) },
+            "lint_foreign_keys" to SqlTemplateFunction { args -> tool(callFailure, LINT_FOREIGN_KEYS_TOOL, mapOf("database" to path(args, 0))) },
         )
 
     private fun query(
@@ -409,7 +420,7 @@ class SqlTemplateRead(
         database: String,
         sql: String,
         args: List<Any?>,
-    ): Map<String, Any?> = tool(callFailure, "query", mapOf("database" to database, "sql" to sql, "args" to JSONArray(args)))
+    ): Map<String, Any?> = tool(callFailure, QUERY_TOOL, mapOf("database" to database, "sql" to sql, "args" to JSONArray(args)))
 
     /**
      * Runs [sql], whose one parameter is [limit], asking the server for that many rows: its own default is
@@ -421,7 +432,7 @@ class SqlTemplateRead(
         sql: String,
         limit: Long,
     ): Map<String, Any?> =
-        tool(callFailure, "query", mapOf("database" to database, "sql" to sql, "args" to JSONArray(listOf(limit)), "max_rows" to limit))
+        tool(callFailure, QUERY_TOOL, mapOf("database" to database, "sql" to sql, "args" to JSONArray(listOf(limit)), "max_rows" to limit))
 
     /**
      * [result]'s rows, which must be all of them and whole: a template that builds an IN list or a CASE from
