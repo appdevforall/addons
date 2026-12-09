@@ -304,9 +304,9 @@ class ExplorerFragment : Fragment() {
     }
 
     private fun choose(endpoint: Endpoint) {
-        prefs().edit().putString(PREF_APP, endpoint.applicationId).apply()
         try {
-            Connection.use(endpoint)
+            // Remembered only once the connection works: a failed one would otherwise be picked again on every Connect.
+            EndpointChoice.adopt(endpoint, Connection::use) { prefs().edit().putString(PREF_APP, it).apply() }
         } catch (e: RuntimeException) {
             // An unusable token, or the plugin disabled during the lookup.
             status.text = e.message

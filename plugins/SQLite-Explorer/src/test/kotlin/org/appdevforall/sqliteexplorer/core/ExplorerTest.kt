@@ -3,6 +3,7 @@ package org.appdevforall.sqliteexplorer.core
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -71,5 +72,22 @@ class ExplorerTest {
         assertSame(old, (EndpointChoice.choose(listOf(new, old), "com.example.old") as EndpointChoice.Outcome.One).endpoint)
         val several = EndpointChoice.choose(listOf(old, new), "com.example.gone") as EndpointChoice.Outcome.Several
         assertEquals(listOf(new, old), several.endpoints)
+    }
+
+    @Test
+    fun `an app whose connection fails is not remembered, so the next Connect still asks`() {
+        val bad = Endpoint("com.example.bad", 1000, "no\ntoken", updatedAtMillis = 2)
+        val other = Endpoint("com.example.other", 2000, "b", updatedAtMillis = 1)
+        var remembered: String? = null
+
+        // The same call Connection.use makes: a token that is not usable fails the client's constructor.
+        assertThrows(IllegalArgumentException::class.java) {
+            EndpointChoice.adopt(bad, { McpClient(it.port, it.token) }) { remembered = it }
+        }
+        assertNull(remembered)
+        assertTrue(EndpointChoice.choose(listOf(bad, other), remembered) is EndpointChoice.Outcome.Several)
+
+        EndpointChoice.adopt(other, { McpClient(it.port, it.token) }) { remembered = it }
+        assertEquals("com.example.other", remembered)
     }
 }

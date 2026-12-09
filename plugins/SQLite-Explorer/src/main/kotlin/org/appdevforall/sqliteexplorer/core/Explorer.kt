@@ -17,6 +17,12 @@ object EndpointChoice {
         class Several(val endpoints: List<Endpoint>) : Outcome()
     }
 
+    /** Connects to [endpoint] with [use] and only then [remember]s its app: one that failed to connect is not kept. */
+    fun adopt(endpoint: Endpoint, use: (Endpoint) -> Unit, remember: (String) -> Unit) {
+        use(endpoint)
+        remember(endpoint.applicationId)
+    }
+
     fun choose(endpoints: List<Endpoint>, remembered: String?): Outcome {
         if (endpoints.isEmpty()) return Outcome.NoneReported
         endpoints.firstOrNull { it.applicationId == remembered }?.let { return Outcome.One(it) }
