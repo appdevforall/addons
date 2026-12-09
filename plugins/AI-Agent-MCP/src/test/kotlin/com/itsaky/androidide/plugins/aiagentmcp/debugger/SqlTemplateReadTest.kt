@@ -579,7 +579,7 @@ class SqlTemplateReadTest {
                     // The host's render thread, still in row_count when the host stops waiting.
                     function = Thread { runCatching { functions.getValue("row_count").call(listOf("/data/app.db", "t")) } }
                     function!!.start()
-                    blocked.await()
+                    assertTrue("the function's call never started", blocked.await(10, java.util.concurrent.TimeUnit.SECONDS))
                     throw SqlTemplateException("$templatePath: the render did not finish within 110000 ms", null)
                 }
             }
@@ -589,12 +589,14 @@ class SqlTemplateReadTest {
                     McpCallResult(true, variablesJson().toString())
                 } else {
                     blocked.countDown()
-                    dropped.await()
+                    // Bounded, so a read that never cancels fails the test rather than hanging it.
+                    if (!dropped.await(10, java.util.concurrent.TimeUnit.SECONDS)) throw AssertionError("the read never cancelled the call")
                     throw java.net.SocketException("Socket closed")
                 }
             }, cancel = {
                 dropped.countDown()
-                function!!.join()
+                function!!.join(10_000)
+                assertFalse("the cancelled call did not end", function!!.isAlive)
             })
 
         val result = read.run(mapOf("template" to "t.sql.peb"))
