@@ -16,6 +16,7 @@ import com.itsaky.androidide.plugins.aiagentmcp.tools.McpToolCatalog
 import com.itsaky.androidide.plugins.aiagentmcp.transport.McpExchangeLog
 import com.itsaky.androidide.plugins.security.KeystoreSecretStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -23,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -61,14 +64,26 @@ class McpSettingsViewModel(
      */
     val writesNotSaved: SharedFlow<Unit> = _writesNotSaved.asSharedFlow()
 
-    /** Stores the database-writes switch off the main thread, then re-reads it. */
-    fun setAllowDatabaseWrites(allow: Boolean) {
+    /**
+     * Serialises the database-writes saves in tap order. Each tap saved on its own coroutine on
+     * [Dispatchers.IO], a pool, so on then off could commit off first and leave on stored. A
+     * kotlinx [Mutex] is fair, granting the lock first come, first served, and each tap's coroutine
+     * asks for it at once on the main thread, so the saves run in the order of the taps.
+     */
+    private val writesSaves = Mutex()
+
+    /**
+     * Stores the database-writes switch off the main thread, then re-reads it.
+     * @return the save's job, for a test to wait on.
+     */
+    fun setAllowDatabaseWrites(allow: Boolean): Job =
         viewModelScope.launch {
-            val stored = withContext(Dispatchers.IO) { McpServerStore.setAllowDatabaseWrites(allow) }
+            val stored = writesSaves.withLock {
+                withContext(Dispatchers.IO) { McpServerStore.setAllowDatabaseWrites(allow) }
+            }
             reload()
             if (!stored) _writesNotSaved.tryEmit(Unit)
         }
-    }
 
     /**
      * What the add/edit dialog needs from the store before it can show a server.
