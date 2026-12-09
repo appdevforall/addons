@@ -228,4 +228,17 @@ class ReadSqlTemplateDispatchTest {
         assertTrue(read.errorMessage, read.errorMessage!!.contains("did not finish within"))
         assertEquals("the cancelled call was taken for the app failing", McpServerHealth.State.AVAILABLE, state())
     }
+
+    @Test
+    fun `an interrupt during the template service lookup is not reported as Code on the Go failing`() {
+        every { services.get(SqlTemplateService::class.java) } throws InterruptedException("plugin unloading")
+
+        val outcome = invoke(mapOf("template" to "sqlite/a.sql.peb"))
+
+        assertFalse(outcome.isSuccess)
+        assertFalse(
+            "the interrupt was swallowed as a lookup failure: ${outcome.errorMessage}",
+            outcome.errorMessage.orEmpty().startsWith("Finding Code on the Go's template service"),
+        )
+    }
 }

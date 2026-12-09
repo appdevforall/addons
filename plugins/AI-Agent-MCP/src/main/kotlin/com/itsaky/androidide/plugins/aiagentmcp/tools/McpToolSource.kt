@@ -286,6 +286,10 @@ class McpToolSource internal constructor(
         } catch (e: LinkageError) {
             Log.w(TAG, "This Code on the Go has no SqlTemplateService", e)
             null
+        } catch (e: InterruptedException) {
+            // Kept apart from the failures below, as SqlTemplateRead's host() does: an interrupt is a stop, not a
+            // failure of the service, and swallowing it would lose the flag.
+            throw e
         } catch (e: Exception) {
             // The lookup itself failed (a permission revoked, this plugin being disabled): Code on the Go's failure,
             // not the app's, which was never contacted. Returned rather than thrown, so the catch in runTool does not

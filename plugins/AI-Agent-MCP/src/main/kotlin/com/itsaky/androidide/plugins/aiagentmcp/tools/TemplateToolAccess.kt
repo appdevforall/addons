@@ -17,6 +17,10 @@ import com.itsaky.androidide.plugins.aiagentmcp.settings.McpServer
  * `query`, always on, can already read the same data. It never reaches a write tool ([ReadOnlyTrust.WRITE_TOOLS]),
  * whatever the switches say. The exception ends when the debugger entry gets switches the user chooses: then a tool
  * switched off is refused, as for any other entry.
+ *
+ * Today the refusal is not reached in production: `McpToolSource` runs `read_sql_template` only for a debugger entry
+ * ([McpServer.automatic]), whose switches are not the user's. It is kept, and tested, so that the check is already in
+ * place, and only [switchesChosen] changes, when the debugger entry gets user switches.
  */
 internal object TemplateToolAccess {
 
