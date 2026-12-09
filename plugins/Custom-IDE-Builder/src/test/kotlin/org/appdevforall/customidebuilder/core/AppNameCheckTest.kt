@@ -51,6 +51,18 @@ class AppNameCheckTest {
     }
 
     @Test
+    fun mathematicalCapitalsAreSeenThrough() {
+        // These have no lower case of their own; NFKD turns them into ASCII capitals.
+        listOf(
+            "𝐂𝐎𝐆𝐎", // bold COGO
+            "𝐂𝐨𝐠𝐨", // bold C, small ogo
+            "𝒞𝒪𝒢𝒪", // script COGO
+            "𝕮𝕺𝕲𝕺", // bold fraktur COGO
+            "𝐂ode on the 𝐆o",
+        ).forEach(::rejected)
+    }
+
+    @Test
     fun withinTwoEditsOfTheLongNameIsRejected() {
         listOf(
             "Cod on the go", "Code on teh Go", "Code on the", // 2 deletions ("go")

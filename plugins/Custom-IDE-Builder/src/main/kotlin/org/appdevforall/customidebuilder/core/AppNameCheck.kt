@@ -55,9 +55,10 @@ object AppNameCheck {
      */
     fun normalise(name: String): String {
         // Look-alikes are mapped before decomposition (NFKD turns a Greek lunate sigma into an ordinary sigma and
-        // loses the c it imitates) and again after it, for what decomposition produces.
+        // loses the c it imitates) and again after it, for what decomposition produces. Lower case is taken after it
+        // too: mathematical capitals such as U+1D402 have none of their own, and NFKD turns them into ASCII capitals.
         val lower = name.lowercase(Locale.ROOT).map { LOOK_ALIKES[it] ?: it }.joinToString("")
-        val decomposed = Normalizer.normalize(lower, Normalizer.Form.NFKD)
+        val decomposed = Normalizer.normalize(lower, Normalizer.Form.NFKD).lowercase(Locale.ROOT)
         val sb = StringBuilder(decomposed.length)
         for (ch in decomposed) {
             if (Character.getType(ch) == Character.NON_SPACING_MARK.toInt()) continue
