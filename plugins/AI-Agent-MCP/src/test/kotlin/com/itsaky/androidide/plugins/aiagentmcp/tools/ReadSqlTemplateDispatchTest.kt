@@ -179,4 +179,15 @@ class ReadSqlTemplateDispatchTest {
         assertFalse(outcome.isSuccess)
         assertTrue(outcome.errorMessage, outcome.errorMessage!!.startsWith("This version of Code on the Go cannot render SQL templates"))
     }
+
+    @Test
+    fun `a failing template service lookup says so and leaves the app's health alone`() {
+        every { services.get(SqlTemplateService::class.java) } throws SecurityException("permission revoked")
+
+        val outcome = invoke(mapOf("template" to "sqlite/a.sql.peb"))
+
+        assertFalse(outcome.isSuccess)
+        assertTrue(outcome.errorMessage, outcome.errorMessage!!.contains("permission revoked"))
+        assertEquals("the app was never contacted", McpServerHealth.State.AVAILABLE, state())
+    }
 }

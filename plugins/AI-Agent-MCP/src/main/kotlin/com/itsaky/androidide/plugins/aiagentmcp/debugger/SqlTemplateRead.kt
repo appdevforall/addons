@@ -122,21 +122,25 @@ class SqlTemplateRead(
         }
 
         fun quoteIdentifier(name: String) = "\"" + name.replace("\"", "\"\"") + "\""
+
+        /**
+         * The failed result for [e], a failure of Code on the Go's own service (a missing permission, this plugin
+         * disabled meanwhile): it says nothing of the app, so it is a result, never an exception.
+         */
+        fun hostFailed(e: Exception): McpCallResult {
+            val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            val text =
+                when (e) {
+                    is SecurityException -> "Code on the Go did not allow it: $reason"
+                    is java.util.concurrent.CancellationException -> "Code on the Go stopped the call, as this plugin was disabled or unloaded: $reason"
+                    else -> "Code on the Go could not do it: $reason"
+                }
+            return McpCallResult(false, "", text)
+        }
     }
 
     /** A failure of Code on the Go's own service, as opposed to one of the app: it says nothing of the app's health. */
     private class HostFailure(val what: String, cause: Exception) : Exception(cause.message ?: cause.javaClass.simpleName, cause)
-
-    private fun hostFailed(e: Exception): McpCallResult {
-        val reason = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-        val text =
-            when (e) {
-                is SecurityException -> "Code on the Go did not allow it: $reason"
-                is java.util.concurrent.CancellationException -> "Code on the Go stopped the call, as this plugin was disabled or unloaded: $reason"
-                else -> "Code on the Go could not do it: $reason"
-            }
-        return McpCallResult(false, "", text)
-    }
 
     /** Runs a call to Code on the Go's service, naming what it was doing when it failed. */
     private inline fun <T> host(
