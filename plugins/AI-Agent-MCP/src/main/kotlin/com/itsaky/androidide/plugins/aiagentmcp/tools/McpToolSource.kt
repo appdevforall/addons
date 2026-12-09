@@ -229,7 +229,7 @@ class McpToolSource internal constructor(
                 // meanwhile would otherwise keep the session this call's handshake opened.
                 McpConnections.withSession(target) { session ->
                     if (target.automatic && tool.name == SqlTemplateRead.TOOL_NAME) {
-                        readTemplate(arguments) { name, args ->
+                        readTemplate(arguments, call.handle::cancel) { name, args ->
                             reachedApp = true
                             session.callTool(name, args, call.handle)
                         }
@@ -261,9 +261,13 @@ class McpToolSource internal constructor(
     /**
      * Runs [SqlTemplateRead] through the host's [SqlTemplateService], whose functions call the app's
      * tools on this call's session and handle, so a cancel reaches them too.
+     *
+     * @param cancel cancels this call's handle; the read calls it when the render fails or times out,
+     *   so a function still waiting on the app does not keep its request running after the call ends.
      */
     private fun readTemplate(
         arguments: Map<String, Any?>,
+        cancel: () -> Unit,
         callTool: (String, Map<String, Any?>) -> McpCallResult,
     ): McpCallResult {
         // A Code on the Go without the API has no such class: the lookup fails with a LinkageError, which is
@@ -281,7 +285,7 @@ class McpToolSource internal constructor(
             val failure = SqlTemplateRead.hostFailed(e)
             return McpCallResult(false, "", "Finding Code on the Go's template service: ${failure.errorMessage}")
         } ?: return McpCallResult(false, "", string(R.string.mcp_error_templates_unavailable))
-        return SqlTemplateRead(service, callTool).run(arguments)
+        return SqlTemplateRead(service, callTool, cancel = cancel).run(arguments)
     }
 
     /**

@@ -20,11 +20,16 @@ import java.util.concurrent.atomic.AtomicReference
  *
  * @param templates the host's renderer.
  * @param callTool calls one of the entry's own tools, with its arguments.
+ * @param timeoutMillis the render's time limit, functions included.
+ * @param cancel stops the tool calls [callTool] makes, for a render that failed or timed out: the host stops waiting
+ *   and interrupts its render thread, but a function blocked in a call to the app ignores the interrupt and would keep
+ *   its request running after this read has returned.
  */
 class SqlTemplateRead(
     private val templates: SqlTemplateService,
     private val callTool: (name: String, arguments: Map<String, Any?>) -> McpCallResult,
     private val timeoutMillis: Long = TIMEOUT_MILLIS,
+    private val cancel: () -> Unit = {},
 ) {
     companion object {
         const val TOOL_NAME = "read_sql_template"
@@ -259,7 +264,17 @@ class SqlTemplateRead(
 
         val callFailure = CallFailure()
         return try {
-            val sql = templates.render(template, all, functions(callFailure), timeoutMillis)
+            val sql =
+                try {
+                    templates.render(template, all, functions(callFailure), timeoutMillis)
+                } catch (e: Exception) {
+                    // On a timeout the host gives up on its render thread, where a function may still be blocked in a
+                    // call to the app: SqlTemplateRenderer interrupts it, which a socket read ignores. Cancelling ends
+                    // that request. Not when a call to the app threw: that ended the render, nothing is left running,
+                    // and the exception is rethrown for the retry, which a cancelled call would refuse.
+                    if (callFailure.thrown.get() == null) cancel()
+                    throw e
+                }
             McpCallResult(true, header.toString() + sql)
         } catch (e: SqlTemplateException) {
             missingDb(e, callFailure, database, databases) ?: failed(e, callFailure)

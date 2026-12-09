@@ -528,4 +528,31 @@ class SqlTemplateReadTest {
         val other = read(FakeHost(), two(errors = errors).put("databases", JSONArray()), mapOf("database" to "/data/b.db"))
         assertTrue(other.errorMessage, other.errorMessage!!.startsWith("Unknown database /data/b.db"))
     }
+
+    // The host stops waiting on a timeout but cannot stop a function blocked in a call to the app, so the read
+    // cancels the call's handle; a failure of the app's own call is rethrown as it was, for the retry to see.
+    @Test fun aRenderThatTimesOutOrFailsCancelsTheCall() {
+        var cancels = 0
+        fun readWith(host: FakeHost, answers: Map<String, JSONObject> = emptyMap()) =
+            SqlTemplateRead(host, app(answers = answers), cancel = { cancels++ }).run(mapOf("template" to "t.sql.peb"))
+
+        val timedOut = readWith(FakeHost(renderFails = SqlTemplateException("t.sql.peb: the render did not finish within 110000 ms", null)))
+        assertFalse(timedOut.success)
+        assertEquals("a timed-out render left its call running", 1, cancels)
+
+        readWith(FakeHost(renderFails = IllegalStateException("no project is open")))
+        assertEquals("a failed render left its call running", 2, cancels)
+
+        readWith(FakeHost())
+        assertEquals("a successful render cancelled its call", 2, cancels)
+
+        val gone = ConnectException("refused")
+        val thrower = FakeHost { _, functions -> functions.getValue("row_count").call(listOf("/data/app.db", "t")).toString() }
+        assertThrows(ConnectException::class.java) {
+            SqlTemplateRead(thrower, { name, _ ->
+                if (name == SqlTemplateRead.VARIABLES_TOOL) McpCallResult(true, variablesJson().toString()) else throw gone
+            }, cancel = { cancels++ }).run(mapOf("template" to "t.sql.peb"))
+        }
+        assertEquals("the app's own failure cancelled the call, which would stop its retry", 2, cancels)
+    }
 }

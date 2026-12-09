@@ -14,6 +14,7 @@ import com.itsaky.androidide.plugins.aiagentmcp.testing.FakeSharedPreferences
 import com.itsaky.androidide.plugins.aiagentmcp.testing.stringsXmlContext
 import com.itsaky.androidide.plugins.security.KeystoreSecretStore
 import com.itsaky.androidide.plugins.services.RoomSchema
+import com.itsaky.androidide.plugins.services.SqlTemplateException
 import com.itsaky.androidide.plugins.services.SqlTemplateFunction
 import com.itsaky.androidide.plugins.services.SqlTemplateService
 import com.itsaky.androidide.plugins.services.ToolSourceRegistry
@@ -21,8 +22,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -49,6 +53,8 @@ class ReadSqlTemplateDispatchTest {
     private class Host(
         val listFails: Exception? = null,
         val renderFails: Exception? = null,
+        /** Runs in place of the template, with its functions, when set. */
+        val script: ((Map<String, SqlTemplateFunction>) -> String)? = null,
     ) : SqlTemplateService {
         override fun getRoomSchemas(): List<RoomSchema> = emptyList()
 
@@ -59,7 +65,10 @@ class ReadSqlTemplateDispatchTest {
             variables: Map<String, *>,
             functions: Map<String, SqlTemplateFunction>,
             timeoutMillis: Long,
-        ): String = renderFails?.let { throw it } ?: "SELECT 1 -- ${(variables["app"] as Map<*, *>)["package"]}"
+        ): String =
+            renderFails?.let { throw it }
+                ?: script?.invoke(functions)
+                ?: "SELECT 1 -- ${(variables["app"] as Map<*, *>)["package"]}"
     }
 
     @Before
@@ -84,6 +93,7 @@ class ReadSqlTemplateDispatchTest {
                 "",
                 listOf(tool("query", true), tool("get_template_variables", true)),
                 answers = mapOf("get_template_variables" to variables.toString()),
+                held = setOf("query"),
             )
         AutomaticServers.install { listOf(AutomaticEndpoint("com.example.notes", server.port, "t")) }
         entry = AutomaticServers.servers().single()
@@ -93,6 +103,7 @@ class ReadSqlTemplateDispatchTest {
 
     @After
     fun tearDown() {
+        server.release.countDown()
         executor.shutdownNow()
         AutomaticServers.install(null)
         McpConnections.closeAll()
@@ -189,5 +200,30 @@ class ReadSqlTemplateDispatchTest {
         assertFalse(outcome.isSuccess)
         assertTrue(outcome.errorMessage, outcome.errorMessage!!.contains("permission revoked"))
         assertEquals("the app was never contacted", McpServerHealth.State.AVAILABLE, state())
+    }
+
+    @Test
+    fun `a render that times out while a function waits on the app cancels that call`() {
+        val finished = CountDownLatch(1)
+        val outcome = AtomicReference<Result<Any?>>()
+        every { services.get(SqlTemplateService::class.java) } returns
+            Host(script = { functions ->
+                // The host's render thread: still in the function when the host gives up waiting.
+                thread(name = "sql-template-render") {
+                    outcome.set(runCatching { functions.getValue("row_count").call(listOf("/data/app.db", "t")) })
+                    finished.countDown()
+                }
+                assertTrue("the function's call never reached the app", server.entered.await(10, TimeUnit.SECONDS))
+                throw SqlTemplateException("sqlite/a.sql.peb: the render did not finish within 110000 ms", null)
+            })
+
+        val read = invoke(mapOf("template" to "sqlite/a.sql.peb"))
+
+        assertFalse(read.isSuccess)
+        assertTrue(
+            "the function's call to the app kept running after the read ended",
+            finished.await(5, TimeUnit.SECONDS),
+        )
+        assertTrue("the abandoned call answered", outcome.get().isFailure)
     }
 }
