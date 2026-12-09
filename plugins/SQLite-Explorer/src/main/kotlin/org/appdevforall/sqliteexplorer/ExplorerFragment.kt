@@ -44,6 +44,7 @@ import org.appdevforall.sqliteexplorer.core.Problems
 import org.appdevforall.sqliteexplorer.core.QueryPage
 import org.appdevforall.sqliteexplorer.core.Schema
 import org.appdevforall.sqliteexplorer.core.Sql
+import org.appdevforall.sqliteexplorer.core.TokenRejectedException
 import org.appdevforall.sqliteexplorer.core.UnreachableException
 
 /**
@@ -253,7 +254,7 @@ class ExplorerFragment : Fragment() {
                 val problem = Problems.describe(e)
                 // A remembered app that isn't running would be picked again on every reconnect, leaving no way to reach
                 // the project's other apps; forgetting it lets Connect ask again.
-                if (e is UnreachableException) prefs().edit().remove(PREF_APP).apply()
+                if (e is UnreachableException || e is TokenRejectedException) prefs().edit().remove(PREF_APP).apply()
                 // Under the page's heading, where the result would have been, not above it.
                 addProblem(text(requireContext(), problem.message, 15f, tooltip = Help.STATUS))
                 if (problem.reconnect) {
@@ -320,8 +321,8 @@ class ExplorerFragment : Fragment() {
 
     private fun choose(endpoint: Endpoint) {
         try {
-            // Remembered only once the connection works: a failed one would otherwise be picked again on every Connect.
-            EndpointChoice.adopt(endpoint, Connection::use) { prefs().edit().putString(PREF_APP, it).apply() }
+            // The app is remembered by showDatabases once its first request succeeds: use() makes no request.
+            Connection.use(endpoint)
         } catch (e: RuntimeException) {
             // An unusable token, or the plugin disabled during the lookup.
             status.text = e.message
@@ -335,7 +336,10 @@ class ExplorerFragment : Fragment() {
     private fun showDatabases() {
         val ctx = requireContext()
         content.addView(heading(ctx, "Databases of ${Connection.endpoint?.applicationId ?: "the app"}", Help.DATABASES))
-        load("Reading the app's databases...", { connected(it).databases() }) { databases ->
+        val prefs = prefs()
+        val app = Connection.endpoint?.applicationId
+        val remember = { id: String -> prefs.edit().putString(PREF_APP, id).apply() }
+        load("Reading the app's databases...", { EndpointChoice.verified(app, { connected(it).databases() }, remember) }) { databases ->
             if (databases.isEmpty()) {
                 content.addView(text(ctx, "The app has no database open yet. Use the app until it opens one, then refresh.", 16f, tooltip = Help.DATABASES))
             }

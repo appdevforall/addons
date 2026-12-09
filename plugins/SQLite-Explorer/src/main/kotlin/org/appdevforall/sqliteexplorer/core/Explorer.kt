@@ -17,10 +17,15 @@ object EndpointChoice {
         class Several(val endpoints: List<Endpoint>) : Outcome()
     }
 
-    /** Connects to [endpoint] with [use] and only then [remember]s its app: one that failed to connect is not kept. */
-    fun adopt(endpoint: Endpoint, use: (Endpoint) -> Unit, remember: (String) -> Unit) {
-        use(endpoint)
-        remember(endpoint.applicationId)
+    /**
+     * Runs [call], the first request to [app] ([Connection.use] makes none, it only checks the token's format), and
+     * only when it succeeds [remember]s [app]: one the server refuses (a stale token, say) would otherwise be picked
+     * again on every Connect, leaving no way to the "Switch app" button.
+     */
+    fun <T> verified(app: String?, call: () -> T, remember: (String) -> Unit): T {
+        val result = call()
+        if (app != null) remember(app)
+        return result
     }
 
     fun choose(endpoints: List<Endpoint>, remembered: String?): Outcome {

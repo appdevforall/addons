@@ -75,19 +75,20 @@ class ExplorerTest {
     }
 
     @Test
-    fun `an app whose connection fails is not remembered, so the next Connect still asks`() {
-        val bad = Endpoint("com.example.bad", 1000, "no\ntoken", updatedAtMillis = 2)
+    fun `an app the server refuses is not remembered, so the next Connect still asks`() {
+        val stale = Endpoint("com.example.stale", 1000, "oldtoken", updatedAtMillis = 2)
         val other = Endpoint("com.example.other", 2000, "b", updatedAtMillis = 1)
         var remembered: String? = null
+        // A well-formed token that the app's server rejects: Connection.use accepts it, the first request fails.
+        val refusing = HttpTransport { _, _, _ -> HttpReply(401, null, "") }
 
-        // The same call Connection.use makes: a token that is not usable fails the client's constructor.
-        assertThrows(IllegalArgumentException::class.java) {
-            EndpointChoice.adopt(bad, { McpClient(it.port, it.token) }) { remembered = it }
+        assertThrows(TokenRejectedException::class.java) {
+            EndpointChoice.verified(stale.applicationId, { Explorer(McpClient(stale.port, stale.token, refusing)).databases() }) { remembered = it }
         }
         assertNull(remembered)
-        assertTrue(EndpointChoice.choose(listOf(bad, other), remembered) is EndpointChoice.Outcome.Several)
+        assertTrue(EndpointChoice.choose(listOf(stale, other), remembered) is EndpointChoice.Outcome.Several)
 
-        EndpointChoice.adopt(other, { McpClient(it.port, it.token) }) { remembered = it }
+        EndpointChoice.verified(other.applicationId, { 1 }) { remembered = it }
         assertEquals("com.example.other", remembered)
     }
 }
