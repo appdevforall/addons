@@ -4,8 +4,10 @@ import com.sun.net.httpserver.HttpServer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CancellationException
@@ -25,8 +27,8 @@ class McpClientCancelTest {
 
     private fun reply(id: Any, result: JSONObject) = JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result).toString()
 
-    /** A debugger that answers the handshake, then stalls the first tools/call until the test ends and answers the rest. */
-    private fun stallingServer(stalled: CountDownLatch, release: CountDownLatch, calls: AtomicInteger): Int {
+    /** A debugger that answers the handshake, then stalls tools/call number [stallCall] until the test ends and answers the rest. */
+    private fun stallingServer(stalled: CountDownLatch, release: CountDownLatch, calls: AtomicInteger, stallCall: Int = 1): Int {
         val http = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).also { server = it }
         // One thread per request: the stalled call must not block the ones after it.
         http.executor = Executors.newCachedThreadPool { r -> Thread(r).also { it.isDaemon = true } }
@@ -40,7 +42,7 @@ class McpClientCancelTest {
                     }
                     "notifications/initialized" -> ""
                     else -> {
-                        if (calls.incrementAndGet() == 1) {
+                        if (calls.incrementAndGet() == stallCall) {
                             stalled.countDown()
                             release.await(30, TimeUnit.SECONDS)
                         }
@@ -65,12 +67,13 @@ class McpClientCancelTest {
         val port = stallingServer(stalled, release, AtomicInteger())
         // A read timeout far above the test's wait: only the cancel can end the call in time.
         val client = McpClient(port, "tok", LoopbackTransport(readTimeoutMs = 60_000))
+        val token = CancelToken()
 
         var outcome: Throwable? = null
-        val first = thread { outcome = runCatching { client.callTool("integrity_check") }.exceptionOrNull() }
+        val first = thread { outcome = runCatching { client.withToken(token) { client.callTool("integrity_check") } }.exceptionOrNull() }
         assertTrue("the server never saw the call", stalled.await(10, TimeUnit.SECONDS))
 
-        client.cancel()
+        token.cancel()
         first.join(5_000)
         val started = System.nanoTime()
         val second = runCatching { client.callTool("get_schema") }
@@ -83,13 +86,60 @@ class McpClientCancelTest {
     }
 
     @Test
-    fun `a cancel with no call in flight does not spoil the next call`() {
+    fun `a cancel between the handshake's requests stops the call before the next one`() {
+        val token = CancelToken()
+        val methods = mutableListOf<String>()
+        val transport =
+            object : HttpTransport {
+                override fun post(port: Int, headers: Map<String, String>, body: String): HttpReply {
+                    val json = JSONObject(body)
+                    methods += json.optString("method")
+                    // The user leaves the page right after the app answers initialize: no connection is open now.
+                    token.cancel()
+                    return HttpReply(200, "s", reply(json.get("id"), JSONObject().put("protocolVersion", "2025-06-18")))
+                }
+            }
+        val client = McpClient(1, "tok", transport)
+
+        val e = runCatching { client.withToken(token) { client.callTool("get_schema") } }.exceptionOrNull()
+
+        assertTrue("expected a cancel but got $e", e is CancellationException)
+        assertEquals(listOf("initialize"), methods)
+    }
+
+    @Test
+    fun `a call cancelled before it starts, or before its connection exists, ends at once`() {
         val stalled = CountDownLatch(1)
         val release = CountDownLatch(1).also { it.countDown() }
-        val client = McpClient(stallingServer(stalled, release, AtomicInteger()), "tok", LoopbackTransport())
+        val calls = AtomicInteger()
+        val port = stallingServer(stalled, release, calls)
+        val client = McpClient(port, "tok", LoopbackTransport())
+        val token = CancelToken().also { it.cancel() }
 
-        client.cancel()
+        assertTrue(runCatching { client.withToken(token) { client.callTool("get_schema") } }.exceptionOrNull() is CancellationException)
+        // The transport alone, cancelled before it connects: disconnect() would do nothing, the flag must stop it.
+        assertThrows(IOException::class.java) { LoopbackTransport().post(port, emptyMap(), "{}", token) }
+        assertEquals(0, calls.get())
+    }
 
-        assertEquals(true, client.callTool("get_schema").getBoolean("ok"))
+    @Test
+    fun `a cancel of a finished call does not reach the call that follows it`() {
+        val stalled = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        // Call A answers at once; call B, the server's second, stalls.
+        val port = stallingServer(stalled, release, AtomicInteger(), stallCall = 2)
+        val client = McpClient(port, "tok", LoopbackTransport(readTimeoutMs = 60_000))
+        val a = CancelToken()
+        val b = CancelToken()
+        assertEquals(true, client.withToken(a) { client.callTool("get_schema") }.getBoolean("ok"))
+
+        var outcome: Result<JSONObject>? = null
+        val second = thread { outcome = runCatching { client.withToken(b) { client.callTool("get_stats") } } }
+        assertTrue("the server never saw call B", stalled.await(10, TimeUnit.SECONDS))
+        a.cancel()
+        release.countDown()
+        second.join(5_000)
+
+        assertTrue("call B was cancelled by call A's token: $outcome", outcome?.isSuccess == true)
     }
 }

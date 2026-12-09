@@ -14,6 +14,26 @@ class TokenRejectedException : McpException("The app refused the stored token.")
 /** A tool ran and reported an error, such as a SQL error. [details] is the tool's structured detail, if any. */
 class ToolException(message: String, val details: JSONObject?) : McpException(message)
 
+/** Cancels one [McpClient.callTool], and only that one: see [McpClient.withToken]. Safe to cancel from any thread. */
+class CancelToken {
+    @Volatile
+    var cancelled = false
+        private set
+
+    /** Set by the transport while a request of this call is on the wire: aborts it. */
+    @Volatile
+    internal var onCancel: (() -> Unit)? = null
+
+    fun cancel() {
+        cancelled = true
+        onCancel?.invoke()
+    }
+
+    internal fun check() {
+        if (cancelled) throw CancellationException("The call was cancelled.")
+    }
+}
+
 /**
  * A minimal MCP client for the database debugger: `initialize`, then `tools/call`.
  *
@@ -29,9 +49,8 @@ class McpClient(
     private var protocolVersion: String? = null
     private var nextId = 1L
 
-    // Written under the lock by callTool, read by cancel() from any thread.
-    @Volatile private var inFlight = false
-    @Volatile private var cancelled = false
+    // The token of the calls the current thread makes inside withToken.
+    private val scope = ThreadLocal<CancelToken>()
 
     init {
         // A CR or LF would forge a second header.
@@ -44,40 +63,43 @@ class McpClient(
      */
     @Synchronized
     fun callTool(name: String, arguments: JSONObject = JSONObject()): JSONObject {
-        cancelled = false
-        inFlight = true
+        val token = scope.get() ?: CancelToken()
+        // Cancelled while it waited for the lock: the call never starts.
+        token.check()
         try {
-            if (sessionId == null) initialize()
+            if (sessionId == null) initialize(token)
             val params = JSONObject().put("name", name).put("arguments", arguments)
             val reply =
                 try {
-                    request("tools/call", params)
+                    request("tools/call", params, token)
                 } catch (e: SessionExpiredException) {
                     // The app restarted its server with the same port and token, or the session timed out.
-                    initialize()
-                    request("tools/call", params)
+                    initialize(token)
+                    request("tools/call", params, token)
                 }
             return toolResult(name, reply)
         } catch (e: IOException) {
             // Aborting the connection makes its read fail; that is the caller's cancel, not a failure of the app.
-            if (cancelled) throw CancellationException("The call was cancelled.").also { it.initCause(e) }
+            if (token.cancelled) throw CancellationException("The call was cancelled.").also { it.initCause(e) }
             throw e
-        } finally {
-            inFlight = false
         }
     }
 
     /**
-     * Aborts the [callTool] in flight, which then throws a [CancellationException], so the next call need not wait for
-     * the blocked read to time out. Does nothing when no call is running. Callable from any thread.
+     * Runs [block], whose [callTool]s on this thread stop when [token] is cancelled: the blocked request is aborted so
+     * the next call need not wait for it to time out, and the call ends with a [CancellationException]. A token acts
+     * only on the calls made inside its own block, never on a later call.
      */
-    fun cancel() {
-        if (!inFlight) return
-        cancelled = true
-        transport.cancel()
+    fun <T> withToken(token: CancelToken, block: () -> T): T {
+        scope.set(token)
+        try {
+            return block()
+        } finally {
+            scope.remove()
+        }
     }
 
-    private fun initialize() {
+    private fun initialize(token: CancelToken) {
         sessionId = null
         protocolVersion = null
         val params =
@@ -85,12 +107,12 @@ class McpClient(
                 .put("protocolVersion", PROTOCOL_VERSION)
                 .put("capabilities", JSONObject())
                 .put("clientInfo", JSONObject().put("name", "SQLite Explorer").put("version", clientVersion))
-        val result = request("initialize", params)
+        val result = request("initialize", params, token)
         protocolVersion = result.optString("protocolVersion").takeIf { it.isNotEmpty() } ?: PROTOCOL_VERSION
         if (sessionId == null) throw McpException("The app's server started no session.")
         val notification = JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized")
         try {
-            send(notification)
+            send(notification, token)
         } catch (e: IOException) {
             // Without the notification the session is not ready; the next call starts the handshake again.
             sessionId = null
@@ -99,10 +121,10 @@ class McpClient(
     }
 
     /** Sends a JSON-RPC request and returns its `result`. */
-    private fun request(method: String, params: JSONObject): JSONObject {
+    private fun request(method: String, params: JSONObject, token: CancelToken): JSONObject {
         val id = nextId++
         val envelope = JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method).put("params", params)
-        val reply = send(envelope)
+        val reply = send(envelope, token)
         val document =
             try {
                 JSONObject(reply.body)
@@ -115,12 +137,14 @@ class McpClient(
         return document.optJSONObject("result") ?: throw McpException("The app's server sent a reply without a result.")
     }
 
-    private fun send(envelope: JSONObject): HttpReply {
+    private fun send(envelope: JSONObject, call: CancelToken): HttpReply {
+        // A cancel between two requests of the handshake finds no connection to abort, so it is caught here.
+        call.check()
         val headers = LinkedHashMap<String, String>()
         headers["Authorization"] = "Bearer $token"
         sessionId?.let { headers[LoopbackTransport.SESSION_HEADER] = it }
         protocolVersion?.let { headers[PROTOCOL_HEADER] = it }
-        val reply = transport.post(port, headers, envelope.toString())
+        val reply = transport.post(port, headers, envelope.toString(), call)
         when (reply.status) {
             200, 202 -> Unit
             401 -> throw TokenRejectedException()

@@ -38,8 +38,8 @@ object EndpointChoice {
 
 /** The read-only tools of the app's database debugger, with their results parsed. Calls block. */
 class Explorer(private val client: McpClient) {
-    /** Aborts the call in flight, if any. Callable from any thread. */
-    fun cancel() = client.cancel()
+    /** Runs [block], whose calls on this thread end when [token] is cancelled. */
+    fun <T> using(token: CancelToken, block: () -> T): T = client.withToken(token, block)
 
     fun databases(): List<Database> = Database.parseList(client.callTool("list_databases"))
 

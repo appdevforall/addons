@@ -13,8 +13,8 @@ fun interface HttpTransport {
     /** POSTs [body] (JSON) to the debugger at [port] with [headers]. Throws [UnreachableException] when nothing answers. */
     fun post(port: Int, headers: Map<String, String>, body: String): HttpReply
 
-    /** Aborts the [post] in flight, if any, which then throws an [IOException]. Callable from any thread. */
-    fun cancel() {}
+    /** Like [post], but ends with an [IOException] once [token] is cancelled. A transport that can't abort just posts. */
+    fun post(port: Int, headers: Map<String, String>, body: String, token: CancelToken): HttpReply = post(port, headers, body)
 }
 
 class UnreachableException(message: String, cause: Throwable? = null) : IOException(message, cause)
@@ -30,18 +30,13 @@ class LoopbackTransport(
     // The server stops a statement after 50 s and every tool answers within 60 s.
     private val readTimeoutMs: Int = 65_000,
 ) : HttpTransport {
-    // Calls never overlap (McpClient serializes them), so one slot is enough.
-    @Volatile
-    private var current: HttpURLConnection? = null
+    override fun post(port: Int, headers: Map<String, String>, body: String): HttpReply = post(port, headers, body, CancelToken())
 
-    override fun cancel() {
-        current?.disconnect()
-    }
-
-    override fun post(port: Int, headers: Map<String, String>, body: String): HttpReply {
+    override fun post(port: Int, headers: Map<String, String>, body: String, token: CancelToken): HttpReply {
         require(port in 1..65535) { "Port $port is out of range." }
         val connection = URL("http", "127.0.0.1", port, MCP_PATH).openConnection() as HttpURLConnection
-        current = connection
+        // Disconnecting only this call's connection: a cancel aimed at it can't reach a later call's.
+        token.onCancel = { connection.disconnect() }
         try {
             connection.requestMethod = "POST"
             connection.instanceFollowRedirects = false
@@ -57,12 +52,14 @@ class LoopbackTransport(
             } catch (e: ConnectException) {
                 throw UnreachableException("Nothing is listening on port $port.", e)
             }
+            // disconnect() before the connection exists does nothing, so a cancel that came earlier is caught here.
+            if (token.cancelled) throw IOException("The call was cancelled.")
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
             val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             return HttpReply(status, connection.getHeaderField(SESSION_HEADER)?.takeIf { it.isNotBlank() }, text)
         } finally {
-            current = null
+            token.onCancel = null
             connection.disconnect()
         }
     }

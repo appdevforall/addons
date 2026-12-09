@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 import org.appdevforall.sqliteexplorer.core.Cell
+import org.appdevforall.sqliteexplorer.core.CancelToken
 import org.appdevforall.sqliteexplorer.core.Database
 import org.appdevforall.sqliteexplorer.core.Endpoint
 import org.appdevforall.sqliteexplorer.core.EndpointChoice
@@ -232,13 +233,14 @@ class ExplorerFragment : Fragment() {
                 // supervisorScope so a failed call is rethrown here, not cancelling the screen's scope.
                 val result =
                     supervisorScope {
-                        val call = async(Dispatchers.IO) { work(explorer) }
+                        val token = CancelToken()
+                        val call = async(Dispatchers.IO) { if (explorer == null) work(null) else explorer.using(token) { work(explorer) } }
                         try {
                             call.await()
                         } catch (e: CancellationException) {
                             // Cancelling the coroutine would not stop the blocked read, which holds the client's lock
                             // against the next call: abort the connection.
-                            explorer?.cancel()
+                            token.cancel()
                             throw e
                         }
                     }
