@@ -46,13 +46,16 @@ class HostSupportTest {
     }
 
     @Test
-    fun theRefusalNamesTheVersionNeededAndTheOneInstalled() {
+    fun theRefusalNamesTheMissingCapabilityAndTheVersionInstalled() {
         assertEquals(
-            "This needs Code on the Go ${HostSupport.MIN_IDE_VERSION} or newer, which lets a copy replace App Dev For All's contact details. " +
-                "The installed Code on the Go (26.40) is too old.",
+            "This needs a newer Code on the Go, one that lets a copy replace App Dev For All's contact details. " +
+                "The installed Code on the Go (26.40) cannot.",
             HostSupport.tooOldMessage("26.40"),
         )
         assertTrue(HostSupport.tooOldMessage(null).contains("(version unknown)"))
+        // A host at the provisional minimum can still lack the strings; the refusal must not say that version is enough.
+        assertTrue(HostSupport.tooOldMessage(HostSupport.MIN_IDE_VERSION).contains("(${HostSupport.MIN_IDE_VERSION}) cannot"))
+        assertTrue(!HostSupport.tooOldMessage(HostSupport.MIN_IDE_VERSION).contains("${HostSupport.MIN_IDE_VERSION} or newer"))
     }
 
     private fun apk(arsc: ByteArray?): File {

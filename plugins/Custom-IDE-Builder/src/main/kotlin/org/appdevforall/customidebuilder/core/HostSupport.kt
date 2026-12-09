@@ -24,10 +24,14 @@ object HostSupport {
         return false
     }
 
-    /** The refusal for a Code on the Go without the contact strings. [hostVersionName] is null when it could not be read. */
+    /**
+     * The refusal for a Code on the Go without the contact strings. [hostVersionName] is null when it could not be read.
+     * It names the capability, not a version: [MIN_IDE_VERSION] is provisional until the release with the contact strings
+     * is known, and a host at that version can still lack them.
+     */
     fun tooOldMessage(hostVersionName: String?): String =
-        "This needs Code on the Go $MIN_IDE_VERSION or newer, which lets a copy replace App Dev For All's contact details. " +
-            "The installed Code on the Go (${hostVersionName ?: "version unknown"}) is too old."
+        "This needs a newer Code on the Go, one that lets a copy replace App Dev For All's contact details. " +
+            "The installed Code on the Go (${hostVersionName ?: "version unknown"}) cannot."
 
     /** Why the app at [apk] cannot be built with contact details, or null when it can. Reads only its resource table. */
     fun problem(apk: File, hostVersionName: String?): String? {

@@ -74,8 +74,8 @@ object Help {
             "<p>The copy's About page, its <i>Support our work</i> button, its feedback button and its crash-report " +
                 "emails show App Dev For All's details unless you replace them here. A field left blank hides that row " +
                 "or button in the copy. The Bilibili video link is always removed.</p>" +
-                "<p>This needs Code on the Go ${HostSupport.MIN_IDE_VERSION} or newer, the first version that lets a copy " +
-                "replace these details; on an older one the build is refused before anything is done.</p>" +
+                "<p>This needs a Code on the Go that lets a copy replace these details; on an older one the build is " +
+                "refused before anything is done.</p>" +
                 "<p>What you type is remembered on this device for your next visit; none of it is secret.</p>",
             more,
         ),

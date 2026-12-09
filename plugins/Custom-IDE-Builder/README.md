@@ -125,7 +125,8 @@ unescaped into `mailto:<address>?subject=...`. The values are not secret, so the
 preferences as the output folder; `Session.end()` clears its copy.
 
 A Code on the Go without `about_website_url` keeps App Dev For All's details where no resource edit reaches, so
-`HostSupport` refuses the build before any work, naming `HostSupport.MIN_IDE_VERSION` and the installed version.
+`HostSupport` refuses the build before any work, naming the missing capability and the installed version, not a
+version to install: until ADFA-7313 ships, no release is known to have it.
 That constant must equal `plugin.min_ide_version` in the manifest; `HostSupportTest` compares them. The manifest
 stays at 26.48 until ADFA-7313 ships in a release; raise both then.
 
