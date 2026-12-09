@@ -240,5 +240,20 @@ class ReadSqlTemplateDispatchTest {
             "the interrupt was swallowed as a lookup failure: ${outcome.errorMessage}",
             outcome.errorMessage.orEmpty().startsWith("Finding Code on the Go's template service"),
         )
+        // A stop (a user's cancel, the plugin unloading), not a failure: the call says it was cancelled, and the app,
+        // never contacted, stays available.
+        assertEquals("The call to ${entry.name} was cancelled.", outcome.errorMessage)
+        assertEquals("the interrupt was taken for the app failing", McpServerHealth.State.AVAILABLE, state())
+    }
+
+    @Test
+    fun `an interrupt during the render says the call was cancelled and leaves the app's health alone`() {
+        every { services.get(SqlTemplateService::class.java) } returns Host(renderFails = InterruptedException("call cancelled"))
+
+        val outcome = invoke(mapOf("template" to "sqlite/a.sql.peb"))
+
+        assertFalse(outcome.isSuccess)
+        assertEquals("The call to ${entry.name} was cancelled.", outcome.errorMessage)
+        assertEquals("the interrupt was taken for the app failing", McpServerHealth.State.AVAILABLE, state())
     }
 }

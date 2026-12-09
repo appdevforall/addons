@@ -259,6 +259,10 @@ class McpToolSource internal constructor(
             // would not bring an OutOfMemoryError to the IDE's handler. It would only hand AI Core an
             // exceptionally completed future in place of the failure outcome it expects.
             Log.w(TAG, "Tool '${tool.name}' on '${server.name}' failed", e)
+            // An interrupt is a stop: classify() calls it Cancelled, so recordFailure marks nothing
+            // degraded and the outcome says the call was cancelled. The flag is put back for the
+            // executor that owns this thread.
+            if (e is InterruptedException) Thread.currentThread().interrupt()
             McpToolCatalog.recordFailure(server, e)
             val context = McpPlugin.getContext()?.androidContext
             Outcome(false, "", McpErrorFormatter.format(context, server, e))

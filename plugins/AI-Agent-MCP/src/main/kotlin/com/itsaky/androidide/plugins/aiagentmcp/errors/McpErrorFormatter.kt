@@ -124,6 +124,9 @@ object McpErrorFormatter {
         is SocketTimeoutException -> McpFailure.TimedOut
         // Thrown when the connection is dropped to cancel a run, which is not a fault to report.
         is InterruptedIOException -> McpFailure.Cancelled
+        // A worker interrupted outside a read (a user's cancel or the plugin unloading, by
+        // future.cancel(true)): a stop as well, which says nothing of the server.
+        is InterruptedException -> McpFailure.Cancelled
         else -> McpFailure.Failed(error.message)
     }
 
