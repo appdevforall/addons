@@ -1,0 +1,15 @@
+{
+  "summary": "Compiles C++ on the device with a bundled NDK and Clang toolchain.",
+  "description": "An on-device C++ build environment: installs a custom NDK, finds the Clang toolchain and sysroot, and compiles the active project's native sources for arm64-v8a. Contributed to Code on the Go by Aman Khan.",
+  "tags": [
+    "ndk",
+    "cpp",
+    "native"
+  ],
+  "origin": "community",
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "Aman Khan",
+    "url": "https://github.com/aman-khan-786/cotgx-ndk"
+  }
+}

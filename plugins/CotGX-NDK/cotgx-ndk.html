@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>cotg ndk Plugin Documentation</title>
+<title>CotGX NDK</title>
 <style>
   :root {
     --bg: #fdfdfd;
@@ -89,9 +89,9 @@
 <body>
 
 <header>
-  <h1>cotg ndk</h1>
+  <h1>CotGX NDK</h1>
   <p class="subtitle">On-device C++ compiler and NDK toolchain for Code on the Go</p>
-  <div class="meta">Version 6.0.0 &middot; Author: App Dev for All &middot; Package: <code>com.cotg.cotgndk</code></div>
+  <div class="meta">Version 6.0.0 &middot; Author: Aman Khan &middot; Package: <code>com.cotg.cotgndk</code></div>
 </header>
 
 <nav>
@@ -110,7 +110,7 @@
 <section id="overview">
   <h2>1. Executive Overview</h2>
   <p>
-    <strong>cotg ndk</strong> is a native C++ build environment that runs on the device. It
+    <strong>CotGX NDK</strong> is a native C++ build environment that runs on the device. It
     installs an Android NDK, discovers the Clang toolchain and sysroot, provisions missing
     Android platform libraries, configures the active project's <code>app/src/main/cpp</code>
     with CMake, compiles the native sources for <code>arm64-v8a</code>, and writes the resulting
@@ -243,9 +243,9 @@ libvulkan     libaaudio     libcamera2ndk libnativewindow</div>
 
   <h3>File layout</h3>
   <ul class="file-tree">
-    <li>cotg-ndk/
+    <li>CotGX-NDK/
       <ul>
-        <li>build.gradle.kts : plugin API via shared <code>../libs</code></li>
+        <li>build.gradle.kts : plugin API via shared <code>../../libs</code></li>
         <li>settings.gradle.kts</li>
         <li>proguard-rules.pro</li>
         <li>src/main/
@@ -356,13 +356,13 @@ private fun openPluginTab() {
   <table>
     <tr><th>Setting</th><th>Value</th></tr>
     <tr><td>Gradle plugin</td><td><code>com.itsaky.androidide.plugins.build</code></td></tr>
-    <tr><td>Plugin name</td><td><code>cotgndk</code></td></tr>
+    <tr><td>Plugin name</td><td><code>cotgx-ndk</code></td></tr>
     <tr><td>Compile / Target SDK</td><td>34</td></tr>
     <tr><td>Min SDK</td><td>26</td></tr>
     <tr><td>Java / Kotlin target</td><td>17</td></tr>
     <tr><td>Version</td><td>6.0.0 (versionCode 6)</td></tr>
     <tr><td>ProGuard</td><td>Disabled (<code>isMinifyEnabled = false</code>)</td></tr>
-    <tr><td>Plugin API</td><td><code>compileOnly</code> through shared <code>../libs/plugin-api.jar</code></td></tr>
+    <tr><td>Plugin API</td><td><code>compileOnly</code> through shared <code>../../libs/plugin-api.jar</code></td></tr>
     <tr><td>Coroutines</td><td><code>kotlinx-coroutines-core</code> / <code>-android</code> 1.9.0</td></tr>
     <tr><td>Output format</td><td><code>.cgp</code> package</td></tr>
   </table>
@@ -372,7 +372,7 @@ private fun openPluginTab() {
 <section id="integration">
   <h2>4. Integration Points</h2>
   <p>
-    cotg ndk integrates with the host IDE through three services and native command execution.
+    CotGX NDK integrates with the host IDE through three services and native command execution.
     It does not modify any main-app source. All work happens at runtime through the plugin
     framework and the device's own shell, CMake, and Clang.
   </p>
@@ -470,15 +470,15 @@ private fun openPluginTab() {
 
   <h3>Building</h3>
   <pre><code># debug
-./gradlew assemblePluginDebug
+../../gradlew assemblePluginDebug
 
 # release
-./gradlew assemblePlugin</code></pre>
+../../gradlew assemblePlugin</code></pre>
   <p>
     This produces a <code>.cgp</code> package under <code>build/plugin/</code>
-    (<code>cotgndk-debug.cgp</code> or <code>cotgndk.cgp</code>). The plugin links the Code on
+    (<code>cotgx-ndk-debug.cgp</code> or <code>cotgx-ndk.cgp</code>). The plugin links the Code on
     the Go API as <code>compileOnly</code> from the repository's shared
-    <code>../libs/plugin-api.jar</code>.
+    <code>../../libs/plugin-api.jar</code>.
   </p>
 
   <h3>Installation</h3>
@@ -540,7 +540,7 @@ private fun openPluginTab() {
 </section>
 
 <footer>
-  cotg ndk Plugin Documentation &middot; Version 6.0.0 &middot; com.cotg.cotgndk
+  CotGX NDK &middot; Version 6.0.0 &middot; com.cotg.cotgndk
 </footer>
 
 </body>

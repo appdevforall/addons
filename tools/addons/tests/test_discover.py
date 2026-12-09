@@ -23,9 +23,9 @@ def test_finds_addons_in_both_locations(tmp_path):
 
 def test_applies_the_skip_list(tmp_path):
     make_addon(tmp_path, "Keystore-Generator")
-    make_addon(tmp_path, "cotg-ndk")
+    make_addon(tmp_path, "held-back")
     (tmp_path / "tools" / "addons").mkdir(parents=True)
-    (tmp_path / "tools" / "addons" / "skip.txt").write_text("# a comment\ncotg-ndk  held\n")
+    (tmp_path / "tools" / "addons" / "skip.txt").write_text("# a comment\nheld-back  held\n")
     names = [p.name for p in discover.find_addons(tmp_path)]
     assert names == ["Keystore-Generator"]
 
