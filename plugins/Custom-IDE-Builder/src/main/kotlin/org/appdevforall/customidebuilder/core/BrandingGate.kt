@@ -23,7 +23,9 @@ object BrandingGate {
             when (iconVerdict) {
                 null -> out.add("Icon: wait until the picture has been checked.")
                 is IconVerdict.TooSimilar -> out.add("Icon: this picture is too close to Code on the Go's own icon. Choose a picture of your own.")
-                is IconVerdict.Different, is IconVerdict.Unchecked -> Unit
+                // Not compared means not checked: a build could carry Code on the Go's own icon.
+                is IconVerdict.Unchecked -> out.add("Icon: ${iconVerdict.reason} The picture cannot be checked, so the copy cannot be built.")
+                is IconVerdict.Different -> Unit
             }
         }
         out.addAll(ContactCheck.problems(contacts))

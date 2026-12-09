@@ -50,6 +50,8 @@ class ContactCheckTest {
     fun linksWithoutAHostOrWithUserInfoAreRefused() {
         assertTrue(url("https:///path")!!.contains("host"))
         assertTrue(url("https://bücher.example/")!!.contains("xn--"))
+        val underscore = url("https://exa_mple.org/")!!
+        assertTrue(underscore, underscore.contains("underscore") && !underscore.contains("xn--"))
         assertTrue(url("https://user:pass@example.org/")!!.contains("user name"))
         assertTrue(url("https://user@example.org/")!!.contains("user name"))
     }

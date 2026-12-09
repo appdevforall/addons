@@ -468,7 +468,7 @@ class BuilderFragment : Fragment() {
             when (val v = Session.iconVerdict) {
                 null -> if (icon != null) "Checking the picture." else ""
                 is IconVerdict.TooSimilar -> "Too close to Code on the Go's own icon. Choose a picture of your own."
-                is IconVerdict.Unchecked -> "Not compared with Code on the Go's icon: ${v.reason}"
+                is IconVerdict.Unchecked -> "Not compared with Code on the Go's icon, so the copy cannot be built: ${v.reason}"
                 is IconVerdict.Different -> "Different from Code on the Go's icon."
             }
         iconStatus.visibility = if (iconStatus.text.isEmpty()) View.GONE else View.VISIBLE

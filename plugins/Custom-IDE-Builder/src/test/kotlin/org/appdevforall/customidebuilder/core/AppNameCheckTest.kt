@@ -115,6 +115,17 @@ class AppNameCheckTest {
     }
 
     @Test
+    fun invisibleFormatCharactersAreRejected() {
+        fun reason(s: String) = (AppNameCheck.check(s) as NameVerdict.Rejected).reason
+        // Drawn right to left, these read "Code on the Go" and "COGO"; the letters alone do not.
+        assertTrue(reason("\u202Eog eht no edoC").contains("control"))
+        assertTrue(reason("\u202EOGOC").contains("control"))
+        assertTrue(reason("My\u200BIDE").contains("control"))
+        assertTrue(reason("\u2067My IDE\u2069").contains("control"))
+        accepted("og eht no edoC")
+    }
+
+    @Test
     fun theLengthCountsCharactersNotUtf16Units() {
         accepted("\uD835\uDC9C".repeat(50)) // mathematical script A, a letter outside the basic plane
         assertTrue(AppNameCheck.check("\uD835\uDC9C".repeat(51)) is NameVerdict.Rejected)

@@ -14,7 +14,7 @@ Everything with logic is in `org.appdevforall.customidebuilder.core` and imports
 scripts/build-plugins.sh Custom-IDE-Builder   # from the repository root: the .cgp, build/plugin/custom-ide-builder.cgp
 ```
 
-Works with Code on the Go 26.48 and later (`plugin.min_ide_version` 26.48, `plugin.max_ide_version` 99).
+Needs a Code on the Go that includes ADFA-7313, which no release has yet; the build is refused on one without it (see [Contact details](#contact-details)). The manifest declares `plugin.min_ide_version` 26.48 and `plugin.max_ide_version` 99 until ADFA-7313 ships.
 
 | File | Does |
 |---|---|
@@ -90,11 +90,14 @@ do not change. New files are `res/custom-ide-builder/<role>-<density>.png`, stor
   `CogoIconCheckTest` measures it on the real PNGs: every density, crops and rescales within 9 bits, 300
   unrelated pictures no closer than 18. The vector references are rebuilt there from the PNG at the vectors'
   geometry, since a JVM cannot draw a vector drawable.
+  When the host's icon cannot be drawn, or has too little detail to compare, the picture is unchecked and the
+  build is refused: an unchecked picture could be Code on the Go's own.
 - **Name check.** After case-folding, accent and width folding and look-alike mapping (0, 1, 3, 4, 5, 7, 9,
   `@`, `$`, `!`, Cyrillic and Greek homoglyphs), with everything but letters and digits removed, a name is
   refused if it contains `cogo` or `codeonthego` or has a substring within two edits of `codeonthego`. `cogo`
   is matched exactly only: two edits from four letters reach "logo", "congo" and "cargo". "Taco Go" is refused
-  because spaces are ignored. Empty names, names over 50 characters, control characters and `%` are refused too.
+  because spaces are ignored. Empty names, names over 50 characters, control and format characters (a direction override could show a
+  reversed name as Code on the Go) and `%` are refused too.
 
 The edited table is read back and compared with the original before it is used: every entry must still be there
 and every non-string value unchanged.

@@ -84,8 +84,8 @@
       index are added, in the layout Code on the Go itself reads.</li>
     <li>Each add-on gets a clean file name inside the APK. A plugin is named after its plugin ID, a template
       after its file name, and two that would clash are refused before the build starts.</li>
-    <li>Renaming replaces <i>Code on the Go</i> in the app's text resources and manifest, for every language
-      the app carries. The picture is cropped to a square and drawn as the launcher icon, the splash-screen
+    <li>Renaming replaces <i>Code on the Go</i> in the app's text resources, for every language
+      the app carries; the launcher label follows, because the manifest reads it from them. The picture is cropped to a square and drawn as the launcher icon, the splash-screen
       picture, the logo on the app's own screens (welcome, main screen, About and the editor sidebar) and a
       white-outline status-bar icon, at every screen density.</li>
     <li>The contact details are written into the copy's text resources for every language it carries; a blank field
@@ -95,9 +95,9 @@
       looks for ADFA-7313's contact strings in the installed app before anything else and refuses to build on a Code
       on the Go without them, naming the version installed.</li>
     <li>The name is refused if it is empty, over 50 characters, or close to <i>Code on the Go</i> or its short
-      form (look-alike letters and spaces do not fool the comparison). The picture is compared with Code on
+      form (look-alike letters, spaces and invisible characters do not fool the comparison). The picture is compared with Code on
       the Go's own icon as the launcher, older launchers and the app's own screens draw it, with and without its
-      margins, and refused if it looks like any of them.</li>
+      margins, and refused if it looks like any of them. If Code on the Go's icon cannot be read, the picture cannot be checked and the copy is not built.</li>
     <li>For each plugin the builder reads its plugin ID and the lowest Android version it needs from the
       plugin's compiled manifest, reading at most 1 MiB of it, so a plugin made for a newer Android than this
       device's is still recognised. It compares that version with the Android version this copy of Code on the

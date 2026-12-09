@@ -280,7 +280,7 @@ object Session {
                 report(
                     when (verdict) {
                         is IconVerdict.TooSimilar -> "$name is too close to Code on the Go's own icon. Choose a picture of your own."
-                        is IconVerdict.Unchecked -> "${verdict.reason} The picture was not compared with it."
+                        is IconVerdict.Unchecked -> "${verdict.reason} The picture cannot be checked, so the copy cannot be built."
                         is IconVerdict.Different ->
                             if (prepared.silhouetteCoverage < 0.02 || prepared.silhouetteCoverage > 0.9) {
                                 "The status-bar icon made from $name will be nearly empty or a solid block. A picture with a clear shape on a plain or transparent background works best."

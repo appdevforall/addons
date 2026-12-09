@@ -105,7 +105,11 @@ object ContactCheck {
             }
         if (!uri.isAbsolute || !uri.scheme.equals("https", ignoreCase = true)) return "the link must start with https://."
         if (uri.rawUserInfo != null) return "the link cannot hold a user name or password before the host."
-        if (uri.host.isNullOrEmpty()) return "the link needs a host name, such as example.org. Write an international name in its xn-- form."
+        if (uri.host.isNullOrEmpty()) {
+            // URI leaves the host null for a name it cannot parse, such as one holding an underscore.
+            if ('_' in (uri.rawAuthority ?: "")) return "a host name cannot hold an underscore."
+            return "the link needs a host name, such as example.org. Write an international name in its xn-- form."
+        }
         return null
     }
 

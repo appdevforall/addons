@@ -34,7 +34,13 @@ class BrandingGateTest {
     @Test
     fun nameIconAndConfirmationTogetherPass() {
         assertEquals(emptyList<String>(), BrandingGate.problems("My IDE", true, different, true))
-        assertEquals(emptyList<String>(), BrandingGate.problems("My IDE", true, IconVerdict.Unchecked("no detail"), true))
+    }
+
+    @Test
+    fun aPictureThatCouldNotBeComparedStopsTheBuild() {
+        val p = BrandingGate.problems("My IDE", true, IconVerdict.Unchecked("Code on the Go's icon could not be drawn."), true)
+        assertEquals(p.toString(), 1, p.size)
+        assertTrue(p[0], p[0].startsWith("Icon:") && "could not be drawn" in p[0] && "cannot be built" in p[0])
     }
 
     @Test

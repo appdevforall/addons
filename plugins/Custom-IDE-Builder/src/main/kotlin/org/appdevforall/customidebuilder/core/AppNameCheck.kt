@@ -36,7 +36,10 @@ object AppNameCheck {
         val name = raw.trim()
         if (name.isEmpty()) return NameVerdict.Rejected("Enter a name.")
         if (name.codePointCount(0, name.length) > MAX_LENGTH) return NameVerdict.Rejected("The name is longer than $MAX_LENGTH characters.")
-        if (name.any { Character.isISOControl(it) }) return NameVerdict.Rejected("The name cannot hold a line break or other control character.")
+        // Format characters are invisible; a direction override would show "\u202Eog eht no edoC" as Code on the Go.
+        if (name.any { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }) {
+            return NameVerdict.Rejected("The name cannot hold a line break or other control character.")
+        }
         // A percent sign in a string is a format marker; Android would try to fill it in wherever the name is shown.
         if ('%' in name) return NameVerdict.Rejected("The name cannot hold a percent sign.")
         if (name.codePoints().noneMatch { Character.isLetterOrDigit(it) }) return NameVerdict.Rejected("The name needs at least one letter or digit.")
