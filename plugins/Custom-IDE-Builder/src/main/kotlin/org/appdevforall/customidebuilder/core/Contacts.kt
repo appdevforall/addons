@@ -105,9 +105,10 @@ object ContactCheck {
             }
         if (!uri.isAbsolute || !uri.scheme.equals("https", ignoreCase = true)) return "the link must start with https://."
         if (uri.rawUserInfo != null) return "the link cannot hold a user name or password before the host."
+        // Checked whether or not a host was parsed: the JVM's URI leaves the host null for a name holding an
+        // underscore, but Android's parses it, and then a copy would carry the link (device check, ADFA-3570).
+        if ('_' in (uri.rawAuthority ?: "")) return "a host name cannot hold an underscore."
         if (uri.host.isNullOrEmpty()) {
-            // URI leaves the host null for a name it cannot parse, such as one holding an underscore.
-            if ('_' in (uri.rawAuthority ?: "")) return "a host name cannot hold an underscore."
             return "the link needs a host name, such as example.org. Write an international name in its xn-- form."
         }
         return null
