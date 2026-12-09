@@ -29,6 +29,14 @@ class FakeSharedPreferences : SharedPreferences {
     @Volatile
     var failCommits = false
 
+    /**
+     * Runs on the committing thread before a commit's edits land, with the values it puts. It may
+     * block, to hold a commit open while another thread commits, and returns false to fail this
+     * one commit as [failCommits] fails them all.
+     */
+    @Volatile
+    var onCommit: ((Map<String, Any>) -> Boolean)? = null
+
     override fun getAll(): MutableMap<String, *> = HashMap(values)
 
     override fun getString(key: String, defValue: String?): String? {
@@ -112,10 +120,11 @@ class FakeSharedPreferences : SharedPreferences {
         }
 
         override fun commit(): Boolean {
+            val succeeded = onCommit?.invoke(HashMap(puts)) ?: true
             if (cleared) values.clear()
             removals.forEach { values.remove(it) }
             values.putAll(puts)
-            return !failCommits
+            return succeeded && !failCommits
         }
 
         override fun apply() {

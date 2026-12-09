@@ -286,14 +286,21 @@ object McpServerStore {
      */
     fun setAllowDatabaseWrites(allow: Boolean): Boolean {
         val prefs = prefs() ?: return false
-        val stored = prefs.getBoolean(KEY_ALLOW_DATABASE_WRITES, false)
-        if (!prefs.edit().putBoolean(KEY_ALLOW_DATABASE_WRITES, allow).commit()) {
-            Log.w(TAG, "Could not store the database-writes switch")
-            prefs.edit().putBoolean(KEY_ALLOW_DATABASE_WRITES, stored).commit()
-            return false
+        // The read, the commit and the rollback are one step under [lock]: interleaved with another
+        // thread's save, a failed one put back the value from before that save, undoing it.
+        val stored = synchronized(lock) {
+            val before = prefs.getBoolean(KEY_ALLOW_DATABASE_WRITES, false)
+            if (prefs.edit().putBoolean(KEY_ALLOW_DATABASE_WRITES, allow).commit()) {
+                true
+            } else {
+                Log.w(TAG, "Could not store the database-writes switch")
+                prefs.edit().putBoolean(KEY_ALLOW_DATABASE_WRITES, before).commit()
+                false
+            }
         }
-        fireChanged()
-        return true
+        // Outside the lock, as every listener call: a listener may read the store.
+        if (stored) fireChanged()
+        return stored
     }
 
     /**
