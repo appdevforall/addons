@@ -199,14 +199,18 @@ class SqlTemplateRead(
             db["schema_matches"] = schemaMatches(version, hash, schemas)
             db["room_schema"] = schemas.firstOrNull { it.version.toLong() == version && it.identityHash == hash }
         }
+        // A named database is never swapped for another: the server reads a given database under the very path it was
+        // given (it refuses a path it does not know), so an entry with another path is not the one asked for, and the
+        // read would render against it under "(given)". The failure below then names why the given one was not read.
         val selected =
             if (database != null) {
-                databases.firstOrNull { it["path"] == database } ?: databases.singleOrNull()
+                databases.firstOrNull { it["path"] == database }
             } else {
                 databases.singleOrNull()
             }
         if (database != null && selected == null) {
-            val why = errors.firstOrNull { it.first == database }?.second ?: errors.singleOrNull()?.second
+            // Only the named database's own entry: another database's reason is not why this one was not read.
+            val why = errors.firstOrNull { it.first == database }?.second
             return McpCallResult(
                 false,
                 "",

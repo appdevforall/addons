@@ -509,4 +509,23 @@ class SqlTemplateReadTest {
         assertEquals("Code on the Go could not do it: no project is open", state.errorMessage)
         assertThrows(InterruptedException::class.java) { read(FakeHost(renderFails = InterruptedException())) }
     }
+
+    // A named database is never swapped for another one. The server reads a given database under the very path
+    // it was given (checkedPath), so an entry with another path is not the one asked for.
+    @Test fun aNamedDatabaseTheServerReportedUnreadIsNotSwappedForTheOnlyOneRead() {
+        val errors = JSONArray().put(JSONObject().put("database", "/data/b.db").put("error", "database is locked"))
+        val result = read(FakeHost(), two(errors = errors, only = "/data/a.db"), mapOf("database" to "/data/b.db"))
+        assertFalse(result.text, result.success)
+        assertEquals("/data/b.db was not read: database is locked", result.errorMessage)
+    }
+
+    @Test fun aNamedDatabaseTheServerDidNotAnswerForIsNotSwappedForTheOnlyOneRead() {
+        val result = read(FakeHost(), two(only = "/data/a.db"), mapOf("database" to "/data/b.db"))
+        assertFalse(result.text, result.success)
+        assertTrue(result.errorMessage, result.errorMessage!!.startsWith("Unknown database /data/b.db"))
+        // Nor is another database's reason given as the named one's.
+        val errors = JSONArray().put(JSONObject().put("database", "/data/a.db").put("error", "database is locked"))
+        val other = read(FakeHost(), two(errors = errors).put("databases", JSONArray()), mapOf("database" to "/data/b.db"))
+        assertTrue(other.errorMessage, other.errorMessage!!.startsWith("Unknown database /data/b.db"))
+    }
 }
