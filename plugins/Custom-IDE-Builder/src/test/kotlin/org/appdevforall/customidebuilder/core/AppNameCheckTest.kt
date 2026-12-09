@@ -122,6 +122,7 @@ class AppNameCheckTest {
         assertTrue(reason("\u202EOGOC").contains("control"))
         assertTrue(reason("My\u200BIDE").contains("control"))
         assertTrue(reason("\u2067My IDE\u2069").contains("control"))
+        assertTrue(reason("My\uDB40\uDC01 IDE").contains("control")) // U+E0001 language tag, outside the basic plane
         accepted("og eht no edoC")
     }
 

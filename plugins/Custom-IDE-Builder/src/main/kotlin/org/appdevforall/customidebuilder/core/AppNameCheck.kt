@@ -37,7 +37,8 @@ object AppNameCheck {
         if (name.isEmpty()) return NameVerdict.Rejected("Enter a name.")
         if (name.codePointCount(0, name.length) > MAX_LENGTH) return NameVerdict.Rejected("The name is longer than $MAX_LENGTH characters.")
         // Format characters are invisible; a direction override would show "\u202Eog eht no edoC" as Code on the Go.
-        if (name.any { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }) {
+        // By code point: a format character outside the basic plane, such as U+E0001, is two Chars, neither FORMAT.
+        if (name.codePoints().anyMatch { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }) {
             return NameVerdict.Rejected("The name cannot hold a line break or other control character.")
         }
         // A percent sign in a string is a format marker; Android would try to fill it in wherever the name is shown.
