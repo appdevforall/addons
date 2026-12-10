@@ -46,4 +46,17 @@ class ProblemsTest {
 
         assertEquals("near \"SELEC\": syntax error", Problems.describe(ToolException("near \"SELEC\": syntax error", null)).message)
     }
+
+    @Test
+    fun `a read timeout says the app may be frozen, a gone app does not`() {
+        assertTrue(Problems.describe(SocketTimeoutException()).message.contains(Problems.FROZEN_HINT))
+        assertFalse(Problems.describe(UnreachableException("x")).message.contains("frozen"))
+        assertFalse(Problems.describe(TokenRejectedException()).message.contains("frozen"))
+    }
+
+    @Test
+    fun `the loading text adds the frozen hint only after the delay`() {
+        assertEquals("Reading", Problems.waiting("Reading", Problems.FROZEN_HINT_DELAY_MS - 1))
+        assertEquals("Reading\n${Problems.FROZEN_HINT}", Problems.waiting("Reading", Problems.FROZEN_HINT_DELAY_MS))
+    }
 }

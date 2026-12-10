@@ -15,6 +15,17 @@ object Problems {
         "Code on the Go still lists the last run of ${apps.joinToString(", ")}, which no longer " +
             "${if (apps.size > 1) "answer" else "answers"} on that port and token. Use Launch app in Code on the Go, then try again."
 
+    /** Android freezes a cached app: every thread stops, so its debugger cannot answer until the app is in front again. */
+    const val FROZEN_HINT =
+        "If this takes long, the app may be frozen in the background. Bring it to the front (use Launch app in Code on the Go), " +
+            "and Explorer will continue."
+
+    /** How long a call waits before the loading text adds [FROZEN_HINT]. */
+    const val FROZEN_HINT_DELAY_MS = 5_000L
+
+    /** The loading text for [what] after [waitedMs] of waiting. */
+    fun waiting(what: String, waitedMs: Long): String = if (waitedMs >= FROZEN_HINT_DELAY_MS) "$what\n$FROZEN_HINT" else what
+
     fun describe(e: Throwable): Problem =
         when (e) {
             is UnreachableException ->
@@ -22,7 +33,10 @@ object Problems {
             is TokenRejectedException ->
                 Problem("The app restarted and has a new token. Reconnect to read it from Code on the Go.", reconnect = true)
             is SocketTimeoutException ->
-                Problem("The app did not answer in time. It may be paused in a debugger, or the query may be too slow.", reconnect = true)
+                Problem(
+                    "The app did not answer in time. It may be paused in a debugger, or the query may be too slow. $FROZEN_HINT",
+                    reconnect = true,
+                )
             is UnsupportedServerException -> Problem(e.message.orEmpty(), reconnect = false)
             // A SQL error or a refused statement: the server's own message says what was wrong, plus why for the two
             // refusals that come from the debugger rather than the SQL.

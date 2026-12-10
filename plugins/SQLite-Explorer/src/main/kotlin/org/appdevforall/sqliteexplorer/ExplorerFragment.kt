@@ -29,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
@@ -236,6 +237,11 @@ class ExplorerFragment : Fragment() {
         spinner.visibility = View.VISIBLE
         status.text = what
         running = scope.launch {
+            // After a few seconds, say why the wait may be long. A child of this job: it ends with it, and show() clears the text.
+            val hint = launch {
+                delay(Problems.FROZEN_HINT_DELAY_MS)
+                status.text = Problems.waiting(what, Problems.FROZEN_HINT_DELAY_MS)
+            }
             // The endpoint this call uses, read now: a failure arrives later, when Connection may point elsewhere.
             val used = Connection.endpoint
             val explorer = Connection.explorer
@@ -280,6 +286,8 @@ class ExplorerFragment : Fragment() {
                 if (unusable && ScreenState.failed.countUsable(ScreenState.listed) > 1) {
                     addProblem(button(requireContext(), "Switch app", Help.SWITCH_APP) { switchApp() })
                 }
+            } finally {
+                hint.cancel()
             }
         }
     }
