@@ -107,7 +107,14 @@ class McpClient(
                 .put("protocolVersion", PROTOCOL_VERSION)
                 .put("capabilities", JSONObject())
                 .put("clientInfo", JSONObject().put("name", "SQLite Explorer").put("version", clientVersion))
-        val result = request("initialize", params, token)
+        val result =
+            try {
+                request("initialize", params, token)
+            } catch (e: Exception) {
+                // send() keeps the session header before the body is read: an error reply must not leave a session behind.
+                sessionId = null
+                throw e
+            }
         protocolVersion = result.optString("protocolVersion").takeIf { it.isNotEmpty() } ?: PROTOCOL_VERSION
         if (sessionId == null) throw McpException("The app's server started no session.")
         val notification = JSONObject().put("jsonrpc", "2.0").put("method", "notifications/initialized")

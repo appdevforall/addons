@@ -87,8 +87,8 @@ class ExplorerTest {
         // The commit follows a successful call only, so a refused one never reaches it.
         assertThrows(TokenRejectedException::class.java) {
             Explorer(McpClient(stale.port, stale.token, refusing)).databases()
-            EndpointChoice.commitVerified(stale.applicationId, failed) { remembered = it }
         }
+        // The real guarantee, that a failed load never commits, is in load()'s success callback; it has no UI test.
         assertNull(remembered)
         assertTrue(EndpointChoice.choose(listOf(stale, other), remembered) is EndpointChoice.Outcome.Several)
 

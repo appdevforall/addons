@@ -156,4 +156,38 @@ class McpClientTest {
         val e2 = assertThrows(McpException::class.java) { McpClient(1, "tok", plain).callTool("list_databases") }
         assertEquals("The app's server answered HTTP 500: boom", e2.message)
     }
+
+    @Test
+    fun `an initialize error that carries a session header leaves no session, so the next call starts again`() {
+        val methods = mutableListOf<String>()
+        val sessionsSent = mutableListOf<String?>()
+        var initializes = 0
+        val transport =
+            HttpTransport { _, headers, body ->
+                val json = JSONObject(body)
+                methods += json.optString("method")
+                sessionsSent += headers["Mcp-Session-Id"]
+                when (json.optString("method")) {
+                    "initialize" ->
+                        if (++initializes == 1) {
+                            val error = JSONObject().put("jsonrpc", "2.0").put("id", json.get("id")).put("error", JSONObject().put("message", "busy"))
+                            HttpReply(200, "half", error.toString())
+                        } else {
+                            HttpReply(200, "good", result(json, JSONObject().put("protocolVersion", "2025-06-18")))
+                        }
+                    "notifications/initialized" -> HttpReply(202, null, "")
+                    else -> toolOk(JSONObject())(json)
+                }
+            }
+        val client = McpClient(1, "tok", transport)
+
+        assertThrows(McpException::class.java) { client.callTool("get_schema") }
+        methods.clear()
+        sessionsSent.clear()
+        client.callTool("get_schema")
+
+        assertEquals(listOf("initialize", "notifications/initialized", "tools/call"), methods)
+        // The half-made session "half" is not sent with the new handshake.
+        assertNull(sessionsSent.first())
+    }
 }
