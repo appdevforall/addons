@@ -16,10 +16,16 @@ import com.itsaky.androidide.plugins.aiagentmcp.tools.McpToolCatalog
 import com.itsaky.androidide.plugins.aiagentmcp.transport.McpExchangeLog
 import com.itsaky.androidide.plugins.security.KeystoreSecretStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -39,10 +45,45 @@ class McpSettingsViewModel(
     /** The configured servers, re-read after every change. */
     val servers: StateFlow<List<McpServer>> = _servers.asStateFlow()
 
+    private val _allowDatabaseWrites = MutableStateFlow(McpServerStore.allowDatabaseWrites())
+
+    /** The switch that lets the SQLite debugger entries offer their write tool (ADFA-7300). */
+    val allowDatabaseWrites: StateFlow<Boolean> = _allowDatabaseWrites.asStateFlow()
+
     /** Re-reads the stored servers, e.g. after returning to the screen. */
     fun reload() {
         _servers.value = McpServerStore.servers()
+        _allowDatabaseWrites.value = McpServerStore.allowDatabaseWrites()
     }
+
+    private val _writesNotSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * Fires when the database-writes switch could not be stored. [allowDatabaseWrites] keeps the stored
+     * value, which may equal what it held, so the screen sets the switch back itself.
+     */
+    val writesNotSaved: SharedFlow<Unit> = _writesNotSaved.asSharedFlow()
+
+    /**
+     * Serialises the database-writes saves in tap order. Each tap saved on its own coroutine on
+     * [Dispatchers.IO], a pool, so on then off could commit off first and leave on stored. A
+     * kotlinx [Mutex] is fair, granting the lock first come, first served, and each tap's coroutine
+     * asks for it at once on the main thread, so the saves run in the order of the taps.
+     */
+    private val writesSaves = Mutex()
+
+    /**
+     * Stores the database-writes switch off the main thread, then re-reads it.
+     * @return the save's job, for a test to wait on.
+     */
+    fun setAllowDatabaseWrites(allow: Boolean): Job =
+        viewModelScope.launch {
+            val stored = writesSaves.withLock {
+                withContext(Dispatchers.IO) { McpServerStore.setAllowDatabaseWrites(allow) }
+            }
+            reload()
+            if (!stored) _writesNotSaved.tryEmit(Unit)
+        }
 
     /**
      * What the add/edit dialog needs from the store before it can show a server.
