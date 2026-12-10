@@ -640,7 +640,7 @@ Carried from the PRD where still live, plus what the design introduces.
 | **K03** | Switching hosts in one step leaves no rollback. | Migration step 4 — hand verification of one complete addon before any link is repointed. GreenGeeks stays live until step 8. |
 | **K04** | A partial migration becomes permanent. | Discovery spans both locations by design (R31), which is what makes stalling possible. Remaining addons are tracked as explicit follow-up work. |
 | **K05** | A renamed addon's in-app help breaks silently with a green build. | R29 prevents the known cause and `addons check` enforces it. Device verification is still required — a green build is not verification for anything that mutates IDE state. |
-| **K06** | Crediting a community contribution incorrectly. | R36–R38 and the `author` requirement in §7. PRD Q1 stays open and blocks `cotg-ndk`, which remains on the skip list. |
+| **K06** | Crediting a community contribution incorrectly. | R36–R38 and the `author` requirement in §7. PRD Q1 is resolved; ADFA-6498 published `cotg-ndk` as `CotGX-NDK`. |
 | **K07** | Structural verification proves well-formed, not compilable. | Accepted knowingly (§9.6). A periodic build-one-tarball job is the later mitigation. |
 | **K08** | Two addons' tarballs depend on fetched assets remaining available. | Those assets move to the `addons` bucket under this change, so the dependency is on infrastructure we control. |
 | **K09** | Python is a third toolchain in a bash-and-Gradle repository. | Confined to `tools/addons/`, pinned by `uv.lock`, and exercised on every PR by its own test suite. The alternative — untested shell — was rejected in D01. |
@@ -713,7 +713,7 @@ Nothing below blocks implementation of §14 steps 1–3.
 
 | ID | Item | Effect |
 |---|---|---|
-| **O1** | PRD Q1 — how Aman Khan wishes to be credited, and whether the addon is CotGX NDK. | Blocks publishing `cotg-ndk`. It stays on the skip list until answered. Everything else proceeds. |
+| **O1** | PRD Q1 — how Aman Khan wishes to be credited, and whether the addon is CotGX NDK. | **Resolved (ADFA-6498):** CotGX NDK, credited to Aman Khan. Off the skip list and published. |
 | **O2** | PRD Q2 — a per-addon version in the catalog. | Deferred (§10.2). Additive later. |
 | **O3** | ~~PRD Q4 — where the other addon types live.~~ | **Closed.** They live here. `snippets/` is blocked only by the rename in §5. |
 | **O4** | The 24×24 icon on `sketch-to-ui-plugin`, and the two at 96×96. | Cosmetic. Follow-up issue, not a blocker (D07). |

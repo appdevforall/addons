@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository purpose
 
-Reference addons for [Code on the Go](https://github.com/appdevforall/CodeOnTheGo). Addons live under four area directories — `plugins/`, `templates/`, `snippets/` and `code-actions/`. Two unmigrated addons (`cotg-ndk`, `pebble-custom-function-template-installer`) are still at the repository root; that is the only reason `addons discover` still globs `*/build.gradle.kts`.
+Reference addons for [Code on the Go](https://github.com/appdevforall/CodeOnTheGo). Addons live under four area directories — `plugins/`, `templates/`, `snippets/` and `code-actions/`. One unmigrated addon (`pebble-custom-function-template-installer`) is still at the repository root; that is the only reason `addons discover` still globs `*/build.gradle.kts`.
 
 **The four areas are not alike.** A plugin is a Gradle project that compiles to a `.cgp`; a template is a plain-text tree that zips to a `.cgt`. They share the gallery metadata (`addon.json`), the naming rule and the publish path, and almost nothing else.
 
