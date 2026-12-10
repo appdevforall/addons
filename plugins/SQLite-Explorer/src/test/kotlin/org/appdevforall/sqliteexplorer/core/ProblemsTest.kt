@@ -49,7 +49,9 @@ class ProblemsTest {
 
     @Test
     fun `a read timeout says the app may be frozen, a gone app does not`() {
-        assertTrue(Problems.describe(SocketTimeoutException()).message.contains(Problems.FROZEN_HINT))
+        val timeout = Problems.describe(SocketTimeoutException()).message
+        assertTrue(timeout.endsWith("The app may be frozen in the background: bring it to the front (use Launch app in Code on the Go), then try again."))
+        assertFalse(timeout.contains("will continue"))
         assertFalse(Problems.describe(UnreachableException("x")).message.contains("frozen"))
         assertFalse(Problems.describe(TokenRejectedException()).message.contains("frozen"))
     }

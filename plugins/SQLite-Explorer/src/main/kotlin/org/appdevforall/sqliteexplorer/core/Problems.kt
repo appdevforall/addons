@@ -20,6 +20,10 @@ object Problems {
         "If this takes long, the app may be frozen in the background. Bring it to the front (use Launch app in Code on the Go), " +
             "and Explorer will continue."
 
+    /** The ending of the timeout message: the call has failed, so the user retries rather than waits. */
+    const val FROZEN_TIMEOUT_ENDING =
+        "The app may be frozen in the background: bring it to the front (use Launch app in Code on the Go), then try again."
+
     /** How long a call waits before the loading text adds [FROZEN_HINT]. */
     const val FROZEN_HINT_DELAY_MS = 5_000L
 
@@ -34,7 +38,7 @@ object Problems {
                 Problem("The app restarted and has a new token. Reconnect to read it from Code on the Go.", reconnect = true)
             is SocketTimeoutException ->
                 Problem(
-                    "The app did not answer in time. It may be paused in a debugger, or the query may be too slow. $FROZEN_HINT",
+                    "The app did not answer in time. It may be paused in a debugger, or the query may be too slow. $FROZEN_TIMEOUT_ENDING",
                     reconnect = true,
                 )
             is UnsupportedServerException -> Problem(e.message.orEmpty(), reconnect = false)

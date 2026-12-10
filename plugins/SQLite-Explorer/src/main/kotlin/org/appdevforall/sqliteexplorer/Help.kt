@@ -51,7 +51,7 @@ object Help {
                 "<code>gradle.properties</code> has <code>cogo.sqliteDebugger=true</code>.</p>",
         ),
         entry(APP, "The app whose databases are shown.", "<p>A project with several apps lists each one that has reported a debugger. The choice is remembered.</p>"),
-        entry(STATUS, "What SQLite Explorer is doing, or what went wrong.", "<p>When a connection fails, the message says why and whether reconnecting can help. If the app does not answer, Android may have frozen it in the background: bring it to the front.</p>"),
+        entry(STATUS, "What SQLite Explorer is doing, or what went wrong.", "<p>When a connection fails, the message says why and whether reconnecting can help. If the app does not answer, Android may have frozen it in the background: bring it to the front (use Launch app in Code on the Go).</p>"),
         entry(BACK, "Go back one screen.", "<p>The system Back gesture does the same.</p>"),
         entry(
             DATABASES,
