@@ -95,8 +95,12 @@ class McpClientCancelTest {
                     val json = JSONObject(body)
                     methods += json.optString("method")
                     // The user leaves the page right after the app answers initialize: no connection is open now.
-                    token.cancel()
-                    return HttpReply(200, "s", reply(json.get("id"), JSONObject().put("protocolVersion", "2025-06-18")))
+                    if (methods.size == 1) token.cancel()
+                    return when (json.optString("method")) {
+                        "initialize" -> HttpReply(200, "s", reply(json.get("id"), JSONObject().put("protocolVersion", "2025-06-18")))
+                        "notifications/initialized" -> HttpReply(202, null, "")
+                        else -> HttpReply(200, null, reply(json.get("id"), JSONObject().put("structuredContent", JSONObject()).put("isError", false)))
+                    }
                 }
             }
         val client = McpClient(1, "tok", transport)
@@ -105,6 +109,11 @@ class McpClientCancelTest {
 
         assertTrue("expected a cancel but got $e", e is CancellationException)
         assertEquals(listOf("initialize"), methods)
+
+        // The half-made session is dropped: a call with a fresh token starts the handshake again.
+        methods.clear()
+        client.withToken(CancelToken()) { client.callTool("get_schema") }
+        assertEquals(listOf("initialize", "notifications/initialized", "tools/call"), methods)
     }
 
     @Test

@@ -83,14 +83,19 @@ class ExplorerTest {
         // A well-formed token that the app's server rejects: Connection.use accepts it, the first request fails.
         val refusing = HttpTransport { _, _, _ -> HttpReply(401, null, "") }
 
+        val failed = FailedEndpoints()
+        // The commit follows a successful call only, so a refused one never reaches it.
         assertThrows(TokenRejectedException::class.java) {
-            EndpointChoice.verified(stale.applicationId, { Explorer(McpClient(stale.port, stale.token, refusing)).databases() }) { remembered = it }
+            Explorer(McpClient(stale.port, stale.token, refusing)).databases()
+            EndpointChoice.commitVerified(stale.applicationId, failed) { remembered = it }
         }
         assertNull(remembered)
         assertTrue(EndpointChoice.choose(listOf(stale, other), remembered) is EndpointChoice.Outcome.Several)
 
-        EndpointChoice.verified(other.applicationId, { 1 }) { remembered = it }
+        failed.mark(other)
+        EndpointChoice.commitVerified(other.applicationId, failed) { remembered = it }
         assertEquals("com.example.other", remembered)
+        assertTrue(failed.snapshot().isEmpty())
     }
 
     @Test
@@ -169,5 +174,17 @@ class ExplorerTest {
 
         failed.forgetApp("com.example.b")
         assertTrue(failed.snapshot().isEmpty())
+    }
+
+    @Test
+    fun `switching after a timeout needs another listed app that has not failed`() {
+        val a = Endpoint("com.example.a", 1000, "a", 1)
+        val b = Endpoint("com.example.b", 2000, "b", 2)
+        val failed = FailedEndpoints()
+
+        assertEquals(0, failed.countOthers(listOf(a), "com.example.a"))
+        assertEquals(1, failed.countOthers(listOf(a, b), "com.example.a"))
+        failed.mark(b)
+        assertEquals(0, failed.countOthers(listOf(a, b), "com.example.a"))
     }
 }

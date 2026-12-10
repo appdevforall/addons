@@ -30,14 +30,16 @@ object EndpointChoice {
     }
 
     /**
-     * Runs [call], the first request to [app] ([Connection.use] makes none, it only checks the token's format), and
-     * only when it succeeds [remember]s [app]: one the server refuses (a stale token, say) would otherwise be picked
-     * again on every Connect, leaving no way to the "Switch app" button.
+     * Called once the first request to [app] ([Connection.use] makes none, it only checks the token's format) has
+     * succeeded, and only for the request that is still current: [remember]s [app] and forgets its failures. An app
+     * the server refuses (a stale token, say) is never committed, or it would be picked again on every Connect,
+     * leaving no way to the "Switch app" button. Run it on the main thread, from the load's success callback, so a
+     * cancelled or superseded load cannot undo a newer failure mark.
      */
-    fun <T> verified(app: String?, call: () -> T, remember: (String) -> Unit): T {
-        val result = call()
-        if (app != null) remember(app)
-        return result
+    fun commitVerified(app: String?, failed: FailedEndpoints, remember: (String) -> Unit) {
+        if (app == null) return
+        remember(app)
+        failed.forgetApp(app)
     }
 
     /**
@@ -84,6 +86,9 @@ class FailedEndpoints {
     fun forgetApp(applicationId: String) {
         set.removeAll { it.applicationId == applicationId }
     }
+
+    /** How many of [listed] belong to another app than [applicationId] and have not failed. */
+    fun countOthers(listed: List<Endpoint>, applicationId: String?): Int = listed.count { it !in set && it.applicationId != applicationId }
 
     /** How many of [listed] have not failed. */
     fun countUsable(listed: List<Endpoint>): Int = listed.count { it !in set }

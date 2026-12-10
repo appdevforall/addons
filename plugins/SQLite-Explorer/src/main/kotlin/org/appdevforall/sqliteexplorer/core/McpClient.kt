@@ -117,6 +117,10 @@ class McpClient(
             // Without the notification the session is not ready; the next call starts the handshake again.
             sessionId = null
             throw e
+        } catch (e: CancellationException) {
+            // A cancel before the notification leaves the same half-made session; send() throws it before any request.
+            sessionId = null
+            throw e
         }
     }
 

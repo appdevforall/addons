@@ -23,6 +23,7 @@ import android.widget.TableRow
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -283,7 +284,15 @@ class ExplorerFragment : Fragment() {
                 if (problem.reconnect) {
                     addProblem(button(requireContext(), "Reconnect", Help.CONNECT) { reconnect() })
                 }
-                if (unusable && ScreenState.failed.countUsable(ScreenState.listed) > 1) {
+                // A timeout leaves the app unmarked (it may only be frozen), but a remembered app that times out would be
+                // picked again by Reconnect: offer another app if one is listed.
+                val canSwitch =
+                    when {
+                        unusable -> ScreenState.failed.countUsable(ScreenState.listed) > 1
+                        e is SocketTimeoutException -> ScreenState.failed.countOthers(ScreenState.listed, used?.applicationId) > 0
+                        else -> false
+                    }
+                if (canSwitch) {
                     addProblem(button(requireContext(), "Switch app", Help.SWITCH_APP) { switchApp() })
                 }
             } finally {
@@ -384,11 +393,10 @@ class ExplorerFragment : Fragment() {
         content.addView(heading(ctx, "Databases of ${Connection.endpoint?.applicationId ?: "the app"}", Help.DATABASES))
         val prefs = prefs()
         val app = Connection.endpoint?.applicationId
-        val remember: (String) -> Unit = { id ->
-            prefs.edit().putString(PREF_APP, id).apply()
-            ScreenState.failed.forgetApp(id)
-        }
-        load("Reading the app's databases...", { EndpointChoice.verified(app, { connected(it).databases() }, remember) }) { databases ->
+        val remember: (String) -> Unit = { id -> prefs.edit().putString(PREF_APP, id).apply() }
+        load("Reading the app's databases...", { connected(it).databases() }) { databases ->
+            // Here, on the main thread and only for the current request: a stale load never gets this far.
+            EndpointChoice.commitVerified(app, ScreenState.failed, remember)
             if (databases.isEmpty()) {
                 content.addView(text(ctx, "The app has no database open yet. Use the app until it opens one, then refresh.", 16f, tooltip = Help.DATABASES))
             }
