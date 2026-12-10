@@ -78,7 +78,9 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
                 systemPrompt = COMPLETION_SYSTEM_PROMPT
                 temperature = COMPLETION_TEMPERATURE
                 maxTokens = MAX_COMPLETION_TOKENS
-                stopSequences = listOf("\n\n", FENCE)
+                // No stop sequences, on purpose: sanitizeCompletion already cuts the reply to its
+                // first usable line, a fence stop would empty a reply that opens with a fence, and
+                // Claude's API rejects a whitespace-only stop such as "\n\n" (ADFA-7286).
             }
             // Cancellation-aware await so a superseding keystroke cancels the in-flight LLM call.
             val response = llmService.generateCompletion(prompt, config).await()
@@ -142,7 +144,8 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
          * Chat-tuned models answer a completion request conversationally - a markdown fence,
          * sometimes a lead-in line, then the code - so taking the reply's first line verbatim
          * yields a "suggestion" of literally the opening fence plus its language info. Strip
-         * the chat scaffolding first, then take the first line of what remains.
+         * the chat scaffolding first, then take the first line of what remains. A fenced block
+         * is used only when no usable code line comes before it; otherwise that earlier line wins.
          *
          * @param raw the backend's response text
          * @return a single line of code, or empty when the reply held no usable completion
@@ -151,7 +154,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
             var lines = raw.trim().lines()
 
             val fenceStart = lines.indexOfFirst { it.trimStart().startsWith(FENCE) }
-            if (fenceStart >= 0) {
+            if (fenceStart >= 0 && lines.take(fenceStart).none(::isUsable)) {
                 val opener = stripLanguageInfo(
                     lines[fenceStart].trim().removeSurrounding(FENCE).removePrefix(FENCE).trim()
                 )
@@ -162,19 +165,27 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
             }
 
             return lines
-                .firstOrNull { line ->
-                    val trimmed = line.trim()
-                    trimmed.isNotEmpty() &&
-                        !trimmed.startsWith(FENCE) &&
-                        trimmed.lowercase() !in LANGUAGE_TAGS &&
-                        !isPreamble(trimmed)
-                }
+                .firstOrNull(::isUsable)
                 ?.trim()
                 .orEmpty()
                 .removeSuffix(FENCE)
                 .trim()
                 .removeSurrounding("`")
                 .trim()
+        }
+
+        /**
+         * Whether a line can be the completion: not blank, a fence, a bare language tag or a lead-in.
+         *
+         * @param line a raw reply line
+         * @return true when the line holds code
+         */
+        private fun isUsable(line: String): Boolean {
+            val trimmed = line.trim()
+            return trimmed.isNotEmpty() &&
+                !trimmed.startsWith(FENCE) &&
+                trimmed.lowercase() !in LANGUAGE_TAGS &&
+                !isPreamble(trimmed)
         }
 
         /**
