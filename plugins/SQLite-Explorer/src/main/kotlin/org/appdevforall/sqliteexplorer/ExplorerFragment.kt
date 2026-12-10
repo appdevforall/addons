@@ -92,10 +92,11 @@ private object ScreenState {
     var checkPending = false
 
     /**
-     * The endpoint that last failed as unreachable or with a refused token. Code on the Go keeps listing a stopped
-     * app's old port and token, so Connect skips an endpoint still identical to this one. Not persisted.
+     * The endpoints that failed as unreachable or with a refused token. Code on the Go keeps listing a stopped app's
+     * old port and token, so Connect skips an endpoint equal to one of these. Not persisted. Written from a
+     * background thread too (a verified call), hence the concurrent set.
      */
-    var failedEndpoint: Endpoint? = null
+    val failedEndpoints: MutableSet<Endpoint> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 }
 
 class ExplorerFragment : Fragment() {
@@ -266,7 +267,7 @@ class ExplorerFragment : Fragment() {
                 val unusable = e is UnreachableException || e is TokenRejectedException
                 if (unusable) {
                     prefs().edit().remove(PREF_APP).apply()
-                    ScreenState.failedEndpoint = Connection.endpoint
+                    Connection.endpoint?.let { ScreenState.failedEndpoints += it }
                 }
                 // Under the page's heading, where the result would have been, not above it.
                 addProblem(text(requireContext(), problem.message, 15f, tooltip = Help.STATUS))
@@ -280,8 +281,9 @@ class ExplorerFragment : Fragment() {
         }
     }
 
-    /** How many apps Code on the Go lists for the open project; 0 when the lookup fails. */
-    private suspend fun listedApps(): Int = withContext(Dispatchers.IO) { runCatching { Connection.endpoints().size }.getOrDefault(0) }
+    /** How many listed apps have not failed; 0 when the lookup fails. */
+    private suspend fun listedApps(): Int =
+        withContext(Dispatchers.IO) { runCatching { Connection.endpoints().count { it !in ScreenState.failedEndpoints } }.getOrDefault(0) }
 
     private fun switchApp() {
         prefs().edit().remove(PREF_APP).apply()
@@ -326,15 +328,23 @@ class ExplorerFragment : Fragment() {
 
     private fun connect() {
         load("Looking for the app...", { Connection.endpoints() }) { endpoints ->
-            when (val outcome = EndpointChoice.choose(endpoints, prefs().getString(PREF_APP, null), ScreenState.failedEndpoint)) {
+            // An endpoint no longer listed has been replaced or removed: forget its failure.
+            ScreenState.failedEndpoints.retainAll(endpoints.toSet())
+            when (val outcome = EndpointChoice.choose(endpoints, prefs().getString(PREF_APP, null), ScreenState.failedEndpoints)) {
                 EndpointChoice.Outcome.NoneReported -> {
                     addProblem(text(requireContext(), Problems.NO_PROJECT_OR_APP, 15f, tooltip = Help.STATUS))
                     addProblem(button(requireContext(), "Try again", Help.CONNECT) { connect() })
                 }
                 is EndpointChoice.Outcome.One -> choose(outcome.endpoint)
                 is EndpointChoice.Outcome.Stale -> {
-                    addProblem(text(requireContext(), Problems.stale(outcome.endpoint.applicationId), 15f, tooltip = Help.STATUS))
-                    addProblem(button(requireContext(), "Try again", Help.CONNECT) { connect() })
+                    addProblem(text(requireContext(), Problems.stale(outcome.endpoints.map { it.applicationId }), 15f, tooltip = Help.STATUS))
+                    // Once, not in a loop: an app may have reported before its server listened. A failure marks it again.
+                    addProblem(
+                        button(requireContext(), "Try again", Help.CONNECT) {
+                            ScreenState.failedEndpoints.removeAll(outcome.endpoints.toSet())
+                            connect()
+                        },
+                    )
                 }
                 is EndpointChoice.Outcome.Several -> {
                     val ctx = requireContext()
@@ -366,7 +376,12 @@ class ExplorerFragment : Fragment() {
         content.addView(heading(ctx, "Databases of ${Connection.endpoint?.applicationId ?: "the app"}", Help.DATABASES))
         val prefs = prefs()
         val app = Connection.endpoint?.applicationId
-        val remember = { id: String -> prefs.edit().putString(PREF_APP, id).apply() }
+        val remember = { id: String ->
+            prefs.edit().putString(PREF_APP, id).apply()
+            // The app answered: whatever failed before for it is over.
+            ScreenState.failedEndpoints.removeAll { it.applicationId == id }
+            Unit
+        }
         load("Reading the app's databases...", { EndpointChoice.verified(app, { connected(it).databases() }, remember) }) { databases ->
             if (databases.isEmpty()) {
                 content.addView(text(ctx, "The app has no database open yet. Use the app until it opens one, then refresh.", 16f, tooltip = Help.DATABASES))

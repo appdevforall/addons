@@ -3,6 +3,7 @@ package org.appdevforall.sqliteexplorer.core
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -96,17 +97,17 @@ class ExplorerTest {
     fun `an endpoint that just failed and is still listed unchanged is stale`() {
         val e = Endpoint("com.example.app", 1000, "a", updatedAtMillis = 1)
 
-        val outcome = EndpointChoice.choose(listOf(e), remembered = null, failed = e)
+        val outcome = EndpointChoice.choose(listOf(e), remembered = null, failed = setOf(Endpoint(e.applicationId, e.port, e.token, e.updatedAtMillis)))
 
-        assertSame(e, (outcome as EndpointChoice.Outcome.Stale).endpoint)
+        assertEquals(listOf(e), (outcome as EndpointChoice.Outcome.Stale).endpoints)
     }
 
     @Test
     fun `an app that reported again after failing is not stale`() {
         val e = Endpoint("com.example.app", 1000, "a", updatedAtMillis = 1)
-        val again = e.copy(port = 2000, token = "b", updatedAtMillis = 5)
+        val again = Endpoint(e.applicationId, 2000, "b", 5)
 
-        val outcome = EndpointChoice.choose(listOf(again), remembered = null, failed = e)
+        val outcome = EndpointChoice.choose(listOf(again), remembered = null, failed = setOf(Endpoint(e.applicationId, e.port, e.token, e.updatedAtMillis)))
 
         assertSame(again, (outcome as EndpointChoice.Outcome.One).endpoint)
     }
@@ -117,10 +118,34 @@ class ExplorerTest {
         val f = Endpoint("com.example.other", 2000, "b", updatedAtMillis = 2)
         val g = Endpoint("com.example.third", 3000, "c", updatedAtMillis = 3)
 
-        val one = EndpointChoice.choose(listOf(e, f), remembered = e.applicationId, failed = e)
+        val one = EndpointChoice.choose(listOf(e, f), remembered = e.applicationId, failed = setOf(Endpoint(e.applicationId, e.port, e.token, e.updatedAtMillis)))
         assertSame(f, (one as EndpointChoice.Outcome.One).endpoint)
 
-        val several = EndpointChoice.choose(listOf(e, f, g), remembered = null, failed = e)
+        val several = EndpointChoice.choose(listOf(e, f, g), remembered = null, failed = setOf(Endpoint(e.applicationId, e.port, e.token, e.updatedAtMillis)))
         assertEquals(listOf(g, f), (several as EndpointChoice.Outcome.Several).endpoints)
+    }
+
+    @Test
+    fun `an endpoint whose only change is its time is not stale`() {
+        val e = Endpoint("com.example.app", 1000, "a", updatedAtMillis = 1)
+
+        val outcome = EndpointChoice.choose(listOf(Endpoint(e.applicationId, e.port, e.token, 2)), remembered = null, failed = setOf(Endpoint(e.applicationId, e.port, e.token, e.updatedAtMillis)))
+
+        assertTrue(outcome is EndpointChoice.Outcome.One)
+    }
+
+    @Test
+    fun `two failed apps give stale, not one then the other`() {
+        val a = Endpoint("com.example.a", 1000, "a", updatedAtMillis = 1)
+        val b = Endpoint("com.example.b", 2000, "b", updatedAtMillis = 2)
+
+        val outcome = EndpointChoice.choose(listOf(a, b), remembered = null, failed = setOf(Endpoint(a.applicationId, a.port, a.token, a.updatedAtMillis), Endpoint(b.applicationId, b.port, b.token, b.updatedAtMillis)))
+
+        assertEquals(listOf(a, b), (outcome as EndpointChoice.Outcome.Stale).endpoints)
+    }
+
+    @Test
+    fun `an endpoint prints without its token`() {
+        assertFalse(Endpoint("com.example.app", 1000, "s3cret-token", 1).toString().contains("s3cret-token"))
     }
 }

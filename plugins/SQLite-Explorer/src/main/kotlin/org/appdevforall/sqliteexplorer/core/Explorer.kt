@@ -6,7 +6,10 @@ import org.json.JSONObject
  * The database debugger of one app: Code on the Go's stored port and token for it. Equal when all four match, which
  * is how [EndpointChoice.choose] tells an endpoint that already failed from one the app has reported since.
  */
-data class Endpoint(val applicationId: String, val port: Int, val token: String, val updatedAtMillis: Long)
+data class Endpoint(val applicationId: String, val port: Int, val token: String, val updatedAtMillis: Long) {
+    // The token is the credential to the app's database: keep it out of logs and messages.
+    override fun toString() = "Endpoint(applicationId=$applicationId, port=$port, token=<hidden>, updatedAtMillis=$updatedAtMillis)"
+}
 
 /** Which app to explore, given the open project's endpoints. */
 object EndpointChoice {
@@ -17,10 +20,10 @@ object EndpointChoice {
         class One(val endpoint: Endpoint) : Outcome()
 
         /**
-         * Every listed endpoint is the one that just failed. Code on the Go never expires an endpoint, so the stopped
+         * Every listed endpoint is one that already failed. Code on the Go never expires an endpoint, so a stopped
          * app stays listed with its old port and token until it reports again; connecting would fail the same way.
          */
-        class Stale(val endpoint: Endpoint) : Outcome()
+        class Stale(val endpoints: List<Endpoint>) : Outcome()
 
         /** Several apps: the user picks. Most recently reported first. */
         class Several(val endpoints: List<Endpoint>) : Outcome()
@@ -38,14 +41,14 @@ object EndpointChoice {
     }
 
     /**
-     * [failed] is the endpoint that just failed as unreachable or with a refused token. One identical to it (same app,
-     * port, token and time) is [Outcome.Stale] and left out of the choice; an app that reported again differs, so it
-     * is not stale.
+     * [failed] holds the endpoints that failed as unreachable or with a refused token. One equal to an entry (same
+     * app, port, token and time) is left out of the choice, and if all are, the outcome is [Outcome.Stale]; an app
+     * that reported again differs, so it is not stale.
      */
-    fun choose(endpoints: List<Endpoint>, remembered: String?, failed: Endpoint? = null): Outcome {
+    fun choose(endpoints: List<Endpoint>, remembered: String?, failed: Set<Endpoint> = emptySet()): Outcome {
         if (endpoints.isEmpty()) return Outcome.NoneReported
-        val live = endpoints.filter { it != failed }
-        if (live.isEmpty()) return Outcome.Stale(endpoints[0])
+        val live = endpoints.filter { it !in failed }
+        if (live.isEmpty()) return Outcome.Stale(endpoints)
         live.firstOrNull { it.applicationId == remembered }?.let { return Outcome.One(it) }
         if (live.size == 1) return Outcome.One(live[0])
         return Outcome.Several(live.sortedByDescending { it.updatedAtMillis })

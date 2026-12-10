@@ -95,7 +95,7 @@ object Help {
         entry(
             SWITCH_APP,
             "Choose another app of the open project.",
-            "<p>Forgets the remembered app and connects again. A project with several apps that have reported a debugger asks which one.</p>",
+            "<p>Forgets the remembered app and connects again. A project with several apps that have reported a debugger asks which one. An app that stopped is skipped until it reports again.</p>",
         ),
         entry(
             COLUMN,
