@@ -141,11 +141,33 @@ class ExplorerTest {
 
         val outcome = EndpointChoice.choose(listOf(a, b), remembered = null, failed = setOf(Endpoint(a.applicationId, a.port, a.token, a.updatedAtMillis), Endpoint(b.applicationId, b.port, b.token, b.updatedAtMillis)))
 
-        assertEquals(listOf(a, b), (outcome as EndpointChoice.Outcome.Stale).endpoints)
+        assertEquals(listOf(b, a), (outcome as EndpointChoice.Outcome.Stale).endpoints)
     }
 
     @Test
     fun `an endpoint prints without its token`() {
         assertFalse(Endpoint("com.example.app", 1000, "s3cret-token", 1).toString().contains("s3cret-token"))
+    }
+
+    @Test
+    fun `the failed set forgets what is no longer listed, what was retried and what answered`() {
+        val a = Endpoint("com.example.a", 1000, "a", 1)
+        val b = Endpoint("com.example.b", 2000, "b", 2)
+        val c = Endpoint("com.example.c", 3000, "c", 3)
+        val failed = FailedEndpoints()
+        listOf(a, b, c).forEach { failed.mark(Endpoint(it.applicationId, it.port, it.token, it.updatedAtMillis)) }
+        assertEquals(setOf(a, b, c), failed.snapshot())
+        assertEquals(0, failed.countUsable(listOf(a, b)))
+
+        // c reported again (new port), so its old entry is gone; a and b are still listed.
+        failed.retainListed(listOf(a, b, Endpoint(c.applicationId, 3999, "c2", 4)))
+        assertEquals(setOf(a, b), failed.snapshot())
+        assertEquals(1, failed.countUsable(listOf(a, b, c)))
+
+        failed.forget(listOf(Endpoint(a.applicationId, a.port, a.token, a.updatedAtMillis)))
+        assertEquals(setOf(b), failed.snapshot())
+
+        failed.forgetApp("com.example.b")
+        assertTrue(failed.snapshot().isEmpty())
     }
 }

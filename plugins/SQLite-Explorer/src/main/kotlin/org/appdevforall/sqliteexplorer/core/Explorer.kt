@@ -48,11 +48,45 @@ object EndpointChoice {
     fun choose(endpoints: List<Endpoint>, remembered: String?, failed: Set<Endpoint> = emptySet()): Outcome {
         if (endpoints.isEmpty()) return Outcome.NoneReported
         val live = endpoints.filter { it !in failed }
-        if (live.isEmpty()) return Outcome.Stale(endpoints)
+        if (live.isEmpty()) return Outcome.Stale(endpoints.sortedByDescending { it.updatedAtMillis })
         live.firstOrNull { it.applicationId == remembered }?.let { return Outcome.One(it) }
         if (live.size == 1) return Outcome.One(live[0])
         return Outcome.Several(live.sortedByDescending { it.updatedAtMillis })
     }
+}
+
+/**
+ * The endpoints that failed as unreachable or with a refused token, for the screen's lifetime. Code on the Go keeps
+ * listing a stopped app's old port and token, so [EndpointChoice.choose] skips an endpoint equal to one of these.
+ * Written from a background thread too (a verified call), hence the concurrent set.
+ */
+class FailedEndpoints {
+    private val set: MutableSet<Endpoint> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    fun mark(endpoint: Endpoint) {
+        set += endpoint
+    }
+
+    /** A copy, for [EndpointChoice.choose]. */
+    fun snapshot(): Set<Endpoint> = set.toSet()
+
+    /** Forgets failures of endpoints that are no longer listed: the app reported again, or was removed. */
+    fun retainListed(listed: List<Endpoint>) {
+        set.retainAll(listed.toSet())
+    }
+
+    /** "Try again": the shown endpoints get one more attempt. */
+    fun forget(endpoints: List<Endpoint>) {
+        set.removeAll(endpoints.toSet())
+    }
+
+    /** The app answered, so whatever failed before for it is over. */
+    fun forgetApp(applicationId: String) {
+        set.removeAll { it.applicationId == applicationId }
+    }
+
+    /** How many of [listed] have not failed. */
+    fun countUsable(listed: List<Endpoint>): Int = listed.count { it !in set }
 }
 
 /** The read-only tools of the app's database debugger, with their results parsed. Calls block. */

@@ -12,8 +12,8 @@ object Problems {
 
     /** Code on the Go still lists the last run of each of [apps], with a port and token that no longer work. */
     fun stale(apps: List<String>) =
-        "Code on the Go still lists the last run of ${apps.joinToString(", ")}, which no longer answers on that port and " +
-            "token. Use Launch app in Code on the Go, then try again."
+        "Code on the Go still lists the last run of ${apps.joinToString(", ")}, which no longer " +
+            "${if (apps.size > 1) "answer" else "answers"} on that port and token. Use Launch app in Code on the Go, then try again."
 
     fun describe(e: Throwable): Problem =
         when (e) {
