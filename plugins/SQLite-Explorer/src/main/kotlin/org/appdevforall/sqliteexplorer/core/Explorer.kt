@@ -2,8 +2,11 @@ package org.appdevforall.sqliteexplorer.core
 
 import org.json.JSONObject
 
-/** The database debugger of one app: Code on the Go's stored port and token for it. */
-class Endpoint(val applicationId: String, val port: Int, val token: String, val updatedAtMillis: Long)
+/**
+ * The database debugger of one app: Code on the Go's stored port and token for it. Equal when all four match, which
+ * is how [EndpointChoice.choose] tells an endpoint that already failed from one the app has reported since.
+ */
+data class Endpoint(val applicationId: String, val port: Int, val token: String, val updatedAtMillis: Long)
 
 /** Which app to explore, given the open project's endpoints. */
 object EndpointChoice {
@@ -12,6 +15,12 @@ object EndpointChoice {
         object NoneReported : Outcome()
 
         class One(val endpoint: Endpoint) : Outcome()
+
+        /**
+         * Every listed endpoint is the one that just failed. Code on the Go never expires an endpoint, so the stopped
+         * app stays listed with its old port and token until it reports again; connecting would fail the same way.
+         */
+        class Stale(val endpoint: Endpoint) : Outcome()
 
         /** Several apps: the user picks. Most recently reported first. */
         class Several(val endpoints: List<Endpoint>) : Outcome()
@@ -28,11 +37,18 @@ object EndpointChoice {
         return result
     }
 
-    fun choose(endpoints: List<Endpoint>, remembered: String?): Outcome {
+    /**
+     * [failed] is the endpoint that just failed as unreachable or with a refused token. One identical to it (same app,
+     * port, token and time) is [Outcome.Stale] and left out of the choice; an app that reported again differs, so it
+     * is not stale.
+     */
+    fun choose(endpoints: List<Endpoint>, remembered: String?, failed: Endpoint? = null): Outcome {
         if (endpoints.isEmpty()) return Outcome.NoneReported
-        endpoints.firstOrNull { it.applicationId == remembered }?.let { return Outcome.One(it) }
-        if (endpoints.size == 1) return Outcome.One(endpoints[0])
-        return Outcome.Several(endpoints.sortedByDescending { it.updatedAtMillis })
+        val live = endpoints.filter { it != failed }
+        if (live.isEmpty()) return Outcome.Stale(endpoints[0])
+        live.firstOrNull { it.applicationId == remembered }?.let { return Outcome.One(it) }
+        if (live.size == 1) return Outcome.One(live[0])
+        return Outcome.Several(live.sortedByDescending { it.updatedAtMillis })
     }
 }
 

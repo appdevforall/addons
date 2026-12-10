@@ -91,4 +91,36 @@ class ExplorerTest {
         EndpointChoice.verified(other.applicationId, { 1 }) { remembered = it }
         assertEquals("com.example.other", remembered)
     }
+
+    @Test
+    fun `an endpoint that just failed and is still listed unchanged is stale`() {
+        val e = Endpoint("com.example.app", 1000, "a", updatedAtMillis = 1)
+
+        val outcome = EndpointChoice.choose(listOf(e), remembered = null, failed = e)
+
+        assertSame(e, (outcome as EndpointChoice.Outcome.Stale).endpoint)
+    }
+
+    @Test
+    fun `an app that reported again after failing is not stale`() {
+        val e = Endpoint("com.example.app", 1000, "a", updatedAtMillis = 1)
+        val again = e.copy(port = 2000, token = "b", updatedAtMillis = 5)
+
+        val outcome = EndpointChoice.choose(listOf(again), remembered = null, failed = e)
+
+        assertSame(again, (outcome as EndpointChoice.Outcome.One).endpoint)
+    }
+
+    @Test
+    fun `a stale endpoint is left out when others are listed, even if it is the remembered one`() {
+        val e = Endpoint("com.example.app", 1000, "a", updatedAtMillis = 1)
+        val f = Endpoint("com.example.other", 2000, "b", updatedAtMillis = 2)
+        val g = Endpoint("com.example.third", 3000, "c", updatedAtMillis = 3)
+
+        val one = EndpointChoice.choose(listOf(e, f), remembered = e.applicationId, failed = e)
+        assertSame(f, (one as EndpointChoice.Outcome.One).endpoint)
+
+        val several = EndpointChoice.choose(listOf(e, f, g), remembered = null, failed = e)
+        assertEquals(listOf(g, f), (several as EndpointChoice.Outcome.Several).endpoints)
+    }
 }

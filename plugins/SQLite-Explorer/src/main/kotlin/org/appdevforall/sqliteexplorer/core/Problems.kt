@@ -10,6 +10,10 @@ object Problems {
         "No app of the open project has reported a database debugger. Open the project in the editor, then build and run " +
             "its debug build. The debugger is added when the project's gradle.properties has cogo.sqliteDebugger=true."
 
+    /** Code on the Go still lists [app]'s last run, with the port and token that just failed. */
+    fun stale(app: String) =
+        "Code on the Go still lists the last run of $app, which is not running. Use Launch app in Code on the Go, then try again."
+
     fun describe(e: Throwable): Problem =
         when (e) {
             is UnreachableException ->

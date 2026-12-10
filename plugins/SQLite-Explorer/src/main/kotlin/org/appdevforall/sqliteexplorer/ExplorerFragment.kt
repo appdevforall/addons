@@ -90,6 +90,12 @@ private object ScreenState {
 
     /** A connection check that hasn't finished. A recreation cancels it, so the recreated screen runs it again. */
     var checkPending = false
+
+    /**
+     * The endpoint that last failed as unreachable or with a refused token. Code on the Go keeps listing a stopped
+     * app's old port and token, so Connect skips an endpoint still identical to this one. Not persisted.
+     */
+    var failedEndpoint: Endpoint? = null
 }
 
 class ExplorerFragment : Fragment() {
@@ -255,15 +261,31 @@ class ExplorerFragment : Fragment() {
                 status.text = ""
                 val problem = Problems.describe(e)
                 // A remembered app that isn't running would be picked again on every reconnect, leaving no way to reach
-                // the project's other apps; forgetting it lets Connect ask again.
-                if (e is UnreachableException || e is TokenRejectedException) prefs().edit().remove(PREF_APP).apply()
+                // the project's other apps; forgetting it lets Connect ask again. Code on the Go keeps listing the
+                // stopped app, so Connect must also skip that endpoint (see EndpointChoice.choose).
+                val unusable = e is UnreachableException || e is TokenRejectedException
+                if (unusable) {
+                    prefs().edit().remove(PREF_APP).apply()
+                    ScreenState.failedEndpoint = Connection.endpoint
+                }
                 // Under the page's heading, where the result would have been, not above it.
                 addProblem(text(requireContext(), problem.message, 15f, tooltip = Help.STATUS))
                 if (problem.reconnect) {
                     addProblem(button(requireContext(), "Reconnect", Help.CONNECT) { reconnect() })
                 }
+                if (unusable && listedApps() > 1) {
+                    addProblem(button(requireContext(), "Switch app", Help.SWITCH_APP) { switchApp() })
+                }
             }
         }
+    }
+
+    /** How many apps Code on the Go lists for the open project; 0 when the lookup fails. */
+    private suspend fun listedApps(): Int = withContext(Dispatchers.IO) { runCatching { Connection.endpoints().size }.getOrDefault(0) }
+
+    private fun switchApp() {
+        prefs().edit().remove(PREF_APP).apply()
+        reconnect()
     }
 
     private fun addProblem(view: View) {
@@ -304,12 +326,16 @@ class ExplorerFragment : Fragment() {
 
     private fun connect() {
         load("Looking for the app...", { Connection.endpoints() }) { endpoints ->
-            when (val outcome = EndpointChoice.choose(endpoints, prefs().getString(PREF_APP, null))) {
+            when (val outcome = EndpointChoice.choose(endpoints, prefs().getString(PREF_APP, null), ScreenState.failedEndpoint)) {
                 EndpointChoice.Outcome.NoneReported -> {
                     addProblem(text(requireContext(), Problems.NO_PROJECT_OR_APP, 15f, tooltip = Help.STATUS))
                     addProblem(button(requireContext(), "Try again", Help.CONNECT) { connect() })
                 }
                 is EndpointChoice.Outcome.One -> choose(outcome.endpoint)
+                is EndpointChoice.Outcome.Stale -> {
+                    addProblem(text(requireContext(), Problems.stale(outcome.endpoint.applicationId), 15f, tooltip = Help.STATUS))
+                    addProblem(button(requireContext(), "Try again", Help.CONNECT) { connect() })
+                }
                 is EndpointChoice.Outcome.Several -> {
                     val ctx = requireContext()
                     content.removeAllViews()
@@ -355,10 +381,7 @@ class ExplorerFragment : Fragment() {
             addPairs(
                 ctx,
                 button(ctx, "Refresh", Help.REFRESH) { show() },
-                button(ctx, "Switch app", Help.SWITCH_APP) {
-                    prefs().edit().remove(PREF_APP).apply()
-                    reconnect()
-                },
+                button(ctx, "Switch app", Help.SWITCH_APP) { switchApp() },
             )
         }
     }
