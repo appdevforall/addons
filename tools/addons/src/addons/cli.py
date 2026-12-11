@@ -3,6 +3,7 @@ import json
 import sys
 from pathlib import Path
 
+from addons import archive as freezer  # `archive` is a local name in main
 from addons import catalog, check, discover, model, page, publish, tarball, watch
 
 
@@ -37,6 +38,18 @@ def main(argv: list[str] | None = None) -> int:
     tarball_parser = sub.add_parser("tarball")
     tarball_parser.add_argument("--out", type=Path, required=True)
     tarball_parser.add_argument("--only", nargs="*", default=None)
+
+    archive_parser = sub.add_parser(
+        "archive", help="freeze the live site into another bucket (ADFA-174)")
+    archive_parser.add_argument("--dst", default="archive", help="archive bucket")
+    archive_parser.add_argument("--prefix", default="addons/",
+                                help="key prefix in the archive; ends with /")
+    archive_parser.add_argument("--site", default="https://archive.appdevforall.org/",
+                                help="public URL of the archive bucket")
+    archive_parser.add_argument("--local", type=Path,
+                                help="also download the frozen originals here")
+    archive_parser.add_argument("--verify-only", action="store_true",
+                                help="skip the copy; check the archive over HTTPS")
 
     watch_parser = sub.add_parser("watch")
     watch_parser.add_argument("--url", default=watch.URL)
@@ -76,6 +89,20 @@ def main(argv: list[str] | None = None) -> int:
             out.write_text(json.dumps(document, indent=2) + "\n")
             print(f"wrote {out} (v{version}) with {len(document['addons'])} addons")
         return 0
+
+    if args.command == "archive":
+        if not args.prefix.endswith("/"):
+            raise SystemExit("--prefix must end with /")
+        base = args.site.rstrip("/") + "/" + args.prefix
+        if not args.verify_only:
+            print(json.dumps(freezer.freeze(
+                publish.client_from_env(), publish.bucket_from_env(), args.dst,
+                args.prefix, base, args.local), indent=2))
+        problems = freezer.verify(base)
+        for p in problems:
+            print(f"FAIL {p}", file=sys.stderr)
+        print(f"gallery: {base}index.html")
+        return 1 if problems else 0
 
     if args.command == "watch":
         return watch.main(args.url, args.snapshot)
