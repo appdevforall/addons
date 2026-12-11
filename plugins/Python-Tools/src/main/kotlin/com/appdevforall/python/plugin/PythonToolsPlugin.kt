@@ -192,7 +192,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 category = BuildActionCategory.TEST,
                 command = shell(
                     "pip show pytest > /dev/null 2>&1 || pip install pytest -q || " +
-                        "{ echo 'Could not install pytest. Connect to the internet, then tap Run tests again.'; exit 1; }; " +
+                        "{ echo 'Could not install pytest (see the pip error above). If you are offline, connect to the internet, then tap Run tests again.'; exit 1; }; " +
                         "python -m pytest -q; rc=\$?; " +
                         "if [ \$rc -eq 5 ]; then echo 'No tests yet. Add a file named test_<name>.py with functions " +
                         "named test_<name>, then tap Run tests again.'; exit 0; fi; exit \$rc",
@@ -216,8 +216,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action $actionId $status")
         when (result) {
             is CommandResult.Failure ->
-                if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
-                    installRequirements()
+                if ((isRunAction(actionId) || actionId == ACTION_TEST) && isMissingDependencyFailure(result)) {
+                    installRequirements(if (actionId == ACTION_TEST) actionLabel(actionId) else "Run")
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -239,18 +239,19 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             output.contains("ImportError")
     }
 
-    private fun installRequirements() {
+    /** Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again. */
+    private fun installRequirements(retryLabel: String = "Run") {
         val cmd = commandService ?: return
         val root = projectService?.getCurrentProject()?.rootDir ?: return
         if (!File(root, "requirements.txt").exists()) {
-            notify("Run failed: a dependency is missing and no requirements.txt was found.")
+            notify("$retryLabel failed: a dependency is missing and no requirements.txt was found.")
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
         scope.launch {
             val result = pipInstallRequirements(cmd) ?: return@launch
             when (result) {
-                is CommandResult.Success -> notify("Dependencies installed. Tap Run again.")
+                is CommandResult.Success -> notify("Dependencies installed. Tap $retryLabel again.")
                 is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
                 is CommandResult.Cancelled -> Unit
             }
