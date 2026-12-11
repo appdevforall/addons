@@ -60,7 +60,8 @@ internal object PythonToolsDocumentation {
             summary = "Runs the test suite with pytest, installing pytest first if it is missing.",
             detail = """
                 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not
-                installed yet it is fetched with pip before the tests start.</p>
+                installed yet it is fetched with pip before the tests start, which needs an internet
+                connection. When the project has no tests yet, it says so instead of failing.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
             """.trimIndent(),
             buttons = buttons("run-tests"),

@@ -13,6 +13,10 @@ python app.py
 
 Server runs at `http://localhost:${{PORT}}`
 
+## Test
+
+Tap **Run tests** in the toolbar, or run `python -m pytest`.
+
 ## Project Structure
 
 ```
@@ -20,6 +24,7 @@ ${{APP_NAME}}/
   app.py                 # Application entry point
   config.py              # Configuration
   requirements.txt       # Dependencies
+  test_app.py            # Tests: tap Run tests
   static/
     css/
       style.css          # Stylesheet

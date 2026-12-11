@@ -190,7 +190,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 description = "Run the test suite with pytest",
                 icon = R.drawable.ic_run_tests,
                 category = BuildActionCategory.TEST,
-                command = shell("pip show pytest > /dev/null 2>&1 || pip install pytest -q; python -m pytest -q"),
+                command = shell(
+                    "pip show pytest > /dev/null 2>&1 || pip install pytest -q || " +
+                        "{ echo 'Could not install pytest. Connect to the internet, then tap Run tests again.'; exit 1; }; " +
+                        "python -m pytest -q; rc=\$?; " +
+                        "if [ \$rc -eq 5 ]; then echo 'No tests yet. Add a file named test_<name>.py with functions " +
+                        "named test_<name>, then tap Run tests again.'; exit 0; fi; exit \$rc",
+                ),
                 timeoutMs = 600_000,
             ),
         )
@@ -325,6 +331,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 .thumbnailFromAssets("templates/flask/thumb.png", ctx)
                 .addTextParameter("Port", "PORT", "5000")
                 .addTemplateFromAssets("app.py", "templates/flask/app.py.peb", ctx)
+                .addStaticFromAssets("test_app.py", "templates/flask/test_app.py", ctx)
                 .addTemplateFromAssets("config.py", "templates/flask/config.py.peb", ctx)
                 .addTemplateFromAssets("templates/base.html", "templates/flask/base.html.peb", ctx)
                 .addTemplateFromAssets("templates/index.html", "templates/flask/index.html.peb", ctx)
@@ -342,6 +349,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 .showPackageNameOption()
                 .thumbnailFromAssets("templates/starter/thumb.png", ctx)
                 .addTemplateFromAssets("main.py", "templates/starter/main.py.peb", ctx)
+                .addStaticFromAssets("test_main.py", "templates/starter/test_main.py", ctx)
                 .addTemplateFromAssets("README.md", "templates/starter/README.md.peb", ctx)
                 .addStaticFromAssets("requirements.txt", "templates/starter/requirements.txt", ctx)
                 .addStaticFromAssets(".gitignore", "templates/starter/gitignore", ctx)

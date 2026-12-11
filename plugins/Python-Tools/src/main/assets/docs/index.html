@@ -71,15 +71,19 @@ says so instead of installing anything.</p>
 
 <h3 id="run-tests">Run tests</h3>
 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not installed yet it
-is fetched with pip before the tests start, so the first run takes longer than later ones.</p>
+is fetched with pip before the tests start, so the first run needs an internet connection and
+takes longer than later ones. pytest runs the functions whose names start with <code>test_</code>
+in files named <code>test_*.py</code>. When the project has no tests yet, Run tests says so
+instead of failing.</p>
 
 <h2>The project templates</h2>
 <p>Both templates appear on the New Project screen beside the built-in ones:</p>
 <ul>
-  <li><b>Python Flask App</b> - routes, HTML templates, static CSS, a config file, and a 404 page.
-  The port is a template parameter and defaults to <code>5000</code>.</li>
-  <li><b>Python Starter</b> - a single <code>main.py</code> entry point, a
-  <code>requirements.txt</code>, and a <code>.gitignore</code>.</li>
+  <li><b>Python Flask App</b> - routes, HTML templates, static CSS, a config file, a 404 page, and
+  a passing test in <code>test_app.py</code>. The port is a template parameter and defaults to
+  <code>5000</code>.</li>
+  <li><b>Python Starter</b> - a <code>main.py</code> entry point, a passing test in
+  <code>test_main.py</code>, a <code>requirements.txt</code>, and a <code>.gitignore</code>.</li>
 </ul>
 
 <h2>Stopping a runaway process</h2>
