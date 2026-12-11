@@ -148,8 +148,8 @@ carry quotes or newlines cannot break the call.
 
 ## Rate limits and busy servers
 
-A 429 or a 408/5xx is sent again up to twice (`TransientRetry`): after the
-server's `retry-after` header, else after 1 s then 2 s. An ask longer than 60 s
+A 429, 408, 500, 502, 503 or 504 is sent again up to twice (`TransientRetry`): after the
+server's `retry-after` header (seconds or an HTTP date), else after 1 s then 2 s. An ask longer than 60 s
 is reported at once rather than waited out, and so is a 429 about spent credit,
 which the error formatter reports as billing. A Toast names the wait, so the
 run does not look stuck. The failure is raised from the status line before any
@@ -206,7 +206,7 @@ root of `com/itsaky/androidide/plugins/aiagentopenai/`.
 - `backend/OpenAiRequestBuilder.kt` — `messages[]` mapping and request JSON, including `tools` (pure)
 - `backend/OpenAiToolProtocol.kt` — `tools[]`, `tool_choice` and the streamed `tool_calls` accumulator (pure)
 - `backend/RequestTuning.kt` — reasoning-model parameters, the 400-retry rule and tool-refusal detection (pure)
-- `backend/TransientRetry.kt` — which 429 and 5xx failures are sent again, and after how long (pure)
+- `backend/TransientRetry.kt` — which failures are sent again, and after how long, including the `retry-after` parse (pure)
 - `backend/SseChunk.kt` — one line of the token stream, text or `tool_calls` deltas (pure)
 - `backend/ModelCatalogFilter.kt` — splits one catalog into chat and embedding models (pure)
 - `backend/OpenAiEmbeddingProtocol.kt` — the `/v1/embeddings` body, batching and index-ordered reply (pure)

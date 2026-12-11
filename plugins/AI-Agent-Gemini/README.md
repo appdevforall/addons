@@ -97,8 +97,8 @@ Only `GeminiPromptConfig`, its mapping in `GeminiPromptConfigParser`, and `share
 
 ## Rate limits and busy servers
 
-A 429 or a 408/5xx is sent again up to twice (`TransientRetry`): after the wait
-in the error body's `RetryInfo.retryDelay` (or a `retry-after` header), else
+A 429, 408, 500, 502, 503 or 504 is sent again up to twice (`TransientRetry`): after the wait
+in the error body's `RetryInfo.retryDelay` (or a `retry-after` header, in seconds or as an HTTP date), else
 after 1 s then 2 s. An ask longer than 60 s is reported at once rather than
 waited out, and so is a spent daily quota (a `QuotaFailure` naming a per-day
 `quotaId`), which still carries a short `retryDelay`. A Toast names the wait, so the run does not look stuck. The

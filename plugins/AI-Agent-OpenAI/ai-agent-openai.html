@@ -98,9 +98,10 @@
       user-facing sentence; the raw HTTP error body stays in the log and never
       reaches the chat transcript.</li>
     <li><b>Automatic retry on rate limits</b> — a request the server answers
-      with a rate limit (429) or as busy (5xx) is sent again up to twice, after
-      the server's <code>retry-after</code>, up to a minute. A message says how
-      long. A 429 about spent credit is reported at once.</li>
+      with 429, 408, 500, 502, 503 or 504 is sent again up to twice, after the
+      server's <code>retry-after</code>, else after 1 s then 2 s. A message says
+      how long. A wait over a minute, or a 429 about spent credit, is reported
+      at once.</li>
   </ul>
 
   <h2>Technical architecture</h2>
