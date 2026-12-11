@@ -47,7 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     archive_parser.add_argument("--site", default="https://archive.appdevforall.org/",
                                 help="public URL of the archive bucket")
     archive_parser.add_argument("--local", type=Path,
-                                help="also download the frozen originals here")
+                                help="mirror the live site here first; "
+                                     "required unless --verify-only")
     archive_parser.add_argument("--verify-only", action="store_true",
                                 help="skip the copy; check the archive over HTTPS")
 
@@ -95,9 +96,11 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("--prefix must end with /")
         base = args.site.rstrip("/") + "/" + args.prefix
         if not args.verify_only:
+            if not args.local:
+                raise SystemExit("--local is required to freeze")
             print(json.dumps(freezer.freeze(
-                publish.client_from_env(), publish.bucket_from_env(), args.dst,
-                args.prefix, base, args.local), indent=2))
+                publish.client_from_env(freezer.PATIENT), args.dst, args.prefix, base,
+                args.local), indent=2))
         problems = freezer.verify(base)
         for p in problems:
             print(f"FAIL {p}", file=sys.stderr)
