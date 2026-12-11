@@ -9,6 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.IOException
+import java.time.Instant
 
 class TransientRetryTest {
     private fun status(code: Int, retryAfter: Long? = null) = GeminiHttpException(code, "{}", retryAfter)
@@ -152,5 +153,24 @@ class TransientRetryTest {
             GeminiFailure.QuotaExceeded,
             GeminiErrorFormatter.classify(GeminiHttpException(429, """{"error":{"status":"RESOURCE_EXHAUSTED"}}"""), "m"),
         )
+    }
+
+    @Test
+    fun givenARetryAfterInSeconds_whenParsed_thenThoseSecondsAreTheWait() {
+        assertEquals(7L, TransientRetry.retryAfterSeconds(" 7 "))
+    }
+
+    @Test
+    fun givenARetryAfterAsADate_whenParsed_thenTheTimeUntilItIsTheWait() {
+        val now = Instant.parse("2026-12-11T10:00:00Z")
+        assertEquals(37L, TransientRetry.retryAfterSeconds("Fri, 11 Dec 2026 10:00:37 GMT", now))
+        assertEquals(0L, TransientRetry.retryAfterSeconds("Fri, 11 Dec 2026 09:59:00 GMT", now))
+    }
+
+    @Test
+    fun givenNoUsableRetryAfter_whenParsed_thenThereIsNoWait() {
+        assertNull(TransientRetry.retryAfterSeconds(null))
+        assertNull(TransientRetry.retryAfterSeconds(""))
+        assertNull(TransientRetry.retryAfterSeconds("soon"))
     }
 }

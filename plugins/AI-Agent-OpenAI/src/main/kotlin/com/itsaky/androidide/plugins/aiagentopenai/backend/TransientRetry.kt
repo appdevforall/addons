@@ -4,6 +4,10 @@ import com.itsaky.androidide.plugins.aiagentopenai.errors.OpenAiErrorFormatter
 import com.itsaky.androidide.plugins.aiagentopenai.errors.OpenAiHttpException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import java.time.Duration
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
 internal object TransientRetry {
     const val MAX_RETRIES = 2
@@ -43,5 +47,14 @@ internal object TransientRetry {
         val asked = error.retryAfterSeconds?.takeIf { it >= 0 }
             ?: return BASE_DELAY_MS shl retriesSoFar
         return if (asked <= MAX_DELAY_SECONDS) asked * 1_000L else null
+    }
+
+    fun retryAfterSeconds(header: String?, now: Instant = Instant.now()): Long? {
+        val value = header?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        value.toLongOrNull()?.let { return it }
+        val date = runCatching { ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME) }.getOrNull()
+            ?: return null
+        val millis = Duration.between(now, date.toInstant()).toMillis()
+        return (millis + 999).floorDiv(1_000L).coerceAtLeast(0L)
     }
 }

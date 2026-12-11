@@ -1060,7 +1060,7 @@ class GeminiBackend(
         if (code !in 200..299) {
             val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
             val retryAfter = GeminiHttpException.retryDelaySeconds(err)
-                ?: conn.getHeaderField("retry-after")?.trim()?.toLongOrNull()
+                ?: TransientRetry.retryAfterSeconds(conn.getHeaderField("retry-after"))
             throw GeminiHttpException(code, err, retryAfter)
         }
         // Every request passes here, streaming or not, and a 2xx is the API accepting the key: any

@@ -122,7 +122,7 @@ internal class OpenAiHttpClient(
         val code = responseCode
         if (code !in 200..299) {
             val body = errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            val retryAfter = getHeaderField("retry-after")?.trim()?.toLongOrNull()
+            val retryAfter = TransientRetry.retryAfterSeconds(getHeaderField("retry-after"))
             throw OpenAiHttpException(code, body, retryAfter)
         }
     }
