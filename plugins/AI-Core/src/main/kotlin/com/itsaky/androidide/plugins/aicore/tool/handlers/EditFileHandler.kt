@@ -3,6 +3,7 @@ package com.itsaky.androidide.plugins.aicore.tool.handlers
 import com.itsaky.androidide.plugins.PluginContext
 import com.itsaky.androidide.plugins.aicore.models.ToolResult
 import com.itsaky.androidide.plugins.aicore.tool.ApprovalPreview
+import com.itsaky.androidide.plugins.aicore.tool.ShowsFileFirst
 import com.itsaky.androidide.plugins.aicore.tool.ToolHandler
 import com.itsaky.androidide.plugins.aicore.tool.ToolSchema
 import com.itsaky.androidide.plugins.aicore.tool.Validation
@@ -10,6 +11,7 @@ import com.itsaky.androidide.plugins.aicore.tool.handlers.edit.AtomicFileWriter
 import com.itsaky.androidide.plugins.aicore.tool.handlers.edit.EditTargetResolver
 import com.itsaky.androidide.plugins.aicore.tool.handlers.edit.EditorBufferApplier
 import com.itsaky.androidide.plugins.aicore.tool.handlers.edit.FileTextMatcher
+import com.itsaky.androidide.plugins.aicore.tool.handlers.edit.Insertion
 import com.itsaky.androidide.plugins.aicore.tool.handlers.edit.NearMatchLines
 import com.itsaky.androidide.plugins.aicore.logging.AgentTrace
 import com.itsaky.androidide.plugins.aicore.tool.parseToolBoolean
@@ -36,7 +38,7 @@ import java.nio.charset.StandardCharsets
 class EditFileHandler(
     private val pluginContext: PluginContext,
     private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main
-) : ToolHandler {
+) : ToolHandler, ShowsFileFirst {
 
     override val toolName = TOOL_NAME
     override val parametersSchema = ToolSchema.objectOf(
@@ -169,8 +171,9 @@ class EditFileHandler(
             // Nothing has been mutated yet; a Stop here must leave the file untouched.
             currentCoroutineContext().ensureActive()
 
-            val summary = "replaced ${ready.occurrences} occurrence(s) of " +
-                "${ready.oldString.length} chars with ${ready.newString.length} chars"
+            val summary = ready.addedWhere?.let { "added the new text $it" }
+                ?: ("replaced ${ready.occurrences} occurrence(s) of " +
+                    "${ready.oldString.length} chars with ${ready.newString.length} chars")
 
             if (ready.buffer != null && ready.editorService != null) {
                 applyToEditor(ready, updated, summary)
@@ -187,6 +190,9 @@ class EditFileHandler(
     }
 
     /** Outcome of [analyze]: an edit ready to apply, or the failure to report instead. */
+    override suspend fun fileToShowFirst(args: Map<String, Any?>): String? =
+        (analyze(args, tracing = false) as? Analysis.Rejected)?.unmatchedIn
+
     private sealed interface Analysis {
         /**
          * Everything needed to apply the edit, already validated.
@@ -204,9 +210,10 @@ class EditFileHandler(
             val buffer: String?,
             val editorService: IdeEditorService?,
             val occurrences: Int,
+            val addedWhere: String? = null,
         ) : Analysis
 
-        data class Rejected(val result: ToolResult) : Analysis
+        data class Rejected(val result: ToolResult, val unmatchedIn: String? = null) : Analysis
     }
 
     /**
@@ -225,9 +232,7 @@ class EditFileHandler(
         }
 
         val oldString = args[ARG_OLD]?.toString()
-        if (oldString.isNullOrEmpty()) {
-            return reject("$ARG_OLD is required — the exact text to replace, copied from the file")
-        }
+            ?: return reject("$ARG_OLD is required — the exact text to replace, copied from the file")
         // Presence, not blankness: an empty new_string is a deletion, which is a legal edit.
         if (!args.containsKey(ARG_NEW)) {
             return reject("$ARG_NEW is required — use an empty string to delete $ARG_OLD")
@@ -282,6 +287,30 @@ class EditFileHandler(
             )
         }
 
+        // An empty old_string adds new_string to the file; from here on it is an ordinary edit.
+        val added = if (oldString.isNotEmpty()) null else when {
+            newString.isBlank() -> return reject("$ARG_OLD and $ARG_NEW are both empty — there is nothing to change")
+            original.isEmpty() -> return reject("$resolvedPath is an empty file — there is no text to add next to")
+            Insertion.holds(original, newString) -> return Analysis.Rejected(
+                ToolResult.alreadyMade("$resolvedPath already contains that text — nothing was added", file = file.canonicalPath)
+            )
+            else -> Insertion.place(original, newString)
+        }
+        if (added != null) {
+            if (tracing) AgentTrace.stage("EDIT", "insert path=${file.name}", added.where)
+            return Analysis.Ready(
+                file = file,
+                filePath = resolvedPath,
+                oldString = added.oldString,
+                newString = added.newString,
+                original = original,
+                buffer = buffer,
+                editorService = editorService,
+                occurrences = 1,
+                addedWhere = added.where,
+            )
+        }
+
         // After the read, so the rejection can show the lines the model should have copied.
         if (oldString == newString) {
             return reject(
@@ -303,7 +332,10 @@ class EditFileHandler(
                 "target text exactly, including indentation and line breaks" +
                 NearMatchLines.render(NearMatchLines.find(original, oldString))
             // What a repeat of this edit gives once it is made; the agent loop tells which it is.
-            return Analysis.Rejected(ToolResult.madeIfUnchanged(message, file = file.canonicalPath))
+            return Analysis.Rejected(
+                ToolResult.madeIfUnchanged(message, file = file.canonicalPath),
+                unmatchedIn = resolvedPath,
+            )
         }
         val found = match as FileTextMatcher.Match.Found
         if (found.occurrences > 1 && !replaceAll) {
@@ -314,7 +346,10 @@ class EditFileHandler(
                     "ambiguous old_string — ${AgentTrace.preview(oldString, 80)}",
                 )
             }
-            return reject(ambiguousRejection(oldString, found.occurrences, resolvedPath))
+            return Analysis.Rejected(
+                ToolResult.failure(ambiguousRejection(oldString, newString, found.occurrences, resolvedPath)),
+                unmatchedIn = resolvedPath,
+            )
         }
         if (tracing) {
             AgentTrace.detail(
@@ -359,15 +394,20 @@ class EditFileHandler(
      * the user almost always meant every occurrence, and a model told to "add surrounding lines"
      * first answers with one call per line instead of a single [ARG_REPLACE_ALL] edit.
      * @param oldString the snippet that matched.
+     * @param newString its replacement; empty for a deletion, where changing every occurrence
+     *   would strip a name out of the file and leave what is around it.
      * @param occurrences how many times it matched.
      * @param path the resolved file path, for the message.
      * @return the message to return to the model.
      */
-    private fun ambiguousRejection(oldString: String, occurrences: Int, path: String): String {
+    private fun ambiguousRejection(oldString: String, newString: String, occurrences: Int, path: String): String {
         val head = "$ARG_OLD matched $occurrences times in $path — "
         val looksLikeAName =
             oldString.length <= MAX_IDENTIFIER_CHARS && oldString.none { it.isWhitespace() }
-        return if (looksLikeAName) {
+        return if (newString.isEmpty()) {
+            head + "to delete a method or a block, $ARG_OLD must be ALL of its lines, from its first " +
+                "line to its closing line, copied exactly from the file"
+        } else if (looksLikeAName) {
             head + "it looks like a name used throughout the file. Retry the SAME call with " +
                 "\"$ARG_REPLACE_ALL\":\"true\" to change all $occurrences in ONE edit — do not make " +
                 "one call per occurrence. Only if you meant a single one, add the surrounding lines " +

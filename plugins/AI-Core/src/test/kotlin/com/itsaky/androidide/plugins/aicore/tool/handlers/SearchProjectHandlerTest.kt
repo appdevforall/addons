@@ -93,6 +93,27 @@ class SearchProjectHandlerTest {
     }
 
     @Test
+    fun givenAQueryNoFileIsNamedFor_whenSearching_thenTheFilesContainingItAreFound() = runBlocking {
+        // "Which file contains Hello user" came back "No files found": only names were searched.
+        File(projectRoot, "res").mkdirs()
+        File(projectRoot, "res/activity_main.xml").writeText("<TextView\n    android:text=\"Hello user!\" />\n")
+
+        val result = handler.execute(mapOf("query" to "Hello user"))
+
+        assertTrue(result.message, result.message.startsWith("Found 1 match(es)"))
+        assertTrue(result.data.orEmpty().contains("res/activity_main.xml:2"))
+    }
+
+    @Test
+    fun givenAQueryNothingMatches_whenSearching_thenTheResultSaysNamesAndContentsWereBothTried() = runBlocking {
+        File(projectRoot, "notes.txt").writeText("nothing to see")
+
+        val result = handler.execute(mapOf("query" to "curl"))
+
+        assertEquals("No file is named like 'curl' and no file contains it", result.message)
+    }
+
+    @Test
     fun givenDirectory_whenSearchingContents_thenReturnsMatchingLines() = runBlocking {
         File(projectRoot, "app").mkdirs()
         File(projectRoot, "app/Other.kt").writeText("val x = 1\n// MainActivity starts here\n")

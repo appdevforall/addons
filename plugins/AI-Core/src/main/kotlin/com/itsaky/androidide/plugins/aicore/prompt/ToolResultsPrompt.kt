@@ -26,13 +26,19 @@ class ToolResultsPrompt(
 ) : ToolResultsFormatter {
 
     override suspend fun format(calls: List<ToolCall>, results: List<ToolResult>): String =
-        render(config.config(), terminalTool, budget.chars(), calls, results)
+        format(calls, results, request = "")
+
+    override suspend fun format(calls: List<ToolCall>, results: List<ToolResult>, request: String): String =
+        render(config.config(), terminalTool, budget.chars(), calls, results, request)
 
     /** The turn sent after a reply that ran tools and ended without the terminal tool. */
     suspend fun unfinished(): String = renderUnfinished(config.config(), terminalTool)
 
     /** The turn sent after a reply that tried to finish while a failed file change was not redone. */
     suspend fun unappliedWrite(): String = renderUnappliedWrite(config.config(), terminalTool)
+
+    /** What follows the result of a read made in place of a change sent blind; see [com.itsaky.androidide.plugins.aicore.tool.LookFirst]. */
+    suspend fun lookedFirst(): String = PromptTemplateEngine.render(config.config().agentLoop.lookedFirst, emptyMap())
 
     /** The turn sent after a reply that re-issued the batch that had just succeeded. */
     suspend fun repeatedAfterSuccess(): String = renderRepeatedAfterSuccess(config.config(), terminalTool)
@@ -46,6 +52,9 @@ class ToolResultsPrompt(
          * list, and a page before anything past its navigation.
          */
         const val WEB_SEARCH_CHAR_LIMIT = 12000
+
+        /** How much of the user's request is said again after each batch; a pasted file is not. */
+        const val REQUEST_CHAR_LIMIT = 400
 
         /** The tools whose result needs more than [DEFAULT_CHAR_LIMIT], with the least each needs. */
         private val MIN_CHAR_LIMITS = mapOf(
@@ -61,6 +70,7 @@ class ToolResultsPrompt(
          * @param charLimit each result's cap; a tool in [MIN_CHAR_LIMITS] gets at least its own.
          * @param calls the tool calls that ran.
          * @param results their results, positionally aligned with [calls].
+         * @param request what the user asked, said again after the results; blank to say nothing.
          * @return the turn to add to the transcript.
          */
         fun render(
@@ -69,6 +79,7 @@ class ToolResultsPrompt(
             charLimit: Int,
             calls: List<ToolCall>,
             results: List<ToolResult>,
+            request: String = "",
         ): String {
             val responses = buildString {
                 results.forEachIndexed { index, result ->
@@ -82,7 +93,7 @@ class ToolResultsPrompt(
             val allSucceeded = results.isNotEmpty() && results.all { it.success }
             return PromptTemplateEngine.render(
                 config.layout.toolResults,
-                PromptVariables.toolResults(config, terminalTool, responses, allSucceeded),
+                PromptVariables.toolResults(config, terminalTool, responses, allSucceeded, restated(request)),
             )
         }
 
@@ -147,7 +158,7 @@ class ToolResultsPrompt(
          */
         fun problems(config: AgentPromptConfig): List<String> {
             val renders: List<() -> String> = CHECK_BATCHES.map { (calls, results) ->
-                { render(config, CHECK_TERMINAL_TOOL, CHECK_CHAR_LIMIT, calls, results) }
+                { render(config, CHECK_TERMINAL_TOOL, CHECK_CHAR_LIMIT, calls, results, CHECK_REQUEST) }
             } + { renderUnfinished(config, CHECK_TERMINAL_TOOL) } +
                 { renderUnappliedWrite(config, CHECK_TERMINAL_TOOL) } +
                 { renderRepeatedAfterSuccess(config, CHECK_TERMINAL_TOOL) } +
@@ -160,6 +171,12 @@ class ToolResultsPrompt(
                     e.message
                 }
             }.distinct()
+        }
+
+        /** [request] on one line, cut to [REQUEST_CHAR_LIMIT]. */
+        private fun restated(request: String): String {
+            val line = request.trim().replace(Regex("\\s+"), " ")
+            return if (line.length <= REQUEST_CHAR_LIMIT) line else line.take(REQUEST_CHAR_LIMIT).trimEnd() + "…"
         }
 
         /** The result's own text: its message, then its data or, for a failure, its details. */
@@ -205,6 +222,7 @@ class ToolResultsPrompt(
 
         private const val CHECK_TERMINAL_TOOL = "respond"
         private const val CHECK_REQUIRED_TOOL = "web_search"
+        private const val CHECK_REQUEST = "open it"
 
         /** Small enough that the check batches' results are truncated too. */
         private const val CHECK_CHAR_LIMIT = 8

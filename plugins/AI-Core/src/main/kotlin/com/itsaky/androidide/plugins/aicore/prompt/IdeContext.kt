@@ -21,12 +21,14 @@ data class IdeContext(
         get() = currentFile == null && otherFiles.isEmpty() && modules.isEmpty()
 
     /**
-     * The path the tool-call examples should use: a file the IDE really has open, so the examples
-     * carry this project's own language and layout instead of teaching an Android/Java one. Falls
-     * back to [FALLBACK_EXAMPLE_PATH] only when nothing is open.
+     * The path the tool-call examples should use: a file the IDE really has open, else one of the
+     * project's own source files, so the examples carry this project's own language and folders. A
+     * small model copies the examples' path: shown an invented one it asks for that folder, or for
+     * `.kt` in a Java project. Falls back to [FALLBACK_EXAMPLE_PATH] only when the project has none.
      */
     val exampleFilePath: String
-        get() = currentFile ?: otherFiles.firstOrNull() ?: FALLBACK_EXAMPLE_PATH
+        get() = currentFile ?: otherFiles.firstOrNull()
+            ?: modules.firstNotNullOfOrNull { it.sourceFile } ?: FALLBACK_EXAMPLE_PATH
 
     companion object {
         /** Nothing open and no modules found; the prompt then carries no context block. */
@@ -37,7 +39,7 @@ data class IdeContext(
          * to show. A concrete path is what a small model needs to copy the *shape* from — a
          * placeholder like "path/to/File.ext" measurably degrades its calls — so this is the
          * dominant CoGo project layout rather than a language-neutral token. Whenever a file *is*
-         * open, [exampleFilePath] uses that instead and this is never seen.
+         * open, or the project has a source file, [exampleFilePath] uses that instead.
          */
         const val FALLBACK_EXAMPLE_PATH = "app/src/main/java/com/example/MainActivity.kt"
     }

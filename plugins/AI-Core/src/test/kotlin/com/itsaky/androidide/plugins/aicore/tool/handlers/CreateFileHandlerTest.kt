@@ -42,6 +42,33 @@ class CreateFileHandlerTest {
     }
 
     @Test
+    fun givenANewFile_whenCreated_thenTheResultNamesItByItsProjectPathNotTheDevices() {
+        val result = create("src/Note.md", "# Note\n")
+
+        assertTrue(result.message, result.success)
+        assertEquals("Created file: src/Note.md (7 characters)", result.message)
+        assertEquals(null, result.data)
+    }
+
+    @Test
+    fun givenAFileThatExists_whenAskedWhatToShowFirst_thenItIsThatFile() = runBlocking {
+        // A create over a file that exists is a model adding to a file it has not looked at.
+        File(projectRoot, "res").mkdirs()
+        File(projectRoot, "res/strings.xml").writeText("<resources/>\n")
+
+        assertEquals("res/strings.xml", handler.fileToShowFirst(mapOf("file_path" to "./res/strings.xml", "content" to "x")))
+    }
+
+    @Test
+    fun givenANewPathOrAFolder_whenAskedWhatToShowFirst_thenNothingIs() = runBlocking {
+        File(projectRoot, "res").mkdirs()
+
+        assertEquals(null, handler.fileToShowFirst(mapOf("file_path" to "res/new.xml", "content" to "x")))
+        assertEquals(null, handler.fileToShowFirst(mapOf("file_path" to "res", "content" to "x")))
+        assertEquals(null, handler.fileToShowFirst(mapOf("content" to "x")))
+    }
+
+    @Test
     fun givenAFileEditedSinceItWasCreated_whenCreatedAgain_thenItFailsAsAlreadyMadeAndTheFileIsUntouched() {
         // No write tool deletes a file, so a failed repeat of a create that worked shows the create
         // made; the edit since is the model's own, and must not be overwritten with the old content.

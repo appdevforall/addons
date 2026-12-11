@@ -29,6 +29,15 @@ class IdeContextTest {
     }
 
     @Test
+    fun givenNothingOpenInAProjectWithSources_whenChoosingTheExamplePath_thenItIsOneOfTheProjectsOwnFiles() {
+        // The examples' path is copied: an invented com/example/MainActivity.kt sent the model to
+        // that folder, and to .kt in a Java project.
+        val module = module().copy(sourceFile = "app/src/main/java/com/example/app/Main.java")
+
+        assertEquals("app/src/main/java/com/example/app/Main.java", IdeContext(null, emptyList(), listOf(module)).exampleFilePath)
+    }
+
+    @Test
     fun givenNothingOpenAndNoModules_whenAskedIfEmpty_thenItIs() {
         assertTrue(IdeContext.EMPTY.isEmpty)
     }

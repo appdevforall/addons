@@ -35,6 +35,11 @@ object PromptVariables {
     const val AGENT_LOOP_GROUNDING = "AGENT_LOOP_GROUNDING"
     const val AGENT_LOOP_AFTER_SUCCESS = "AGENT_LOOP_AFTER_SUCCESS"
     const val AGENT_LOOP_AFTER_FAILURE = "AGENT_LOOP_AFTER_FAILURE"
+    const val AGENT_LOOP_REQUEST = "AGENT_LOOP_REQUEST"
+
+    /** What the user asked in the run a tool result belongs to. */
+    const val REQUEST_TEXT = "REQUEST"
+    const val HAS_REQUEST = "HAS_REQUEST"
     const val CONTEXT_FILES_HEADING = "CONTEXT_FILES_HEADING"
     const val ANSWER_REVIEW_NO_EVIDENCE = "ANSWER_REVIEW_NO_EVIDENCE"
 
@@ -187,6 +192,7 @@ object PromptVariables {
      * @param terminalTool the name of the tool that ends a run by answering the user.
      * @param toolResponses the batch's results, already enveloped; a plain String, so never rescanned.
      * @param allSucceeded whether every tool in the batch succeeded.
+     * @param request what the user asked, blank when unknown; a plain String, so never rescanned.
      * @return the values, keyed by name.
      */
     fun toolResults(
@@ -194,7 +200,11 @@ object PromptVariables {
         terminalTool: String,
         toolResponses: String,
         allSucceeded: Boolean,
+        request: String,
     ): Map<String, Any?> = mapOf(
+        AGENT_LOOP_REQUEST to config.agentLoop.request,
+        REQUEST_TEXT to request,
+        HAS_REQUEST to request.isNotBlank(),
         AGENT_LOOP_GROUNDING to config.agentLoop.grounding,
         AGENT_LOOP_AFTER_SUCCESS to config.agentLoop.afterSuccess,
         AGENT_LOOP_AFTER_FAILURE to config.agentLoop.afterFailure,

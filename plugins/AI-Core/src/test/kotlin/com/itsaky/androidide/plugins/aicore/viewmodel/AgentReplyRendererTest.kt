@@ -117,6 +117,16 @@ class AgentReplyRendererTest {
     }
 
     @Test
+    fun givenTheFailureAlreadyShown_whenTheModelAnswersAgainWithNoToolRunSince_thenNoSecondNoticeIsShown() {
+        // Asked to redo a failed change, the model answers again; the chat showed the notice twice.
+        val again = respond("message" to "The change was not made.")
+
+        assertTrue(AgentReplyRenderer.isSilentTurn(again, TERMINAL, lastToolFailed = true, failureAlreadyShown = true))
+        assertFalse(AgentReplyRenderer.isSilentTurn(again, TERMINAL, lastToolFailed = true))
+        assertFalse(AgentReplyRenderer.isSilentTurn(again, TERMINAL, failureAlreadyShown = true))
+    }
+
+    @Test
     fun givenPlainProseAndNoToolCalls_whenRendered_thenTheProseIsShown() {
         assertEquals("Hi! What would you like to build?", render("Hi! What would you like to build?"))
     }

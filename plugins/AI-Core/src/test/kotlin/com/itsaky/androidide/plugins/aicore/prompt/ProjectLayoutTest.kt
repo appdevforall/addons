@@ -50,6 +50,15 @@ class ProjectLayoutTest {
     }
 
     @Test
+    fun givenAPackageDirectoryHoldingSources_whenDescribed_thenItsFirstSourceFileIsNamed() {
+        file("app/src/main/java/com/example/app/notes.txt")
+        file("app/src/main/java/com/example/app/Zebra.kt")
+        file("app/src/main/java/com/example/app/MainActivity.java")
+
+        assertEquals("app/src/main/java/com/example/app/MainActivity.java", ProjectLayout.describe(root)[0].sourceFile)
+    }
+
+    @Test
     fun givenABranchingTree_whenDescribed_thenDescentStopsAtTheBranch() {
         dir("app/src/main/java/com/example")
         dir("app/src/main/java/org/other")

@@ -89,7 +89,8 @@ class ListFilesHandler(
             }
 
             ToolResult.success(
-                message = "Found ${fileList.size} items in ${dir.absolutePath}",
+                message = "Found ${fileList.size} items in " +
+                    dir.relativeToOrSelf(File(PathGuard.projectRoot())).path.ifEmpty { "the project root" },
                 data = formatted
             )
         } catch (e: Exception) {

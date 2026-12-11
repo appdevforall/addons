@@ -4,8 +4,10 @@ import android.util.Log
 import com.itsaky.androidide.plugins.PluginContext
 import com.itsaky.androidide.plugins.aicore.logging.LOG_PREFIX
 import com.itsaky.androidide.plugins.aicore.models.ToolResult
+import com.itsaky.androidide.plugins.aicore.tool.ShowsFileFirst
 import com.itsaky.androidide.plugins.aicore.tool.ToolHandler
 import com.itsaky.androidide.plugins.aicore.tool.ToolSchema
+import java.io.File
 
 private const val TAG = "$LOG_PREFIX.CreateFileHandler"
 
@@ -14,7 +16,7 @@ private const val TAG = "$LOG_PREFIX.CreateFileHandler"
  */
 class CreateFileHandler(
     private val pluginContext: PluginContext
-) : ToolHandler {
+) : ToolHandler, ShowsFileFirst {
     override val toolName = "create_file"
     override val parametersSchema = ToolSchema.objectOf(
         "file_path" to ToolSchema.string(),
@@ -26,6 +28,12 @@ class CreateFileHandler(
     override val writesFiles = true
     override val pathArgs = listOf("file_path")
     override val changeArgs = listOf("content")
+
+    override suspend fun fileToShowFirst(args: Map<String, Any?>): String? {
+        val file = args["file_path"]?.toString()?.trim()?.takeIf { it.isNotBlank() }
+            ?.let { PathGuard.resolveWithin(it) }?.takeIf { it.isFile } ?: return null
+        return file.relativeToOrSelf(File(PathGuard.projectRoot())).path
+    }
 
     override suspend fun execute(args: Map<String, Any?>): ToolResult {
         var filePath = args["file_path"]?.toString()?.trim()
@@ -55,7 +63,10 @@ class CreateFileHandler(
                 // No write tool deletes a file, so a repeat of a create that worked fails here
                 // whatever was written to the file since: the loop takes that repeat for made.
                 if (file.isFile) {
-                    return ToolResult.alreadyMade("File already exists: $filePath", file = file.canonicalPath)
+                    return ToolResult.alreadyMade(
+                        "File already exists: $filePath — it was not changed. To change what is in it, call edit_file on it",
+                        file = file.canonicalPath,
+                    )
                 }
                 return ToolResult.failure("File already exists: $filePath")
             }
@@ -76,7 +87,6 @@ class CreateFileHandler(
 
             ToolResult.success(
                 message = "Created file: $filePath (${content.length} characters)",
-                data = file.absolutePath,
                 file = file.canonicalPath,
             )
         } catch (e: Exception) {

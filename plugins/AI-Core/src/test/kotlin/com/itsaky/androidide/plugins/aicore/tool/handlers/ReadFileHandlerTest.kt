@@ -114,6 +114,38 @@ class ReadFileHandlerTest {
     }
 
     @Test
+    fun givenANameWithTheWrongExtension_whenRead_thenTheOnlyFileWithThatNameIsRead() = runBlocking {
+        // "Read MainActivity.kt" in a Java project ended the run on "File does not exist".
+        createFile("app/src/main/java/com/example/app/MainActivity.java", "class MainActivity {}\n")
+
+        val result = handler.execute(mapOf("file_path" to "MainActivity.kt"))
+
+        assertTrue(result.message, result.success)
+        assertEquals("class MainActivity {}\n", result.data)
+    }
+
+    @Test
+    fun givenAGuessedFolder_whenRead_thenTheResultNamesTheFilesRealPath() = runBlocking {
+        // The model reuses the path a result names, and edit_file needs the real one.
+        createFile("app/src/main/java/com/example/app/MainActivity.java", "class MainActivity {}\n")
+
+        val result = handler.execute(mapOf("file_path" to "app/src/main/java/com/example/MainActivity.java"))
+
+        assertTrue(result.message, result.message.contains(" in app/src/main/java/com/example/app/MainActivity.java "))
+    }
+
+    @Test
+    fun givenSeveralFilesWithThatNameInOtherLanguages_whenRead_thenTheFailureNamesThem() = runBlocking {
+        createFile("app/src/main/java/Screen.java", "class Screen {}\n")
+        createFile("app/src/main/kotlin/Screen.kt", "class Screen\n")
+
+        val result = handler.execute(mapOf("file_path" to "Screen.xml"))
+
+        assertFalse(result.success)
+        assertTrue(result.message, result.message.contains("Screen.java") && result.message.contains("Screen.kt"))
+    }
+
+    @Test
     fun givenASmallFile_whenRead_thenItIsReturnedWholeInOnePage() = runBlocking {
         createFile("a.txt", "one\ntwo\n")
 

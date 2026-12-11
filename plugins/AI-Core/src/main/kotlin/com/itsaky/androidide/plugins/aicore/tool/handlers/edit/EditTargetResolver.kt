@@ -63,11 +63,7 @@ object EditTargetResolver {
                     "File does not exist: $filePath — locate the real path with " +
                         "search_project first, or use create_file to make a new file"
                 )
-                else -> return Target.Rejected(
-                    "File does not exist: $filePath — did you mean " +
-                        suggestions.all.joinToString(" or ") { "\"$it\"" } +
-                        "? Retry with that exact path."
-                )
+                else -> return Target.Rejected(suggestions.notFound(filePath))
             }
         }
 

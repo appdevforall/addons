@@ -1,5 +1,6 @@
 package com.itsaky.androidide.plugins.aicore.tool
 
+import com.itsaky.androidide.plugins.aicore.prompt.PromptToolCatalog
 import com.itsaky.androidide.plugins.aicore.tool.sources.ContributedToolHandler
 import com.itsaky.androidide.plugins.aicore.tool.sources.PromptToolBudget
 import com.itsaky.androidide.plugins.aicore.tool.sources.ToolSourceStore
@@ -113,7 +114,10 @@ class AgentTools private constructor(
             val admitted = promptTools.definitions.mapTo(mutableSetOf()) { it.name }
             // Routing stays unbudgeted; only what a failure offers back is narrowed to that set.
             val router = ToolRouter(handlers, suggestableNames = admitted)
-            val grammar = ToolCallGrammar.build(admitted.toList() + terminalTool)
+            val grammar = ToolCallGrammar.build(
+                promptTools.definitions.associate { it.name to it.parametersSchema } +
+                    (terminalTool to PromptToolCatalog.TERMINAL_TOOL_SCHEMA),
+            )
             val compactVariant = if (builtIns == null) {
                 lazy {
                     assemble(

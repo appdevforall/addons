@@ -73,8 +73,12 @@ object ApprovalTextFormatter {
 
         return buildString {
             append(path).append("\n\n")
-            append("— Remove —\n")
-            append(diffBlock(old, "- "))
+            if (old.isEmpty()) {
+                append("Nothing is removed. The new lines go inside the file's class or root element, or at its end.")
+            } else {
+                append("— Remove —\n")
+                append(diffBlock(old, "- "))
+            }
             append("\n\n")
             if (new.isEmpty()) {
                 append("+ (deleted)")

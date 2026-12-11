@@ -60,9 +60,10 @@ class Executor(
         /**
          * Required args where an empty string is a legal value, so only an absent argument is
          * missing: `create_file` with `content = ""` is an empty file, and a small model asked for
-         * one sends exactly that.
+         * one sends exactly that; `edit_file` with `old_string = ""` adds `new_string` to the file,
+         * which is how a small model asks to add a method.
          */
-        private val EMPTY_ALLOWED_ARGS = setOf("create_file" to "content")
+        private val EMPTY_ALLOWED_ARGS = setOf("create_file" to "content", "edit_file" to "old_string")
 
         /**
          * Whether [value] fails the required-argument check for [key] of [toolName].

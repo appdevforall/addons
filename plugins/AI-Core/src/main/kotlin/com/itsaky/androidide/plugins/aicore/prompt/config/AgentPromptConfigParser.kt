@@ -73,8 +73,10 @@ object AgentPromptConfigParser : PromptConfigParser<AgentPromptConfig> {
                         grounding = text("grounding"),
                         afterSuccess = text("after_success"),
                         afterFailure = text("after_failure"),
+                        request = text("request"),
                         unfinished = text("unfinished"),
                         unappliedWrite = text("unapplied_write"),
+                        lookedFirst = text("looked_first"),
                         repeatedAfterSuccess = text("repeated_after_success"),
                         requiredTool = text("required_tool"),
                     )

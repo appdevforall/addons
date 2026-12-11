@@ -66,9 +66,10 @@ layout:
 
   # The turn after each tool batch. TOOL_RESPONSES is the results in <tool_response> envelopes,
   # which stay in code: chat models are trained on the tag, and ToolCallExtractor spots a model
-  # imitating it. ALL_SUCCEEDED is whether every tool in the batch succeeded.
+  # imitating it. ALL_SUCCEEDED is whether every tool in the batch succeeded; HAS_REQUEST is
+  # whether the run knows what the user asked.
   tool_results: |-
-    {{TOOL_RESPONSES}}{{AGENT_LOOP_GROUNDING}} {{#ALL_SUCCEEDED}}{{AGENT_LOOP_AFTER_SUCCESS}}{{/ALL_SUCCEEDED}}{{^ALL_SUCCEEDED}}{{AGENT_LOOP_AFTER_FAILURE}}{{/ALL_SUCCEEDED}}
+    {{TOOL_RESPONSES}}{{AGENT_LOOP_GROUNDING}} {{#HAS_REQUEST}}{{AGENT_LOOP_REQUEST}} {{/HAS_REQUEST}}{{#ALL_SUCCEEDED}}{{AGENT_LOOP_AFTER_SUCCESS}}{{/ALL_SUCCEEDED}}{{^ALL_SUCCEEDED}}{{AGENT_LOOP_AFTER_FAILURE}}{{/ALL_SUCCEEDED}}
 
   # The attached files, appended to the user's message after a blank line. FILES is the files that
   # could be read, each with NAME and CONTENT; CONTENT is inserted verbatim.

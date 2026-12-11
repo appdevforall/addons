@@ -178,6 +178,18 @@ object PathGuard {
          */
         val unambiguous: String?
             get() = exact.singleOrNull() ?: byStem.singleOrNull()?.takeIf { exact.isEmpty() }
+
+        /**
+         * What to tell the model about [path], which does not exist: the files it may have meant.
+         * @param path the path the model asked for.
+         * @return the failure message; it names every candidate, or says there is none.
+         */
+        fun notFound(path: String): String = "File does not exist: $path — " +
+            if (all.isEmpty()) {
+                "no file with that name is in the project"
+            } else {
+                "did you mean " + all.joinToString(" or ") { "\"$it\"" } + "? Retry with that exact path."
+            }
     }
 
     /**
@@ -283,7 +295,9 @@ object PathGuard {
 
     /**
      * Resolves a model-supplied path to a project entry, enforcing root containment.
-     * Tries in-root, then slash-stripped relative, then a project-wide basename search.
+     * Tries in-root, then slash-stripped relative, then a project-wide search for the file's name,
+     * and last for its name under another extension: a small model asks for `MainActivity.kt` in a
+     * Java project, and a lone file of that name is the one it means.
      * @param path a relative, absolute, or bare file name from the model.
      * @return the matching [Resolution].
      */
@@ -298,7 +312,7 @@ object PathGuard {
         val matches = findByName(path)
         when (matches.size) {
             1 -> return Resolution.Resolved(matches[0])
-            0 -> {}
+            0 -> suggestPathsFor(path).unambiguous?.let { resolveWithin(it) }?.let { return Resolution.Resolved(it) }
             else -> return Resolution.Ambiguous(baseNameOf(path), matches)
         }
 

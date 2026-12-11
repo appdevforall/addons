@@ -5,6 +5,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -45,6 +46,20 @@ class ListFilesHandlerTest {
         val data = result.data.orEmpty()
         assertTrue(data.contains("README.md"))
         assertTrue(data.contains("app"))
+    }
+
+    @Test
+    fun givenAFolder_whenListing_thenTheResultNamesItByItsProjectPathNotTheDevices() = runBlocking {
+        // The device's absolute path is tokens the model pays for and then copies into its calls.
+        File(projectRoot, "app/src").mkdirs()
+        File(projectRoot, "app/src/Main.kt").writeText("x")
+
+        val folder = handler.execute(mapOf("directory" to "app/src"))
+        val root = handler.execute(emptyMap())
+
+        assertEquals("Found 1 items in app/src", folder.message)
+        assertEquals("Found 1 items in the project root", root.message)
+        Unit
     }
 
     @Test

@@ -58,7 +58,7 @@ class OpenFileHandler(
                 }
                 PathGuard.Resolution.NotFound -> {
                     Log.w(TAG, "File does not exist: $filePath")
-                    return ToolResult.failure("File not found", "File does not exist: $filePath")
+                    return ToolResult.failure("File not found", PathGuard.suggestPathsFor(filePath).notFound(filePath))
                 }
             }
 

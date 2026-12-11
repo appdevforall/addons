@@ -17,13 +17,21 @@ agent_loop:
     you write — and an API a result calls deprecated or removed never appears in your code. The
     parts of the request no tool covers — explanation, design, code — you still write from your
     own knowledge.
+  # What the user asked, said again after the results: by then a small model had lost it, and
+  # answered "the file has been read" to "read this file and explain it". REQUEST is the user's
+  # message, verbatim.
+  request: 'The user asked: "{{REQUEST}}".'
+  # The user sees no tool result, so an answer that only says a file was read shows them nothing.
   after_success: >-
-    The action succeeded. If that was the whole request, you are DONE — reply with the
-    "{{TERMINAL_TOOL}}" tool briefly confirming what happened. If parts of the request are still
-    undone, do the next one now: call its tool, or write that part of the answer yourself. Never
-    reply only to say what you will do next, and do not call a tool for a step the user did not
-    ask for.
-  after_failure: If the task is complete, give the user your final answer. Otherwise, call the next tool.
+    The action succeeded, but the user cannot see its result: they see only what you write with
+    the "{{TERMINAL_TOOL}}" tool. If the request is now fully done, call "{{TERMINAL_TOOL}}": for a
+    question, its "message" is the complete answer itself, written from the result above (never
+    only that you read, opened or searched something); for a change you made, say briefly what
+    changed. If parts of the request are still undone, do the next one now: call its tool, or
+    write that part of the answer yourself. Never reply only to say what you will do next, and do
+    not call a tool for a step the user did not ask for.
+  # A small model answered a failed edit with "the method has been added".
+  after_failure: A call above FAILED, so what it was for did not happen. Never tell the user it worked. If the error says how to fix the call, fix it and call the tool again now. Otherwise call "{{TERMINAL_TOOL}}" and say plainly what failed and why.
   # Sent once when a run that has used tools replies without the terminal tool: only that tool
   # finishes such a run, so the reply is read as unfinished rather than as the final answer.
   unfinished: >-
@@ -35,10 +43,17 @@ agent_loop:
   unapplied_write: >-
     A file change you tried failed and was not made. Other changes to that file may have been
     made; do not redo those. Do not tell the user it was done. To redo the failed change: for
-    edit_file, read the file with read_file and copy the text exactly from it; if create_file said
-    the file already exists, use update_file; if update_file said the file does not exist, use
-    create_file; otherwise fix what the error said. If you cannot, call the "{{TERMINAL_TOOL}}"
+    edit_file, copy the text exactly from the file; if create_file said the file already exists,
+    change it with edit_file; if update_file said the file does not exist, use create_file;
+    otherwise fix what the error said. If you cannot, call the "{{TERMINAL_TOOL}}"
     tool and say plainly that the change was not made.
+  # Added to the result of a read the run made in place of a change the model sent without having
+  # seen the file: an edit whose text was not in it, or a create over a file that exists.
+  looked_first: >-
+    No change has been made to that file yet: it was read first, because a change has to be copied
+    from the file's real text. Make the change the user asked for now, with edit_file: to replace or
+    delete text, copy it into "old_string" exactly as it appears in the file above; to add something
+    new, leave "old_string" empty.
   # Sent when a run re-issues the batch it has just run successfully: at most once until a
   # different batch succeeds, then again for a later repeat. The batch is not run again; the
   # earlier result is already in the transcript.

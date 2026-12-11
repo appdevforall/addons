@@ -240,6 +240,17 @@ class ExecutorTest {
     }
 
     @Test
+    fun givenAnEmptyOldString_whenExecuting_thenItReachesTheHandler() = runBlocking {
+        // An empty old_string asks to add new_string; only an absent one is a missing argument.
+        val handler = AliasingHandler()
+        val executor = executorFor(handler)
+
+        executor.execute(listOf(ToolCall("edit_file", mapOf("file_path" to "Main.kt", "old_string" to "", "new_string" to "x"))))
+
+        assertEquals("", handler.seenArgs?.get("old_string"))
+    }
+
+    @Test
     fun givenAWhitespaceOnlyOldString_whenExecuting_thenItReachesTheHandler() = runBlocking {
         // Re-indenting is a legal edit whose old_string is whitespace, not a missing argument.
         val handler = AliasingHandler()

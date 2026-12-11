@@ -30,6 +30,8 @@ object AgentReplyRenderer {
      * @param terminalTool the name of the answer-carrying pseudo-tool (`respond`).
      * @param recapsShownAnswer whether the run was asked to finish after a prose turn [showsAnswer] kept.
      * @param lastToolFailed whether this run's most recent tool call failed.
+     * @param failureAlreadyShown whether an answer after that failure already put the failure
+     *   notice on screen; every answer after a failed call renders as that one notice.
      * @return true when the turn should not reach the transcript.
      */
     fun isSilentTurn(
@@ -37,10 +39,12 @@ object AgentReplyRenderer {
         terminalTool: String,
         recapsShownAnswer: Boolean = false,
         lastToolFailed: Boolean = false,
+        failureAlreadyShown: Boolean = false,
     ): Boolean {
         if (toolCalls.isEmpty()) return false
         val answers = toolCalls.filter { isTerminalToolName(it.name, terminalTool) }
         if (answers.isEmpty()) return true
+        if (lastToolFailed && failureAlreadyShown) return true
         if (!recapsShownAnswer || lastToolFailed || answers.size != toolCalls.size) return false
         return answers.all { respondMessageOf(it.args).orEmpty().trim().lines().size <= 1 }
     }

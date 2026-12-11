@@ -97,6 +97,99 @@ class AgentLoopTest {
     }
 
     @Test
+    fun givenACallToRunInstead_whenTheLoopRuns_thenThatCallRunsAndIsTheOneKeptInTheHistory() = runTest {
+        // A model shown the blind edit it sent sends it again; shown a read, it goes on from the file.
+        val edit = """<tool_call>{"tool":"edit_file","args":{"file_path":"A.kt","old_string":"guess","new_string":"x"}}</tool_call>"""
+        val model = ScriptedModel(listOf(edit, """<tool_call>{"tool":"respond","args":{"message":"Done."}}</tool_call>"""))
+        val history = mutableListOf(ChatMessage(Role.USER, "change it"))
+        val ran = mutableListOf<ToolCall>()
+        val read = ToolCall("read_file", mapOf("file_path" to "A.kt"))
+
+        agentLoop(terminalTool = "respond").run(
+            history = history,
+            generate = model::generate,
+            executeTools = { calls -> ran += calls; calls.map { ToolResult.success("ok", "the text") } },
+            lookFirst = { call -> read.takeIf { call.name == "edit_file" } },
+        )
+
+        assertEquals(listOf(read), ran)
+        assertEquals("""<tool_call>{"tool":"read_file","args":{"file_path":"A.kt"}}</tool_call>""", history[1].content)
+        assertTrue(history[2].content, history[2].content.startsWith("<tool_response>\n[read_file] ok"))
+        assertFalse(history.any { it.content.contains("guess") })
+    }
+
+    @Test
+    fun givenAReadRunInPlaceOfAChange_whenTheModelThenAnswersWithoutMakingIt_thenTheChangeCountsAsNotMade() = runTest {
+        // Shown the file, the model answered "added"; nothing had been.
+        val edit = """<tool_call>{"tool":"edit_file","args":{"path":"A.kt","old_string":"guess","new_string":"x"}}</tool_call>"""
+        val done = """<tool_call>{"tool":"respond","args":{"message":"Added."}}</tool_call>"""
+        val model = ScriptedModel(listOf(edit, done, done))
+        val history = mutableListOf(ChatMessage(Role.USER, "change it"))
+        var toldNotMade = false
+
+        val result = AgentLoop(
+            formatToolResults = ToolResultsPrompt({ shippedConfig }, "respond"),
+            terminalTool = "respond",
+            unappliedWriteTurn = { UNAPPLIED },
+            lookedFirstTurn = { "STILL TO MAKE" },
+        ).run(
+            history = history,
+            generate = model::generate,
+            executeTools = { calls -> calls.map { ToolResult.success("ok", "the text") } },
+            pathsOf = { call -> setOfNotNull(call.args["path"]?.toString()) },
+            writesFiles = { it.name == "edit_file" },
+            events = object : AgentLoop.Events {
+                override suspend fun onChangeNotMade(turn: Int) { toldNotMade = true }
+            },
+            lookFirst = { call -> ToolCall("read_file", mapOf("path" to "A.kt")).takeIf { call.name == "edit_file" } },
+        )
+
+        assertTrue(history[2].content, history[2].content.endsWith(" STILL TO MAKE"))
+        assertEquals(UNAPPLIED, history[4].content)
+        assertEquals(AgentLoop.StopReason.ABANDONED, result.reason)
+        assertTrue(toldNotMade)
+    }
+
+    @Test
+    fun givenTheUsersRequest_whenAToolBatchFinishes_thenTheResultsTurnSaysItAgain() = runTest {
+        // Without it the model answered "the file has been read" to "read it and explain it".
+        val model = ScriptedModel(
+            listOf(
+                """<tool_call>{"tool":"read_file","args":{"file_path":"A.kt"}}</tool_call>""",
+                """<tool_call>{"tool":"respond","args":{"message":"It prints a greeting."}}</tool_call>""",
+            )
+        )
+        val history = mutableListOf(ChatMessage(Role.USER, "Read A.kt and explain it"))
+
+        agentLoop(terminalTool = "respond").run(
+            history = history,
+            generate = model::generate,
+            executeTools = { calls -> calls.map { ToolResult.success("ok", "fun main() = println(\"hi\")") } },
+            request = "Read A.kt and explain it",
+        )
+
+        assertTrue(history[2].content, history[2].content.contains("The user asked: \"Read A.kt and explain it\"."))
+    }
+
+    @Test
+    fun givenNothingToRunInstead_whenTheLoopRuns_thenTheCallRunsAsSent() = runTest {
+        val edit = """<tool_call>{"tool":"edit_file","args":{"file_path":"A.kt","old_string":"a","new_string":"b"}}</tool_call>"""
+        val model = ScriptedModel(listOf(edit, """<tool_call>{"tool":"respond","args":{"message":"Done."}}</tool_call>"""))
+        val history = mutableListOf(ChatMessage(Role.USER, "change it"))
+        val ran = mutableListOf<String>()
+
+        agentLoop(terminalTool = "respond").run(
+            history = history,
+            generate = model::generate,
+            executeTools = { calls -> ran += calls.map { it.name }; calls.map { ToolResult.success("ok") } },
+            lookFirst = { null },
+        )
+
+        assertEquals(listOf("edit_file"), ran)
+        assertEquals(edit, history[1].content)
+    }
+
+    @Test
     fun givenAModelThatCallsTheTerminalTool_whenTheLoopRuns_thenItFinishesViaOnFinalAnswerWithoutDispatchingIt() = runTest {
         // Terminal tool ("respond") finishes via onFinalAnswer and is never dispatched.
         val model = ScriptedModel(

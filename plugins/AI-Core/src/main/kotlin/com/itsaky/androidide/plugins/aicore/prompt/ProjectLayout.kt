@@ -23,6 +23,8 @@ object ProjectLayout {
     /** Source roots in preference order; the first that holds anything wins. */
     private val SOURCE_ROOTS = listOf("src/main/java", "src/main/kotlin")
 
+    private val SOURCE_EXTENSIONS = setOf("kt", "java")
+
     /**
      * One module's interesting directories, project-relative with `/` separators.
      *
@@ -30,12 +32,15 @@ object ProjectLayout {
      * @property sourceDir the deepest package directory under its source root, or null when absent.
      * @property layoutDir its `res/layout`, or null when absent.
      * @property manifest its `AndroidManifest.xml`, or null when absent.
+     * @property sourceFile a source file directly in [sourceDir], the first by name, or null when it
+     *   holds none; a real path for the prompt's examples to show.
      */
     data class Module(
         val name: String,
         val sourceDir: String?,
         val layoutDir: String?,
         val manifest: String?,
+        val sourceFile: String? = null,
     )
 
     /**
@@ -53,13 +58,17 @@ object ProjectLayout {
             .sortedBy { if (it.name == "app") "" else it.name }
             .take(MAX_MODULES)
             .map { module ->
+                val packageDir = packageDirOf(module)
                 Module(
                     name = module.name,
-                    sourceDir = packageDirOf(module)?.let { relativeTo(root, it) },
+                    sourceDir = packageDir?.let { relativeTo(root, it) },
                     layoutDir = File(module, "src/main/res/layout")
                         .takeIf { it.isDirectory }?.let { relativeTo(root, it) },
                     manifest = File(module, "src/main/AndroidManifest.xml")
                         .takeIf { it.isFile }?.let { relativeTo(root, it) },
+                    sourceFile = packageDir?.listFiles().orEmpty()
+                        .filter { it.isFile && it.extension in SOURCE_EXTENSIONS }
+                        .minByOrNull { it.name }?.let { relativeTo(root, it) },
                 )
             }
             .filterNot { it.sourceDir == null && it.layoutDir == null && it.manifest == null }

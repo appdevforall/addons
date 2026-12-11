@@ -14,10 +14,12 @@ import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -300,6 +302,84 @@ class EditFileHandlerTest {
         assertFalse(result.success)
         assertTrue(result.message.contains("new_string is required"))
         assertEquals(original, file.readText())
+    }
+
+    @Test
+    fun givenAnEmptyOldString_whenEdited_thenNewStringIsAddedAsTheClassesLastMember() {
+        // How a small model asks to "add a method": it used to fail as a missing argument.
+        val file = createFile("Main.java", "class Main {\n    void run() {\n    }\n}\n")
+
+        val result = edit("file_path" to "Main.java", "old_string" to "", "new_string" to "int size() {\n    return 0;\n}")
+
+        assertTrue(result.message, result.success)
+        assertEquals("class Main {\n    void run() {\n    }\n\n    int size() {\n        return 0;\n    }\n}\n", file.readText())
+        assertTrue(result.message, result.message.contains("added the new text in class Main, before its closing brace"))
+    }
+
+    @Test
+    fun givenAnAdditionTheFileAlreadyHolds_whenSentAgain_thenNothingIsAddedTwice() {
+        val file = createFile("Main.java", "class Main {\n    int size() {\n        return 0;\n    }\n}\n")
+        val original = file.readText()
+
+        val result = edit("file_path" to "Main.java", "old_string" to "", "new_string" to "int size() {\n    return 0;\n}")
+
+        assertFalse(result.success)
+        assertTrue(result.message, result.message.contains("already contains that text"))
+        assertEquals(original, file.readText())
+    }
+
+    @Test
+    fun givenBothStringsEmpty_whenEdited_thenItFailsWithoutTouchingTheFile() {
+        val file = createFile("Main.java", "class Main {\n}\n")
+
+        val result = edit("file_path" to "Main.java", "old_string" to "", "new_string" to "")
+
+        assertFalse(result.success)
+        assertEquals("class Main {\n}\n", file.readText())
+    }
+
+    @Test
+    fun givenTextThatIsNotInTheFile_whenAskedWhatToShowFirst_thenItIsThatFile() = runTest {
+        // A model that edits a file it has not read guesses its text; it is shown the file instead.
+        createFile("Main.kt", "val a = 1\nval b = 2\n")
+
+        val args = mapOf("file_path" to "Main.kt", "old_string" to "val c = 3", "new_string" to "val c = 4")
+
+        assertEquals("Main.kt", handler.fileToShowFirst(args))
+    }
+
+    @Test
+    fun givenTextThatMatchesTwice_whenAskedWhatToShowFirst_thenItIsThatFile() = runTest {
+        createFile("Main.kt", "val a = 1\nval a = 1\n")
+
+        val args = mapOf("file_path" to "Main.kt", "old_string" to "val a = 1", "new_string" to "val a = 2")
+
+        assertEquals("Main.kt", handler.fileToShowFirst(args))
+    }
+
+    @Test
+    fun givenAnEditThatCanBeMade_whenAskedWhatToShowFirst_thenNothingIs() = runTest {
+        createFile("Main.kt", "val a = 1\nval b = 2\n")
+
+        val replace = mapOf("file_path" to "Main.kt", "old_string" to "val a = 1", "new_string" to "val a = 3")
+        val add = mapOf("file_path" to "Main.kt", "old_string" to "", "new_string" to "val c = 3")
+        val missing = mapOf("file_path" to "Nope.kt", "old_string" to "x", "new_string" to "y")
+
+        assertNull(handler.fileToShowFirst(replace))
+        assertNull(handler.fileToShowFirst(add))
+        assertNull(handler.fileToShowFirst(missing))
+    }
+
+    @Test
+    fun givenADeletionWhoseTextMatchesTwice_whenEdited_thenTheFailureDoesNotOfferToDeleteEveryMatch() {
+        // "replace_all" on `onDestroy()` with nothing would strip the name and leave both bodies.
+        createFile("Main.java", "void onDestroy() {\n    super.onDestroy();\n}\n")
+
+        val result = edit("file_path" to "Main.java", "old_string" to "onDestroy()", "new_string" to "")
+
+        assertFalse(result.success)
+        assertFalse(result.message, result.message.contains("replace_all"))
+        assertTrue(result.message, result.message.contains("ALL of its lines"))
     }
 
     @Test

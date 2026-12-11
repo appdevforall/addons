@@ -2,6 +2,7 @@ package com.itsaky.androidide.plugins.aicore.tool.handlers.edit
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -11,6 +12,58 @@ import org.junit.Test
  * followed. Every adapted case asserts the direction too: the snippet converts, never the file.
  */
 class FileTextMatcherTest {
+
+    private val classFile = "class A {\n    void a() {\n        x();\n    }\n\n    void b() {\n        y();\n    }\n}\n"
+
+    @Test
+    fun givenAMethodCopiedWithoutItsClassIndentation_whenMatched_thenItIsFoundAsTheFilesOwnLines() {
+        // Asked to delete a method, the model sends its lines flush left; no literal search finds that.
+        val match = FileTextMatcher.match(classFile, "void b() {\n    y();\n}\n", "")
+
+        val found = match as FileTextMatcher.Match.Found
+        assertEquals("    void b() {\n        y();\n    }\n", found.oldString)
+        assertEquals(1, found.occurrences)
+        assertEquals("", found.newString)
+    }
+
+    @Test
+    fun givenAReplacementWrittenAtTheSnippetsIndentation_whenMatched_thenItMovesToTheFilesIndentation() {
+        val match = FileTextMatcher.match(classFile, "void b() {\n    y();\n}", "void b() {\n    z();\n\n    w();\n}")
+
+        val found = match as FileTextMatcher.Match.Found
+        assertEquals("    void b() {\n        y();\n    }", found.oldString)
+        assertEquals("    void b() {\n        z();\n\n        w();\n    }", found.newString)
+    }
+
+    @Test
+    fun givenASnippetIndentedDeeperThanTheFile_whenMatched_thenTheReplacementLosesTheExtraIndentation() {
+        val match = FileTextMatcher.match("a();\nb();\n", "    a();\n    b();", "    a();\n    c();")
+
+        assertEquals("a();\nc();", (match as FileTextMatcher.Match.Found).newString)
+    }
+
+    @Test
+    fun givenLinesThatAppearInTwoPlaces_whenMatchedWithoutTheirIndentation_thenNothingIsFound() {
+        // Picking one of two equal runs would be a guess about which the model meant.
+        val twice = "if (a) {\n    go();\n    stop();\n}\nif (b) {\n        go();\n        stop();\n}\n"
+
+        assertSame(FileTextMatcher.Match.NotFound, FileTextMatcher.match(twice, "go();\nstop();", "halt();"))
+    }
+
+    @Test
+    fun givenLinesWhoseTextDiffers_whenMatchedWithoutTheirIndentation_thenNothingIsFound() {
+        assertSame(FileTextMatcher.Match.NotFound, FileTextMatcher.match(classFile, "void b() {\n    z();\n}", ""))
+    }
+
+    @Test
+    fun givenAnIndentedSnippetInAWindowsFile_whenMatched_thenTheFilesLineEndingsAreKept() {
+        val crlf = classFile.replace("\n", "\r\n")
+
+        val found = FileTextMatcher.match(crlf, "void b() {\n    y();\n}", "void b() {\n    z();\n}") as FileTextMatcher.Match.Found
+
+        assertEquals("    void b() {\r\n        y();\r\n    }", found.oldString)
+        assertEquals("    void b() {\r\n        z();\r\n    }", found.newString)
+    }
 
     private fun found(match: FileTextMatcher.Match) =
         match as? FileTextMatcher.Match.Found ?: error("expected a match, got $match")

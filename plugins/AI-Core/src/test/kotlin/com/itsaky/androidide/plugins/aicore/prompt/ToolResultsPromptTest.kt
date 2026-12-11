@@ -42,11 +42,13 @@ class ToolResultsPromptTest {
                 "and every dependency you write — and an API a result calls deprecated or removed never " +
                 "appears in your code. The parts of the request no tool covers — " +
                 "explanation, design, code — you still write from your own knowledge. The action " +
-                "succeeded. If that was the whole request, you are DONE — reply with the \"respond\" " +
-                "tool briefly confirming what happened. If parts of the request are still undone, do " +
-                "the next one now: call its tool, or write that part of the answer yourself. Never " +
-                "reply only to say what you will do next, and do not call a tool for a step the user " +
-                "did not ask for.",
+                "succeeded, but the user cannot see its result: they see only what you write with the " +
+                "\"respond\" tool. If the request is now fully done, call \"respond\": for a question, " +
+                "its \"message\" is the complete answer itself, written from the result above (never " +
+                "only that you read, opened or searched something); for a change you made, say briefly " +
+                "what changed. If parts of the request are still undone, do the next one now: call its " +
+                "tool, or write that part of the answer yourself. Never reply only to say what you " +
+                "will do next, and do not call a tool for a step the user did not ask for.",
             turn,
         )
     }
@@ -56,8 +58,48 @@ class ToolResultsPromptTest {
         val turn = render(openFile, listOf(ToolResult.failure("File not found", "does not exist")))
 
         assertTrue(turn.startsWith("<tool_response>\n[open_file] FAILED: File not found\ndoes not exist\n"))
-        assertTrue(turn.endsWith("If the task is complete, give the user your final answer. Otherwise, call the next tool."))
-        assertFalse(turn.contains("you are DONE"))
+        assertTrue(
+            turn.endsWith(
+                "A call above FAILED, so what it was for did not happen. Never tell the user it worked. If the " +
+                    "error says how to fix the call, fix it and call the tool again now. Otherwise call " +
+                    "\"respond\" and say plainly what failed and why.",
+            ),
+        )
+        assertFalse(turn.contains("The action succeeded"))
+    }
+
+    @Test
+    fun givenTheUsersRequest_whenRendering_thenItIsSaidAgainAfterTheResults() {
+        // By the turn after a tool result a small model had lost the question, and answered "the
+        // file has been read" to "read it and explain it".
+        val turn = ToolResultsPrompt.render(
+            shippedConfig, "respond", 4000, openFile, listOf(ToolResult.success("ok")), request = "Read A.kt\nand explain it",
+        )
+
+        assertTrue(turn, turn.contains("you still write from your own knowledge. The user asked: \"Read A.kt and explain it\". The action"))
+    }
+
+    @Test
+    fun givenNoRequest_whenRendering_thenNothingIsSaidAgain() {
+        assertFalse(render(openFile, listOf(ToolResult.success("ok"))).contains("The user asked"))
+    }
+
+    @Test
+    fun givenARequestThatLooksLikeATag_whenRendering_thenItReachesTheModelVerbatim() {
+        val turn = ToolResultsPrompt.render(
+            shippedConfig, "respond", 4000, openFile, listOf(ToolResult.success("ok")), request = "what is {{TERMINAL_TOOL}}",
+        )
+
+        assertTrue(turn, turn.contains("The user asked: \"what is {{TERMINAL_TOOL}}\"."))
+    }
+
+    @Test
+    fun givenAVeryLongRequest_whenRendering_thenOnlyItsStartIsSaidAgain() {
+        val turn = ToolResultsPrompt.render(
+            shippedConfig, "respond", 4000, openFile, listOf(ToolResult.success("ok")), request = "x".repeat(5000),
+        )
+
+        assertTrue(turn, turn.contains("The user asked: \"" + "x".repeat(ToolResultsPrompt.REQUEST_CHAR_LIMIT) + "…\"."))
     }
 
     @Test
@@ -68,7 +110,8 @@ class ToolResultsPromptTest {
         val turn = render(calls, listOf(ToolResult.success("read"), ToolResult.failure("nope")))
 
         assertTrue(turn.contains("[read_file] read\n</tool_response>\n\n<tool_response>\n[open_file] FAILED: nope"))
-        assertTrue(turn.endsWith("call the next tool."))
+        assertTrue(turn.endsWith("say plainly what failed and why."))
+        assertFalse(turn.contains("The action succeeded"))
     }
 
     @Test
@@ -104,7 +147,7 @@ class ToolResultsPromptTest {
             shippedConfig, "answer", 4000, openFile, listOf(ToolResult.success("ok")),
         )
 
-        assertTrue(turn.contains("reply with the \"answer\" tool"))
+        assertTrue(turn.contains("If the request is now fully done, call \"answer\":"))
     }
 
     @Test

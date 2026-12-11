@@ -109,10 +109,13 @@ data class AgentPromptConfig(
      * @property grounding what every tool-results turn asks of the next reply.
      * @property afterSuccess what to do next when every tool in the batch succeeded.
      * @property afterFailure what to do next otherwise.
+     * @property request the user's request, said again after the results.
      * @property unfinished the turn after a reply that ran tools and then ended without the
      *   terminal tool.
      * @property unappliedWrite the turn after a reply that tried to finish while a file change had
      *   failed and no later write to that file had succeeded.
+     * @property lookedFirst what follows the result of a read made in place of a change the model
+     *   sent without having seen the file.
      * @property repeatedAfterSuccess the turn after a reply that re-issued the batch that had just
      *   succeeded, asking the run to answer instead.
      * @property requiredTool the turn after a reply that answered before calling the tool the run
@@ -124,8 +127,10 @@ data class AgentPromptConfig(
         val grounding: PromptText,
         val afterSuccess: PromptText,
         val afterFailure: PromptText,
+        val request: PromptText,
         val unfinished: PromptText,
         val unappliedWrite: PromptText,
+        val lookedFirst: PromptText,
         val repeatedAfterSuccess: PromptText,
         val requiredTool: PromptText,
     )

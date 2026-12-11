@@ -102,6 +102,23 @@ Four rules the store applies, each of which was a bug before it was a rule:
   the *budgeted* list for the same reason: a name the mask permits but the prompt
   never mentioned is a name the model cannot use. A run in flight keeps the
   snapshot it started with.
+- **The grammar spells out each tool's arguments.** A built-in's call must carry
+  its required arguments by name, in schema order, and may add only its own
+  optional ones, so a small model cannot send `create_file` a `new_string` or
+  leave `old_string` out. A tool whose schema holds a list or an object keeps
+  the any-arguments rule.
+- **A change sent blind is run as a read.** On a text-protocol backend, an
+  `edit_file` whose `old_string` is not in the file exactly once, or a
+  `create_file` over a file that exists, is replaced by `read_file` on that file
+  when the run has not read or written it yet (`tool/LookFirst.kt`). The history
+  keeps the read, not the call the model sent, because a small model shown its
+  failed call sends it again. The change still counts as not made until a later
+  write to that file succeeds.
+- **`edit_file` meets the model halfway on two things.** An empty `old_string`
+  adds `new_string` inside the file's class or root element, or at its end
+  (`Insertion`); and an `old_string` whose lines are in the file under other
+  indentation matches when exactly one run of lines fits, with `new_string`
+  moved to the file's indentation (`FileTextMatcher`).
 - **`PromptToolBudget` caps what reaches the prompt** — 12 contributed tools, 200
   characters of description each, flattened to one line. One MCP server can
   advertise ninety tools; the cap lives here because every backend renders the
@@ -175,7 +192,7 @@ into one document:
 | `rules.yml` | `rules` | Priority groups, highest first; each has a `heading` (`CRITICAL`, `IMPORTANT`, `MANDATORY`, `OPTIONAL`) and its `items`. **Adding a rule is adding an item.** |
 | `tools.yml` | `tools`, `tool_call_format` | What introduces the tool list, and how to write a call as text (sent only under the text protocol). The list itself is the tools the run offers (`PromptToolCatalog`). |
 | `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states the device's date and time on every prompt, and that the web tools are there. |
-| `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), and the `required_tool` turn sent once when a run that had to search first answers without searching. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
+| `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, the user's request said again after each batch (`request`), what to do next after a success or a failure, the `looked_first` words added to a read that was run in place of a change, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), and the `required_tool` turn sent once when a run that had to search first answers without searching. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
 | `context_files.yml` | `context_files` | The heading over the files the user attached to a message, and the notice inside one cut to the size limit. |
 | `chat_title.yml` | `chat_title` | The system prompt of the one-off request that names a chat from its first message, before the agent replies. |
 | `web_search.yml` | `web_search` | The system prompt of the one-off request the `web_search` tool makes through the active backend. It may use `CURRENT_TIME`, so "latest" is read as of the device's date. |

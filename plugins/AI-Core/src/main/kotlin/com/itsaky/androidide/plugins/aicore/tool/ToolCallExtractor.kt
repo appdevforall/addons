@@ -133,8 +133,9 @@ class ToolCallExtractor {
         fun renderEnvelope(name: String, args: Map<String, Any?>): String {
             val argsJson = JSONObject()
             for ((key, value) in args) argsJson.put(key, value ?: JSONObject.NULL)
-            val call = JSONObject().put("tool", name).put("args", argsJson)
-            return "$OPEN_TAG$call$CLOSE_TAG"
+            // Written out, not put in a JSONObject: the envelope is "tool" then "args" whatever
+            // order that class keeps its keys in.
+            return "$OPEN_TAG{\"tool\":${JSONObject.quote(name)},\"args\":$argsJson}$CLOSE_TAG"
         }
 
         /**

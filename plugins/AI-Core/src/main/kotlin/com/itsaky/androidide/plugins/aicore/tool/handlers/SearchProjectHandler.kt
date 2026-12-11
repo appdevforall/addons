@@ -73,7 +73,14 @@ class SearchProjectHandler(
     private fun searchTree(root: File, query: String, searchInContents: Boolean): ToolResult {
         val results = mutableListOf<String>()
         searchFilesRecursive(root, query, results, searchInContents, MAX_RESULTS)
-        val noMatches = "No ${if (searchInContents) "content" else "files"} found matching '$query'"
+        // The tool is described as searching "by name or content": a query no file is named for is
+        // looked for inside them, without the model having to know the flag.
+        if (results.isEmpty() && !searchInContents) searchFilesRecursive(root, query, results, true, MAX_RESULTS)
+        val noMatches = if (searchInContents) {
+            "No content found matching '$query'"
+        } else {
+            "No file is named like '$query' and no file contains it"
+        }
         return resultOf(results, query, noMatches)
     }
 

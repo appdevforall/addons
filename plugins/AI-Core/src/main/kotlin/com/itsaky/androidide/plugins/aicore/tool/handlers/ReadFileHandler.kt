@@ -57,13 +57,15 @@ class ReadFileHandler(
                 PathGuard.Resolution.Escaped ->
                     return ToolResult.failure("File path must be within project directory")
                 PathGuard.Resolution.NotFound ->
-                    return ToolResult.failure("File does not exist: $filePath")
+                    return ToolResult.failure(PathGuard.suggestPathsFor(filePath).notFound(filePath))
             }
+            // The file's own path, not the one asked for: the model reuses whatever a result names.
+            val path = file.relativeToOrSelf(java.io.File(PathGuard.projectRoot())).path
 
             when {
-                !file.isFile -> ToolResult.failure("Path is not a file: $filePath")
-                !file.canRead() -> ToolResult.failure("Cannot read file: $filePath")
-                else -> pageOf(FilePager(file.readText()), request, filePath)
+                !file.isFile -> ToolResult.failure("Path is not a file: $path")
+                !file.canRead() -> ToolResult.failure("Cannot read file: $path")
+                else -> pageOf(FilePager(file.readText()), request, path)
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error reading file", e)

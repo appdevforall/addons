@@ -44,7 +44,9 @@ import com.itsaky.androidide.plugins.aicore.tool.ToolCall
 import com.itsaky.androidide.plugins.aicore.tool.ToolCallExtractor
 import com.itsaky.androidide.plugins.aicore.tool.ToolExecutionTracker
 import com.itsaky.androidide.plugins.aicore.tool.ToolHandler
+import com.itsaky.androidide.plugins.aicore.tool.LookFirst
 import com.itsaky.androidide.plugins.aicore.tool.ToolOutputBudget
+import com.itsaky.androidide.plugins.aicore.tool.isTerminalToolName
 import com.itsaky.androidide.plugins.aicore.tool.pathsIn
 import com.itsaky.androidide.plugins.aicore.tool.sources.ToolSourceStore
 import com.itsaky.androidide.plugins.aicore.tool.handlers.BuiltInToolHandlers
@@ -231,6 +233,7 @@ class ChatViewModel(
         repeatedAfterSuccessTurn = toolResultsPrompt::repeatedAfterSuccess,
         requiredToolTurn = toolResultsPrompt::requiredTool,
         unappliedWriteTurn = toolResultsPrompt::unappliedWrite,
+        lookedFirstTurn = toolResultsPrompt::lookedFirst,
     )
     val toolExecutionTracker = ToolExecutionTracker()
 
@@ -334,6 +337,10 @@ class ChatViewModel(
     /** Whether the current run's most recent tool batch failed; reset per run. */
     @Volatile
     private var lastToolFailedThisRun = false
+
+    /** Whether an answer after that failed batch already showed the failure notice; reset per batch. */
+    @Volatile
+    private var failureNoticeShown = false
 
     /** Whether the next turn answers a request to finish after a prose answer; read once. */
     @Volatile
@@ -925,6 +932,7 @@ class ChatViewModel(
 
         // Record whether this batch's last tool failed (read by runModelTurn).
         lastToolFailedThisRun = results.lastOrNull()?.success == false
+        failureNoticeShown = false
 
         withContext(Dispatchers.Main) {
             results.forEachIndexed { index, result ->
@@ -1104,6 +1112,7 @@ class ChatViewModel(
         AgentTrace.beginRun(currentBackendId, userMessage, runFiles.size)
         // Reset per-run tool tracking.
         lastToolFailedThisRun = false
+        failureNoticeShown = false
         askedToFinishAfterProse = false
         proseTurnShowedAnswer = false
         activityMessageId = null
@@ -1258,6 +1267,13 @@ class ChatViewModel(
                             onAskedToFinish = { askedToFinishAfterProse = proseTurnShowedAnswer },
                             onStepStarted = { runStep = it },
                         ),
+                        request = userMessage,
+                        // A natively-calling backend keeps its calls outside the history text.
+                        lookFirst = if (callsToolsNatively) {
+                            null
+                        } else {
+                            LookFirst(tools.router::getHandler).let { it::insteadOf }
+                        },
                     )
                     rollBack = false
                     if (loopResult.completed && generationEpoch.get() == epoch) {
@@ -1835,7 +1851,10 @@ class ChatViewModel(
                     val recapsShownAnswer = askedToFinishAfterProse.also { askedToFinishAfterProse = false }
 
                     // A recap of the prose answer already on screen would show the answer twice.
-                    if (AgentReplyRenderer.isSilentTurn(toolCalls, RESPOND_TOOL, recapsShownAnswer, lastToolFailed)) {
+                    if (AgentReplyRenderer.isSilentTurn(
+                            toolCalls, RESPOND_TOOL, recapsShownAnswer, lastToolFailed, failureNoticeShown,
+                        )
+                    ) {
                         viewModelScope.launch(Dispatchers.Main) {
                             removeMessageFromSession(agentMessageId)
                         }
@@ -1852,6 +1871,9 @@ class ChatViewModel(
                         noResponseText = str(R.string.agent_no_response),
                         unparsedReplyText = { str(unparsedReplyMessage(it)) },
                     )
+                    if (lastToolFailed && toolCalls.any { isTerminalToolName(it.name, RESPOND_TOOL) }) {
+                        failureNoticeShown = true
+                    }
                     proseTurnShowedAnswer = toolCalls.isEmpty() &&
                         AgentReplyRenderer.showsAnswer(displayText, str(R.string.agent_no_response))
                     if (AnswerReview.holdsCode(displayText)) {

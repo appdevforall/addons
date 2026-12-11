@@ -38,6 +38,22 @@ class ApprovalTextFormatterTest {
     }
 
     @Test
+    fun givenAnEmptyOldString_whenFormatted_thenItReadsAsAnAdditionWithNothingRemoved() {
+        // The dialog showed "- Remove -" over an empty line, as if the edit took something out.
+        val text = ApprovalTextFormatter.formatEdit(
+            editArgs(
+                EditFileHandler.ARG_PATH to "Main.kt",
+                EditFileHandler.ARG_OLD to "",
+                EditFileHandler.ARG_NEW to "fun greet() = \"Hello\"",
+            )
+        )
+
+        assertFalse(text, text.contains("Remove"))
+        assertTrue(text, text.contains("Nothing is removed"))
+        assertTrue(text, text.contains("+ fun greet() = \"Hello\""))
+    }
+
+    @Test
     fun givenAnEmptyNewString_whenFormatted_thenItReadsAsADeletionRatherThanAnEmptyAddition() {
         val text = ApprovalTextFormatter.formatEdit(
             editArgs(

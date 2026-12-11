@@ -22,6 +22,8 @@ import com.itsaky.androidide.plugins.services.LlmInferenceService.ChatMessage.Ro
  * @param unappliedWriteTurn words the turn sent when a run answers while a file change it attempted
  *   failed and has not been redone. Sent once; if the run still ends with the change outstanding,
  *   however it ends, the user is told it was not made. Null turns the check off.
+ * @param lookedFirstTurn words added to the result of a read that `run`'s `lookFirst` made in place
+ *   of a change, saying the change is still to make. Null adds nothing.
  */
 class AgentLoop(
     private val formatToolResults: ToolResultsFormatter,
@@ -36,9 +38,13 @@ class AgentLoop(
     private val repeatedAfterSuccessTurn: (suspend () -> String)? = null,
     private val requiredToolTurn: (suspend (String) -> String)? = null,
     private val unappliedWriteTurn: (suspend () -> String)? = null,
+    private val lookedFirstTurn: (suspend () -> String)? = null,
 ) {
 
     companion object {
+        /** Stands in for the result of a change that a read was run in place of. */
+        private val NOT_MADE = ToolResult.failure("The file was read first; the change was not made")
+
         /**
          * Max model turns per user message, as a backstop against a model that never stops calling
          * tools. At 8 a two-line rename ran out mid-way and left the file half-edited; the
@@ -259,6 +265,13 @@ class AgentLoop(
      * @param requiredTool a tool the run must call before it may finish, e.g. a web search before a
      *   code review; asked for once through [requiredToolTurn]. Null requires nothing.
      * @param events UI/state callbacks.
+     * @param request the user's message this run answers, said again after each tool batch; blank
+     *   says nothing.
+     * @param lookFirst a call to run in place of the one the model sent alone in a turn, or null to
+     *   run that one; see [LookFirst]. The turn is kept in [history] as the call that ran, since a
+     *   model shown the call it sent sends it again, and the call it sent counts as a change not
+     *   made until a later write to its file succeeds. Only for a backend whose history holds
+     *   calls as text.
      * @return the run [Result].
      */
     suspend fun run(
@@ -273,6 +286,8 @@ class AgentLoop(
         canonicalName: (String) -> String = { it },
         requiredTool: String? = null,
         events: Events = object : Events {},
+        request: String = "",
+        lookFirst: (suspend (ToolCall) -> ToolCall?)? = null,
     ): Result {
         var turn = 0
         val progress = ToolCallProgressGuard(
@@ -338,9 +353,15 @@ class AgentLoop(
 
             // Terminal tool alone ends the loop; if co-emitted with real tools, run those first.
             // Renamed once here: the progress guard and the result caps look tools up by exact name.
-            val realCalls = (terminalTool?.let { tt ->
+            val sentCalls = (terminalTool?.let { tt ->
                 calls.filterNot { isTerminalToolName(it.name, tt) }
             } ?: calls).map { it.copy(name = canonicalName(it.name)) }
+            val looked = sentCalls.singleOrNull()?.takeIf { calls.size == 1 }?.let { lookFirst?.invoke(it) }
+            if (looked != null && history.lastOrNull()?.role == Role.ASSISTANT) {
+                history[history.lastIndex] =
+                    ChatMessage(Role.ASSISTANT, ToolCallExtractor.renderEnvelope(looked.name, looked.args))
+            }
+            val realCalls = looked?.let(::listOf) ?: sentCalls
             // Only the terminal tool: an answer, which a run owing its required tool may not give yet.
             if (realCalls.isEmpty() && requiredPending) {
                 requiredPending = false
@@ -406,8 +427,13 @@ class AgentLoop(
             if (results.isNotEmpty() && results.all { it.success }) askedToAnswerAfterRepeat = false
             progress.recordResults(results)
             unapplied.record(realCalls.zip(results), writesFiles, changesPaths, writtenFilesOf, changeOf)
+            if (looked != null) {
+                unapplied.record(sentCalls.map { it to NOT_MADE }, writesFiles, changesPaths, writtenFilesOf, changeOf)
+            }
             events.onToolResults(turn, realCalls, results)
-            history.add(ChatMessage(Role.USER, formatToolResults.format(realCalls, results)))
+            val resultsTurn = formatToolResults.format(realCalls, results, request)
+            val stillToMake = lookedFirstTurn?.takeIf { looked != null }?.invoke()
+            history.add(ChatMessage(Role.USER, listOfNotNull(resultsTurn, stillToMake).joinToString(" ")))
         }
 
         events.onMaxIterationsReached(turn)
