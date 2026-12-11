@@ -30,15 +30,20 @@ fresh device before running anything.</p>
 
 <h2>The commands</h2>
 <table>
-  <tr><th>Command</th><th>What it runs</th><th>Stopped after</th></tr>
-  <tr><td><a href="#run-app">Run app</a></td><td>the project entry point</td><td>30 minutes</td></tr>
-  <tr><td><a href="#run-current-file">Run current file</a></td><td>the open <code>.py</code> file</td><td>30 minutes</td></tr>
-  <tr><td><a href="#install-requirements">Install requirements</a></td><td><code>pip install -r requirements.txt</code></td><td>5 minutes</td></tr>
-  <tr><td><a href="#run-tests">Run tests</a></td><td><code>python -m pytest -q</code></td><td>10 minutes</td></tr>
+  <tr><th>Command</th><th>What it runs</th><th>Where it runs, and when it stops</th></tr>
+  <tr><td><a href="#run-app">Run app</a></td><td>the project entry point</td><td>the Terminal, until you press Ctrl+C or tap Run again</td></tr>
+  <tr><td><a href="#run-current-file">Run current file</a></td><td>the open <code>.py</code> file</td><td>the Terminal, until you press Ctrl+C or tap Run again</td></tr>
+  <tr><td><a href="#install-requirements">Install requirements</a></td><td><code>pip install -r requirements.txt</code></td><td>Build Output, after 5 minutes</td></tr>
+  <tr><td><a href="#run-tests">Run tests</a></td><td><code>python -m pytest -q</code></td><td>Build Output, after 10 minutes</td></tr>
 </table>
-<p>Every command streams its output into the <b>Build Output</b> panel at the bottom of the editor,
-and the panel opens itself when a command starts. While a command is running its toolbar button
-turns into a Cancel button: tap it to stop the process.</p>
+<p><b>Run app</b> and <b>Run current file</b> open the <b>Terminal</b>, so a program that asks a
+question with <code>input()</code> shows it, and you type the answer there. To stop the program,
+press <b>Ctrl+C</b> (Ctrl is in the row of extra keys above the keyboard), or tap Run again,
+which stops the last run before starting a new one. Press Back to return to the editor; the
+program keeps running, and you can see it again by opening the Terminal from the sidebar.</p>
+<p><b>Install requirements</b> and <b>Run tests</b> stream their output into the <b>Build
+Output</b> panel at the bottom of the editor. While one runs, its toolbar button turns into a
+Cancel button: tap it to stop the process.</p>
 
 <h3 id="run-app">Run app</h3>
 <p>Looks for an entry point in the project root and runs the first one it finds:</p>
@@ -50,14 +55,15 @@ turns into a Cancel button: tap it to stop the process.</p>
   <li><code>wsgi.py</code></li>
 </ol>
 <p>When none of those exist the command says so and stops, rather than guessing.</p>
-<p>Output is unbuffered, so <code>print()</code> lines and a Flask request log appear as they
-happen instead of arriving in a block at the end. A Flask app keeps running until you cancel it;
-open the port it prints (<code>5000</code> by default) in a browser on the device to use the app.</p>
+<p>The program runs in the Terminal, so <code>print()</code> lines, <code>input()</code> questions
+and a Flask request log appear as they happen. A Flask app keeps running until you press Ctrl+C or
+tap Run again; open the port it prints (<code>5000</code> by default) in a browser on the device to
+use the app.</p>
 <p>If the run fails because a module is missing and the project has a <code>requirements.txt</code>,
 the plugin installs the dependencies for you, then asks you to tap Run again.</p>
 
 <h3 id="run-current-file">Run current file</h3>
-<p>Appears only while a <code>.py</code> file is open, and runs exactly that file by its full path.
+<p>Appears only while a <code>.py</code> file is open, and runs exactly that file in the Terminal.
 Use it for a script that is not the project entry point - a data fixture, a one-off check, a
 scratch file.</p>
 <p>Missing dependencies are installed from <code>requirements.txt</code> the same way as Run app.</p>
@@ -83,9 +89,10 @@ is fetched with pip before the tests start, so the first run takes longer than l
 </ul>
 
 <h2>Stopping a runaway process</h2>
-<p>A Python process started by the plugin is tied to the IDE: if the IDE is killed, the child
-process is killed with it, so a forgotten Flask server cannot keep holding a port after the IDE is
-gone. Each command also has its own time limit, listed in the table above.</p>
+<p>A program started with Run app or Run current file runs in the Terminal: press Ctrl+C there,
+or tap Run again. If it ignores Ctrl+C, close its Terminal session. Install requirements and Run
+tests are tied to the IDE: if the IDE is killed, their process is killed with it, and each has the
+time limit listed in the table above.</p>
 
 <h2>Turning it off</h2>
 <p>Disable Python Tools in the Plugin Manager. The Python commands disappear, the Gradle actions

@@ -169,15 +169,17 @@
 
   <h3>Quality-of-life behaviour</h3>
   <ul>
-    <li><strong>Live output.</strong> Commands run with
-        <code>PYTHONUNBUFFERED=1</code>, so app output and pip progress stream
+    <li><strong>Live output and input.</strong> Run app and Run current file
+        run in the IDE's Terminal through <code>IdeTerminalService</code>, so
+        <code>input()</code> works. Other commands run with
+        <code>PYTHONUNBUFFERED=1</code>, so pip and pytest output streams
         into the build panel instead of appearing only at exit.</li>
     <li><strong>Auto-install on a missing import.</strong> If a run fails with
         <code>ModuleNotFoundError</code> or <code>ImportError</code>, the plugin
         notifies the user and runs <code>pip install -r requirements.txt</code>.</li>
-    <li><strong>Clean cancel.</strong> Cancelling a run stops the whole
-        process tree, including a Flask reloader child, so the server releases
-        its port.</li>
+    <li><strong>Stopping a run.</strong> Ctrl+C in the Terminal stops a run.
+        Tapping Run again stops the last run first, so a Flask server
+        releases its port before the new one starts.</li>
   </ul>
 </section>
 
@@ -240,12 +242,14 @@
 
   <h3>Process lifecycle</h3>
   <p>
-    Commands are shell commands (<code>sh -c</code>) run through
-    <code>IdeCommandService</code>. The entry point is launched with
-    <code>exec</code>, so the Python process, not a wrapper shell, is the one
-    the host tracks. To make cancel tear down a Flask reloader's worker child,
-    the plugin ships a small <code>sitecustomize.py</code> on
-    <code>PYTHONPATH</code> that sets the kernel parent-death signal:
+    Run app and Run current file start from <code>onActionStarted</code>:
+    the plugin calls <code>IdeTerminalService.runInTerminal</code> and polls
+    <code>readCommand</code> until the program exits, while the build action
+    itself only prints a line. The other commands are shell commands
+    (<code>sh -c</code>) run through <code>IdeCommandService</code>. So that
+    cancelling one also ends its child processes, the plugin ships a small
+    <code>sitecustomize.py</code> on <code>PYTHONPATH</code> that sets the
+    kernel parent-death signal:
   </p>
   <pre><code># sitecustomize.py (installed into the plugin dir, added to PYTHONPATH)
 import ctypes, signal
