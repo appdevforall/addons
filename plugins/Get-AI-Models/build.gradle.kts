@@ -13,10 +13,12 @@ android {
 
     defaultConfig {
         applicationId = "org.appdevforall.getaimodels"
-        minSdk = 21
+        // Below 24, D8 turns calls to the plugin API's default interface methods into calls on
+        // synthetic `$-CC` classes that the host, built without that desugaring, does not have.
+        minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
 
     buildTypes {
