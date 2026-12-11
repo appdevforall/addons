@@ -787,7 +787,8 @@ class OpenAiBackend(
      * POST [body] and feed each streamed chunk to [onChunk].
      *
      * Tokens already delivered before a mid-stream failure stay delivered; the caller resets its
-     * buffer before a retry, which only ever happens on a 400 raised before any token arrived.
+     * buffer before a retry, which only ever happens on an error raised from the status line,
+     * before any token arrived.
      *
      * @param accumulator collects the native tool-call fragments the stream carries
      * @return what else the stream carried, for diagnosing an empty reply
@@ -923,11 +924,7 @@ class OpenAiBackend(
      * @param target the server and model that refused, both named in the message.
      */
     private fun notifyToolsUnsupported(target: ServerModel) {
-        val appContext = context.androidContext.applicationContext
-        val message = appContext.getString(R.string.openai_error_tools_unsupported, target.model, target.baseUrl)
-        Handler(Looper.getMainLooper()).post {
-            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
-        }
+        toast(context.androidContext.getString(R.string.openai_error_tools_unsupported, target.model, target.baseUrl))
     }
 
     private suspend fun <T> retryingTransient(request: suspend () -> T): T =
@@ -938,12 +935,17 @@ class OpenAiBackend(
             "OpenAiBackend: ${error.statusCode} from ${getBaseUrl()}; " +
                 "retry $retry of ${TransientRetry.MAX_RETRIES} in ${waitMs}ms"
         )
-        val message = context.androidContext.getString(
-            if (error.statusCode == 429) R.string.openai_retry_rate_limited else R.string.openai_retry_busy,
-            waitMs / 1_000,
-            retry,
-            TransientRetry.MAX_RETRIES,
+        toast(
+            context.androidContext.getString(
+                if (error.statusCode == 429) R.string.openai_retry_rate_limited else R.string.openai_retry_busy,
+                waitMs / 1_000,
+                retry,
+                TransientRetry.MAX_RETRIES,
+            )
         )
+    }
+
+    private fun toast(message: String) {
         val appContext = context.androidContext.applicationContext
         Handler(Looper.getMainLooper()).post {
             Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
