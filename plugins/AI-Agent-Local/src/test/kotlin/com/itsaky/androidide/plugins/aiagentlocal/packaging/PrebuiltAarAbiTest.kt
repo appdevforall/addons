@@ -105,9 +105,25 @@ class PrebuiltAarAbiTest {
         )
     }
 
+    @Test
+    fun givenTheCommittedAar_whenInspected_thenNoLibraryCarriesTheBuildersHomeFolder() {
+        // Assert messages embed source paths; unmapped, the plugin publishes the builder's user name.
+        val offenders = jniLibs.keys
+            .associateWith { HOME_FOLDER_PATH.findAll(String(libraryBytes(it), Charsets.ISO_8859_1)).count() }
+            .filterValues { it > 0 }
+        assertEquals(
+            "Native libraries carry absolute paths from the build machine (count per library);" +
+                " llama-impl/build.gradle.kts maps them away with -ffile-prefix-map",
+            emptyMap<String, Int>(),
+            offenders,
+        )
+    }
+
     /** The whole JNI wrapper library; the stamp sits in its read-only data, so no prefix suffices. */
-    private fun wrapperBytes(): ByteArray = ZipFile(aar).use { zip ->
-        zip.getInputStream(zip.getEntry(wrapperEntry)).use { it.readBytes() }
+    private fun wrapperBytes(): ByteArray = libraryBytes(wrapperEntry)
+
+    private fun libraryBytes(entryName: String): ByteArray = ZipFile(aar).use { zip ->
+        zip.getInputStream(zip.getEntry(entryName)).use { it.readBytes() }
     }
 
     private fun sha256Hex(text: String): String =
@@ -153,6 +169,9 @@ class PrebuiltAarAbiTest {
 
         /** Must match SOURCE_STAMP in llama-android.cpp; the hash CMake appends follows it. */
         const val SOURCE_STAMP_PREFIX = "llama-android-source-sha256:"
+
+        /** A path under some user's home folder, on macOS or Linux. */
+        val HOME_FOLDER_PATH = Regex("/(?:Users|home)/[^/\\u0000]+/")
 
         /** The 16 KB page size arm64 Android may use; segments must align to it or the loader rejects. */
         const val MIN_SEGMENT_ALIGNMENT = 16384L

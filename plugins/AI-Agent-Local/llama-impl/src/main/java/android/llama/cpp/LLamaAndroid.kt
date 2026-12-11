@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
+import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -102,9 +103,9 @@ class LLamaAndroid : ILlamaController {
     private val isStopped = AtomicBoolean(false)
 
     /**
-     * Optional GBNF grammar constraining the next generation(s). When set, [send]
-     * builds a fresh grammar-constrained sampler per call (grammar state is
-     * per-generation) and frees it afterward. Null → the plain load-time sampler.
+     * Optional GBNF grammar constraining the next generation(s). When set, the engine builds the
+     * grammar afresh for each [send], since its state is per-generation. Null, or a grammar that
+     * does not parse, leaves the reply to the plain load-time sampler.
      */
     @Volatile
     private var grammar: String? = null
@@ -176,8 +177,7 @@ class LLamaAndroid : ILlamaController {
     private external fun backend_free()
     private external fun new_batch(nTokens: Int, embd: Int, nSeqMax: Int): Long
     private external fun free_batch(batch: Long)
-    private external fun new_sampler(): Long
-    private external fun new_grammar_sampler(model: Long, grammar: String): Long
+    private external fun new_sampler(model: Long): Long
     private external fun free_sampler(sampler: Long)
     private external fun bench_model(
         context: Long,
@@ -194,19 +194,60 @@ class LLamaAndroid : ILlamaController {
     private external fun completion_init(
         context: Long,
         batch: Long,
+        sampler: Long,
         text: String,
         formatChat: Boolean,
         nLen: Int,
-        stop: Array<String>
+        stop: Array<String>,
+        grammar: String?
     ): Int
 
-    private external fun completion_loop(
-        context: Long,
-        batch: Long,
-        sampler: Long,
-        nLen: Int,
-        ncur: IntVar
-    ): String?
+    private external fun completion_loop(context: Long, batch: Long): String?
+
+    private external fun completion_finish(context: Long)
+
+    private external fun completion_stats(): LongArray
+
+    /**
+     * What the engine spent on the last reply. All zeroes before the first one.
+     *
+     * @return the timings and counts of the most recent [send]
+     */
+    suspend fun lastGenerationStats(): GenerationStats =
+        withContext(runLoop()) { GenerationStats.from(completion_stats()) }
+
+    private external fun save_prompt_state(context: Long, path: String): Boolean
+
+    private external fun load_prompt_state(context: Long, path: String): Int
+
+    /**
+     * Saves what the engine has read so far to [file], for [restorePromptState] to start from.
+     *
+     * @return whether the file was written; false when no model is loaded or nothing has been read
+     */
+    suspend fun savePromptState(file: File): Boolean =
+        withContext(runLoop()) {
+            when (val state = threadLocalState.get()) {
+                is State.Loaded -> save_prompt_state(state.context, file.absolutePath)
+                else -> false
+            }
+        }
+
+    /**
+     * Starts the engine from what [savePromptState] wrote, so that the next prompt is read only
+     * from where it departs from the saved one.
+     *
+     * The file must have been saved by the same model with the same KV cache type.
+     *
+     * @return how many tokens were restored, 0 when the file is missing or could not be used
+     */
+    suspend fun restorePromptState(file: File): Int =
+        withContext(runLoop()) {
+            when (val state = threadLocalState.get()) {
+                is State.Loaded -> if (file.isFile) load_prompt_state(state.context, file.absolutePath) else 0
+                else -> 0
+            }
+        }
 
     private external fun kv_cache_clear(context: Long)
 
@@ -286,7 +327,7 @@ class LLamaAndroid : ILlamaController {
                         batch = new_batch(2048, 0, 1)
                         if (batch == 0L) throw IllegalStateException("new_batch() failed")
 
-                        sampler = new_sampler()
+                        sampler = new_sampler(model)
                         if (sampler == 0L) throw IllegalStateException("new_sampler() failed")
                     } catch (failure: Throwable) {
                         // Reverse of the allocation order, and the model last: it owns the rest.
@@ -327,27 +368,16 @@ class LLamaAndroid : ILlamaController {
                     kv_cache_clear(state.context)
                 }
 
-                // A grammar sampler is stateful, so build a fresh one for this
-                // generation and free it when done. Fall back to the plain
-                // load-time sampler if there's no grammar or it fails to build.
-                val grammarText = grammar
-                val grammarSampler = grammarText?.let { new_grammar_sampler(state.model, it) }
-                    ?.takeIf { it != 0L }
-                if (grammarText != null && grammarSampler == null) {
-                    log.warn("Grammar sampler failed to build; falling back to the plain sampler")
-                }
-                val sampler = grammarSampler ?: state.sampler
-
                 try {
-                    val ncur = IntVar(
-                        completion_init(
-                            state.context,
-                            state.batch,
-                            message,
-                            formatChat,
-                            nlen,
-                            stop.toTypedArray()
-                        )
+                    completion_init(
+                        state.context,
+                        state.batch,
+                        state.sampler,
+                        message,
+                        formatChat,
+                        nlen,
+                        stop.toTypedArray(),
+                        grammar
                     )
 
                     while (true) {
@@ -356,14 +386,15 @@ class LLamaAndroid : ILlamaController {
                             break
                         }
 
-                        val str = completion_loop(state.context, state.batch, sampler, nlen, ncur)
+                        val str = completion_loop(state.context, state.batch)
                         if (str == null) {
                             break
                         }
                         emit(str)
                     }
                 } finally {
-                    if (grammarSampler != null) free_sampler(grammarSampler)
+                    // Also frees the grammar the engine built for this reply.
+                    completion_finish(state.context)
                 }
             }
 
@@ -404,6 +435,9 @@ class LLamaAndroid : ILlamaController {
         @JvmStatic
         private external fun native_configureKvCacheReuse(enabled: Boolean)
 
+        @JvmStatic
+        private external fun native_configureDraft(maxTokens: Int)
+
         // Public wrapper methods that ensure library is loaded first
         @JvmStatic
         fun configureThreads(nThreads: Int, nThreadsBatch: Int) {
@@ -423,6 +457,22 @@ class LLamaAndroid : ILlamaController {
             native_configureKvCacheReuse(enabled)
         }
 
+        /**
+         * Sets how many tokens the engine may guess ahead each time it runs the model; it guesses
+         * 11 at most unless told otherwise. The model confirms or discards every guess, so a
+         * wrong one costs only time.
+         *
+         * Running several tokens at once rounds differently than running them one by one, so
+         * where two tokens are tied a reply can take the other one.
+         *
+         * @param maxTokens the most tokens to guess per step, capped at 11; 0 turns guessing off
+         */
+        @JvmStatic
+        fun configureDraft(maxTokens: Int) {
+            NativeLibraryLoader.ensureLoaded()
+            native_configureDraft(maxTokens)
+        }
+
         @JvmStatic
         fun configureMaxTokens(maxTokens: Int) {
             _instance.updateMaxTokens(maxTokens)
@@ -436,18 +486,6 @@ class LLamaAndroid : ILlamaController {
                 3 -> nativeLog.warn(cleanMessage)  // GGML_LOG_LEVEL_WARN  = 3
                 4 -> nativeLog.info(cleanMessage)   // GGML_LOG_LEVEL_INFO  = 4
                 else -> nativeLog.debug(cleanMessage)
-            }
-        }
-
-        private class IntVar(value: Int) {
-            @Volatile
-            var value: Int = value
-                // Removed private set to allow JNI to call getValue()
-
-            fun inc() {
-                synchronized(this) {
-                    value += 1
-                }
             }
         }
 

@@ -38,6 +38,36 @@ To regenerate the AAR after bumping the llama.cpp fork, see
 submodule + NDK/CMake). Notes on the fork live in
 [SUBMODULE_NOTES.md](SUBMODULE_NOTES.md).
 
+## How replies are kept fast
+
+On a phone most of the wait for an answer is the model reading the conversation. The rest is
+one pass over about a gigabyte of weights for every token written. Five things cut those two
+costs:
+
+| What | Where | What it does |
+|---|---|---|
+| Stable prompt layout | `backend/StablePromptLayout.kt` | ai-core puts the time of day and the open file in the system prompt, at the top, and each change made the engine read the whole conversation again. The system prompt a conversation started with now stays where it is, for the conversations after it too; lines that changed are given to the model in front of the turn at which they changed. |
+| Cache kept by text | `tokenize_keeping_cache` in `llama-android.cpp` | The model writes `<tool_call>` as four ordinary tokens and the tokenizer reads the same text back as one special token. Cached tokens are kept for as long as they spell out the new prompt, so a reply is not read again in the turn after it. |
+| Saved prompt state | `LocalLlmBackend.saveConversationOpening` | After the first reply of a conversation the engine's state is written to the cache directory (`prompt-state-*.bin`, about 15 KB per token). A model loaded later starts from it and reads only what differs. |
+| One-token grammar check | `sample_constrained` | The model's first choice is checked against the grammar on its own; the whole vocabulary is checked only after eight refusals. It picks the token the `grammar -> penalties -> greedy` chain picks. |
+| Guessing ahead | `prepare_draft`, `feed` | Where the reply repeats earlier text, the tokens that followed that text are decoded in the same pass as the token just picked. Each one the model then picks itself costs no pass of its own. `LLamaAndroid.configureDraft(0)` turns it off. |
+
+How far a guess goes is decided from what a pass costs on the phone, which the engine times as it
+runs (`DecodeCost`). The cost is not a line: llama.cpp multiplies four tokens against the weights
+at a time and any left over one by one, so on a Pixel 9 Pro a pass of four tokens costs 1.9 passes
+of one, a pass of three 2.4. The length chosen is the one expected to settle the most tokens for
+its time, and a pass one token short of a cheap size is filled up.
+
+Guessing ahead decodes several tokens in one pass, and that arithmetic differs in its last bits
+from decoding them one at a time. Where two tokens are tied, the reply can take the other one.
+
+Every reply logs a `generate:` line under `AiAgentLocal.llama-android`: tokens read and
+reused, time spent reading, choosing and decoding, guesses made and confirmed.
+`GenerationTrace` logs the wait for the first token and the tokens per second after it, and
+with `adb shell setprop log.tag.AiAgentLocal.GenerationTrace VERBOSE` saves each request to
+`files/local-ai-capture/`. `ReplayBenchmark` (androidTest) replays those on a device, so two
+builds can be timed on the same work.
+
 ## Installation
 
 Install **`ai-core` as well** — without the router this plugin has nothing to
@@ -93,6 +123,8 @@ root of `com/itsaky/androidide/plugins/aiagentlocal/`.
 
 - `plugin/LocalLlmPlugin.kt` — plugin entry point; registers the backend with ai-core
 - `backend/LocalLlmBackend.kt` — on-device GGUF inference over the llama.cpp AAR
+- `backend/StablePromptLayout.kt` — keeps each prompt an extension of the one before it
+- `backend/GenerationTrace.kt` — per-reply timings, and request capture for `ReplayBenchmark`
 - `model/GgufModelInspector.kt` — refuses embedding-only models before they SIGABRT
 - `model/ModelLoadDiagnostics.kt` / `model/ModelLoadMessages.kt` — load-failure
   classification and its user-facing wording

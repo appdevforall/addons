@@ -7,6 +7,13 @@ The llama.cpp source is managed as a git submodule pointing to:
 - **Branch:** `androidide-custom`
 - **Path:** `subprojects/llama.cpp/`
 
+## Pinned commit
+
+The plugin is built from `2fff9e6b` (ggml-org/llama.cpp, 2026-12-11). `llama-android.cpp` uses the
+public `llama.h` API alone and needs none of the fork's own changes. The fork had one change to the
+engine: it commented out the `madvise` calls that read the model file ahead. Upstream reads ahead.
+On a Pixel 9 Pro, with the model file already in memory, loading it takes 1.0 s where it took 0.9 s.
+
 ## Updating the Submodule
 
 When llama.cpp fork is updated:

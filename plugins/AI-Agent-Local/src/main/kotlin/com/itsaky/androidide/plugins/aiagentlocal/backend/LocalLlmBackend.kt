@@ -120,6 +120,11 @@ class LocalLlmBackend(
          */
         private const val LEGACY_MODEL_CACHE_DIR = "llm-models"
 
+        private const val PROMPT_STATE_PREFIX = "prompt-state-"
+
+        /** A longer opening than this is not saved: about 15 KB of file per token. */
+        private const val PROMPT_STATE_MAX_TOKENS = 4096
+
         /** How long an answered probe stands in for the next one; see [probeAnswerIsFresh]. */
         private val REACHABILITY_TRUST_NANOS = TimeUnit.SECONDS.toNanos(5)
 
@@ -148,6 +153,16 @@ class LocalLlmBackend(
     /** Renders load diagnoses as user-facing text; keeps R.string lookups out of this engine. */
     private val loadMessages by lazy { ModelLoadMessages(context.androidContext) }
     private val errorMessages by lazy { GenerationErrorMessages(context.androidContext) }
+
+    private val promptLayout = StablePromptLayout()
+
+    /**
+     * The name of the file that keeps the engine's reading of the latest conversation's opening
+     * for the resident model, or null before a model was loaded. A conversation opens with the same
+     * instructions as the one before it, so a model loaded later starts from this file instead of
+     * reading them again.
+     */
+    @Volatile private var promptStateName: String? = null
 
     @Volatile private var modelLoaded = false
 
@@ -228,6 +243,9 @@ class LocalLlmBackend(
                 quantizeKv = quantizeKv,
                 fallbackNCtx = fallbackContextTokens,
             )
+            promptStateFile()?.let { file ->
+                context.logger.info("LocalLlmBackend: restored ${llama.restorePromptState(file)} saved prompt tokens")
+            }
         }
         override suspend fun unload() = llama.unload()
         override suspend fun contextSize() = llama.getContextSize()
@@ -503,6 +521,11 @@ class LocalLlmBackend(
             updateContextWindow { plannedContext = PlannedContext(modelRef, contextSize.contextTokens) }
 
             context.logger.info("Loading model: $modelRef via ${opened.nativePath}")
+            // ponytail: a model is told apart by its reference and size; a different model of the
+            // same shape and byte count saved to the same place would be given the other's state.
+            // Add the file's modification time if models start being replaced in place.
+            promptStateName = PROMPT_STATE_PREFIX +
+                Integer.toHexString("$modelRef|$modelSizeBytes|${contextSize.kvType}".hashCode()) + ".bin"
             try {
                 engine.load(
                     nativePath = opened.nativePath,
@@ -781,6 +804,9 @@ class LocalLlmBackend(
      * native loop sees EOG immediately, generation ends before it starts, and the caller gets a
      * successful-but-empty response with no error to explain it.
      *
+     * The turns go through [promptLayout] first, so that a system prompt that changed since the
+     * conversation began does not make the engine read the whole conversation again.
+     *
      * @param systemPrompt the system message, or null to omit the system turn
      * @param prompt the user message
      * @param history earlier turns, rendered as their own ChatML turns before [prompt]
@@ -790,11 +816,8 @@ class LocalLlmBackend(
         systemPrompt: String?,
         prompt: String,
         history: List<ChatMessage> = emptyList()
-    ): String = buildString {
-        if (systemPrompt != null) {
-            append("<|im_start|>system\n").append(systemPrompt).append("<|im_end|>\n")
-        }
-        for (msg in history) {
+    ): String {
+        val turns = history.map { msg ->
             val role = when (msg.role) {
                 ChatMessage.Role.USER -> "user"
                 ChatMessage.Role.ASSISTANT -> "assistant"
@@ -802,10 +825,18 @@ class LocalLlmBackend(
                 // No native function calling here, so a tool result rides in as a user turn.
                 ChatMessage.Role.TOOL -> "user"
             }
-            append("<|im_start|>").append(role).append("\n").append(msg.content).append("<|im_end|>\n")
+            PromptTurn(role, msg.content)
+        } + PromptTurn("user", prompt)
+        val layout = promptLayout.arrange(systemPrompt, turns)
+        return buildString {
+            if (layout.system != null) {
+                append("<|im_start|>system\n").append(layout.system).append("<|im_end|>\n")
+            }
+            for (turn in layout.turns) {
+                append("<|im_start|>").append(turn.role).append("\n").append(turn.content).append("<|im_end|>\n")
+            }
+            append("<|im_start|>assistant\n")
         }
-        append("<|im_start|>user\n").append(prompt).append("<|im_end|>\n")
-        append("<|im_start|>assistant\n")
     }
 
     override fun generate(prompt: String, config: LlmConfig): CompletableFuture<LlmResponse> {
@@ -984,6 +1015,7 @@ class LocalLlmBackend(
 
                         val startTime = System.currentTimeMillis()
                         var tokenCount = 0
+                        var firstTokenMs = 0L
                         val responseBuilder = StringBuilder()
 
                         // Apply the caller's grammar for this send() only; reset in the finally.
@@ -998,12 +1030,19 @@ class LocalLlmBackend(
                             clearCache = false
                         ).collect { token ->
                             ensureActive()
+                            if (tokenCount == 0) firstTokenMs = System.currentTimeMillis() - startTime
                             callback.onToken(token)
                             responseBuilder.append(token)
                             tokenCount++
                         }
 
-                        callback.onComplete(LlmResponse.success(responseBuilder.toString(), tokenCount, System.currentTimeMillis() - startTime))
+                        val totalMs = System.currentTimeMillis() - startTime
+                        GenerationTrace.record(
+                            context.androidContext, fullPrompt, grammar, config.maxTokens,
+                            responseBuilder.toString(), tokenCount, firstTokenMs, totalMs,
+                        )
+                        callback.onComplete(LlmResponse.success(responseBuilder.toString(), tokenCount, totalMs))
+                        saveConversationOpening()
                     } finally {
                         llama.setGrammar(null)
                     }
@@ -1020,6 +1059,27 @@ class LocalLlmBackend(
                 callback.onError(message, kind)
             }
         }
+    }
+
+    /**
+     * Saves the engine's state after a reply for which it had to read most of the prompt, which is
+     * what the first reply of a conversation looks like. Later replies add to what was read and
+     * are not saved: only how a conversation opens is the same in the next one.
+     */
+    private suspend fun saveConversationOpening() {
+        val file = promptStateFile() ?: return
+        val stats = llama.lastGenerationStats()
+        if (stats.reusedTokens * 2 >= stats.promptTokens || stats.promptTokens > PROMPT_STATE_MAX_TOKENS) return
+        if (!llama.savePromptState(file)) context.logger.warn("LocalLlmBackend: could not save the prompt state")
+    }
+
+    /** The resident model's prompt state file, after removing the files kept for any other model. */
+    private fun promptStateFile(): File? {
+        val name = promptStateName ?: return null
+        val directory = context.androidContext.cacheDir
+        directory.listFiles { _, other -> other.startsWith(PROMPT_STATE_PREFIX) && other != name }
+            ?.forEach { it.delete() }
+        return File(directory, name)
     }
 
     /**

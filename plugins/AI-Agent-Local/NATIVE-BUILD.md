@@ -155,6 +155,11 @@ them from. A variant added to or dropped from the build has to be added to or dr
 `CPU_VARIANTS` in `llama-android.cpp` and `PrebuiltAarAbiTest` too. Do not replace this with `-march=armv8.2-a+dotprod`: a Cortex-A53
 phone would then crash on its first instruction.
 
+ggml builds three ARMv9 variants as well (`_armv9.0_1`, `_armv9.2_1`, `_armv9.2_2`: SVE2 and SME).
+`llama-impl/build.gradle.kts` leaves them out of the AAR. On a Pixel 9 Pro, which loads `_armv9.0_1` when
+it is there, reading a 1,288-token prompt took 24.4 s with it and 24.3 s with `_armv8.6_1`, and the three
+add 3 MB. Measure again before shipping them for phones with SME.
+
 Check a rebuilt AAR with `llvm-objdump -d` on each variant: the `armv8.0_1` library must hold no `sdot`
 and the `armv8.2_1` library must. On a phone, the log line `backends: loaded CPU variant ...` and the
 `System Info` line (`DOTPROD = 1`) show what was picked; a variant that failed to load logs why.
@@ -404,7 +409,7 @@ jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
 ### Size Optimization
 
 Current release sizes:
-- **ai-agent-local**: ~17.5 MB (includes the arm64-v8a llama.cpp native libraries, four CPU variants among them)
+- **ai-agent-local**: ~21.8 MB (includes the arm64-v8a llama.cpp native libraries, four CPU variants among them)
 - **ai-assistant-plugin**: ~2 MB (UI and business logic)
 
 To reduce size further:
@@ -435,9 +440,9 @@ When contributing changes to the AI plugins:
 
 ---
 
-**Last Updated:** 2026-06-24
+**Last Updated:** 2026-12-11
 **Tested with:**
-- Android SDK 34
-- NDK 26.1.10909125
-- llama.cpp commit b6521
-- Gradle 8.7
+- Android SDK 36
+- NDK 27.0.12077973
+- llama.cpp commit 2fff9e6b (ggml-org/llama.cpp, 2026-12-11)
+- Gradle 9.6.1
