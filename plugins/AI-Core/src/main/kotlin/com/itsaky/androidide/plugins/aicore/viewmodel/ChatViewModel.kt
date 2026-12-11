@@ -369,8 +369,9 @@ class ChatViewModel(
      * @property messageId the bubble it was shown in.
      * @property displayText the bubble's text.
      * @property historyText what the model wrote, as the transcript keeps it.
+     * @property historyIndex where that turn was appended to the transcript.
      */
-    private data class CodeReply(val messageId: String, val displayText: String, val historyText: String)
+    private data class CodeReply(val messageId: String, val displayText: String, val historyText: String, val historyIndex: Int)
 
     /** This run's last reply holding code; written on the stream's thread, read after the loop. */
     @Volatile
@@ -1460,10 +1461,11 @@ class ChatViewModel(
         AgentTrace.stage("REVIEW", "changed=${corrected != null} ms=$ms chars=${corrected?.length ?: 0}")
         if (corrected == null || generationEpoch.get() != epoch) return
         // The draft's turn, so a follow-up question builds on the answer the user was shown.
-        val turn = history.indexOfLast {
-            it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT &&
-                AnswerReview.correctedTurn(it.content, draft.historyText, corrected) != null
-        }
+        val turn = AnswerReview.draftTurnIndex(
+            history.map { if (it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT) it.content else null },
+            draft.historyText,
+            draft.historyIndex,
+        )
         if (turn >= 0) {
             val content = AnswerReview.correctedTurn(history[turn].content, draft.historyText, corrected)!!
             history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, content)
@@ -1872,7 +1874,7 @@ class ChatViewModel(
                     proseTurnShowedAnswer = toolCalls.isEmpty() &&
                         AgentReplyRenderer.showsAnswer(displayText, str(R.string.agent_no_response))
                     if (AnswerReview.holdsCode(displayText)) {
-                        runCodeReply = CodeReply(agentMessageId, displayText, reply.historyText)
+                        runCodeReply = CodeReply(agentMessageId, displayText, reply.historyText, turns.size)
                     }
                     // An unreadable call usually parses on a second try, so its bubble carries Retry.
                     val unparsed = toolCalls.isEmpty() && ToolCallExtractor.diagnoseUnparsedReply(text) != null

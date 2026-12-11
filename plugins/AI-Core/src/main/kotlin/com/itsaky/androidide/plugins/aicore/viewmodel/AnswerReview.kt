@@ -149,6 +149,21 @@ internal object AnswerReview {
     }
 
     /**
+     * Which history turn is the draft's. A later turn can start with the draft too (a silent recap that adds prose
+     * after it), and the last match would pick that one, so the position the draft was recorded at wins.
+     *
+     * @param assistantTurns the history's contents, null where the turn is not the assistant's.
+     * @param draft what the model wrote in the draft's reply (its history text).
+     * @param recordedAt where the draft's turn was appended, or -1 when unknown.
+     * @return the draft's index; the last matching turn when [recordedAt] no longer holds it; -1 when none does.
+     */
+    fun draftTurnIndex(assistantTurns: List<String?>, draft: String, recordedAt: Int): Int {
+        val at = assistantTurns.getOrNull(recordedAt)
+        if (at != null && correctedTurn(at, draft, "") != null) return recordedAt
+        return assistantTurns.indexOfLast { it != null && correctedTurn(it, draft, "") != null }
+    }
+
+    /**
      * The corrected answer, or null to keep the draft: when the reply was cut off before
      * [END_MARKER], came back empty, or changed nothing.
      *

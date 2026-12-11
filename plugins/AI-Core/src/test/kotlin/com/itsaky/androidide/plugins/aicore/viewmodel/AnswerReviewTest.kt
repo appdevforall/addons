@@ -97,6 +97,21 @@ class AnswerReviewTest {
     }
 
     @Test
+    fun givenARecapThatStartsWithTheDraft_whenTheDraftIsLocated_thenItsOwnTurnIsChosen() {
+        val draft = "```kotlin\nval a = 1\n```"
+        val turns = listOf("question", draft, "finish up", draft + "\n\nrecap prose")
+        val assistant = listOf(null, turns[1], null, turns[3])
+
+        assertEquals(1, AnswerReview.draftTurnIndex(assistant, draft, 1))
+    }
+
+    @Test
+    fun givenARecordedPositionThatNoLongerHoldsTheDraft_whenLocated_thenTheLastMatchIsUsed() {
+        assertEquals(1, AnswerReview.draftTurnIndex(listOf(null, "the draft", "other"), "the draft", 2))
+        assertEquals(-1, AnswerReview.draftTurnIndex(listOf(null, "other"), "the draft", 5))
+    }
+
+    @Test
     fun givenAWebSearchThenManyLargeFileReads_whenJoined_thenTheSearchSurvivesAndTheOldestReadsGo() {
         val search = "✓ web_search(query=ktor)\nKtor 3.6.0 is current"
         val reads = (1..12).map { "✓ read_file(path=F$it.kt)\nF$it " + "x".repeat(12_000) }
