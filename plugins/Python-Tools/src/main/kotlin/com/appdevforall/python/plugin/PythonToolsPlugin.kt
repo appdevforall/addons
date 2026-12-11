@@ -85,6 +85,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     // Run app and Run current file keep separate runs, so a script can talk to a server that Run app started.
+    // Run current file on the entry point itself uses Run app's run.
     private val terminalLock = Mutex()
     private val terminalSlots = mapOf(ACTION_RUN_APP to TerminalSlot(), ACTION_RUN_CURRENT_FILE to TerminalSlot())
 
@@ -233,7 +234,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             }
             ACTION_RUN_CURRENT_FILE -> editorService?.getCurrentFile()
                 ?.takeIf { it.name.endsWith(".py") }
-                ?.let { file -> runInTerminal(actionId) { runFileCommand(file, root) } }
+                ?.let { file ->
+                    // The file Run app runs, such as a Flask app.py, shares Run app's run: a second copy
+                    // would fail on the port the first still holds.
+                    val entry = root?.let(::entryPointFile)
+                    val slotId = if (entry != null && sameFile(file, entry)) ACTION_RUN_APP else actionId
+                    runInTerminal(slotId) { runFileCommand(file, root) }
+                }
         }
     }
 
@@ -270,14 +277,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             output.contains("ImportError")
 
     /** What Run app runs in the Terminal: the first entry point found, or null when there is none. */
-    private fun entryPointCommand(root: File): String? = when {
-        File(root, "app.py").isFile -> "python app.py"
-        File(root, "main.py").isFile -> "python main.py"
-        File(root, "manage.py").isFile -> "python manage.py runserver"
-        File(root, "__main__.py").isFile -> "python __main__.py"
-        File(root, "wsgi.py").isFile -> "python wsgi.py"
-        else -> null
+    private fun entryPointCommand(root: File): String? = entryPointFile(root)?.let { file ->
+        if (file.name == "manage.py") "python manage.py runserver" else "python ${file.name}"
     }
+
+    /** The file Run app runs: the first of [ENTRY_POINTS] in [root]. */
+    private fun entryPointFile(root: File): File? = ENTRY_POINTS.map { File(root, it) }.firstOrNull { it.isFile }
+
+    private fun sameFile(a: File, b: File): Boolean = a.absoluteFile.normalize() == b.absoluteFile.normalize()
 
     /** Runs [file] by its path from [root] when it is inside it, so the echoed line stays short. */
     private fun runFileCommand(file: File, root: File?): String {
@@ -385,7 +392,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         when (state) {
             is TerminalCommandResult.Completed -> {
                 Log.i(TAG, "Terminal run exited with ${state.exitCode}")
-                // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the shell. -1 means the
+                // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
                 // Terminal couldn't tell, for example because the session closed.
                 if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output)) {
                     installRequirements()
@@ -703,6 +710,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // endregion
 
     companion object {
+        private val ENTRY_POINTS = listOf("app.py", "main.py", "manage.py", "__main__.py", "wsgi.py")
         private const val TAG = "PythonToolsPlugin"
         private const val RUN_APP_SCRIPT =
             "if [ -f app.py ]; then exec python app.py; " +

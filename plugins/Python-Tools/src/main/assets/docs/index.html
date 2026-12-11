@@ -41,7 +41,8 @@ question with <code>input()</code> shows it, and you type the answer there. To s
 press <b>Ctrl+C</b> (Ctrl is in the row of extra keys above the keyboard), or tap Run again,
 which stops the last run before starting a new one. Run app and Run current file keep separate runs,
 so a script started with Run current file can talk to a server started with Run app without stopping
-it. Press Back to return to the editor; the program keeps running, and you can see it again by
+it. If the open file is the one Run app runs, such as <code>app.py</code>, Run current file restarts
+Run app's run instead of starting a second copy. Press Back to return to the editor; the program keeps running, and you can see it again by
 opening the Terminal from the sidebar.</p>
 <p><b>Install requirements</b> and <b>Run tests</b> stream their output into the <b>Build
 Output</b> panel at the bottom of the editor. While one runs, its toolbar button turns into a
@@ -67,7 +68,7 @@ the plugin installs the dependencies for you, then asks you to tap Run again.</p
 <h3 id="run-current-file">Run current file</h3>
 <p>Appears only while a <code>.py</code> file is open, and runs exactly that file in the Terminal.
 Use it for a script that is not the project entry point - a data fixture, a one-off check, a
-scratch file.</p>
+scratch file. Tap it again to stop the last run and start a new one.</p>
 <p>Missing dependencies are installed from <code>requirements.txt</code> the same way as Run app.</p>
 
 <h3 id="install-requirements">Install requirements</h3>

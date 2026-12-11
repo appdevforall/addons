@@ -178,8 +178,9 @@
         <code>ModuleNotFoundError</code> or <code>ImportError</code>, the plugin
         notifies the user and runs <code>pip install -r requirements.txt</code>.</li>
     <li><strong>Stopping a run.</strong> Ctrl+C in the Terminal stops a run.
-        Tapping Run again stops the last run first, so a Flask server
-        releases its port before the new one starts.</li>
+        Tapping a Run button again stops that button's last run first, so a
+        Flask server releases its port before the new one starts. Run current
+        file on the entry point itself uses Run app's run, for the same reason.</li>
   </ul>
 </section>
 
@@ -277,7 +278,8 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
       <tr><td><code>IdeTemplateService</code></td><td>Build and register the Flask and Starter templates from assets.</td></tr>
       <tr><td><code>IdeProjectService</code></td><td>Resolve the open project's root for domain detection.</td></tr>
       <tr><td><code>IdeEditorService</code></td><td>Read the focused file for <em>Run current file</em>.</td></tr>
-      <tr><td><code>IdeCommandService</code></td><td>Run shell commands (run, pip, pytest, interpreter install).</td></tr>
+      <tr><td><code>IdeTerminalService</code></td><td>Run <em>Run app</em> and <em>Run current file</em> in the Terminal, poll and stop them.</td></tr>
+      <tr><td><code>IdeCommandService</code></td><td>Run shell commands (pip, pytest, interpreter install).</td></tr>
       <tr><td><code>IdeUIService</code></td><td>Surface notices (install prompts, run failures, stop notices).</td></tr>
     </tbody>
   </table>
