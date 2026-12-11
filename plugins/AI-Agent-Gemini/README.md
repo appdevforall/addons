@@ -95,6 +95,15 @@ The engine and the YAML plumbing (`PromptTemplateEngine`, `PromptConfigLoader`,
 `com.itsaky.androidide.plugins.ai.prompt`, shared with ai-core and the other backends.
 Only `GeminiPromptConfig`, its mapping in `GeminiPromptConfigParser`, and `sharedPromptConfig` are this plugin's own.
 
+## Rate limits and busy servers
+
+A 429 or a 408/5xx is sent again up to twice (`TransientRetry`): after the wait
+in the error body's `RetryInfo.retryDelay` (or a `retry-after` header), else
+after 1 s then 2 s. An ask longer than 60 s is reported at once rather than
+waited out. A Toast names the wait, so the run does not look stuck. The
+failure is raised from the status line before any of the body is read, so a
+retry never repeats text or a tool call. Embeddings are not retried.
+
 ## Key classes
 
 Every source file sits in a package named for its layer; nothing is loose at the
@@ -103,6 +112,8 @@ root of `com/itsaky/androidide/plugins/aiagentgemini/`.
 - `plugin/GeminiPlugin.kt` — plugin entry point; registers the backend with ai-core
 - `backend/GeminiBackend.kt` — the REST transport, streaming (SSE), embeddings and model catalog
 - `backend/GeminiEmbeddingProtocol.kt` — the `batchEmbedContents` body, per-call cap and positional reply (pure)
+- `backend/TransientRetry.kt` — which failures are sent again, and after how long (pure)
+- `errors/GeminiHttpException.kt` — a non-2xx answer, with its status and the wait the API asked for
 - `errors/GeminiErrorFormatter.kt` — turns an API failure into one translated sentence
 - `security/SecureApiKeyStore.kt` — this plugin's Keystore alias, over the IDE's `KeystoreSecretStore`
 - `preferences/GeminiPreferences.kt` — this plugin's settings store, plus the

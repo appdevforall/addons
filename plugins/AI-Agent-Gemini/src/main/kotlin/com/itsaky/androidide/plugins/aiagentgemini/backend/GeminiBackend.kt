@@ -1,14 +1,17 @@
 package com.itsaky.androidide.plugins.aiagentgemini.backend
 
 import android.content.SharedPreferences
+import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.widget.Toast
 import com.itsaky.androidide.plugins.PluginContext
 import com.itsaky.androidide.plugins.aiagentgemini.R
 import com.itsaky.androidide.plugins.aiagentgemini.errors.CredentialFailure
 import com.itsaky.androidide.plugins.aiagentgemini.errors.CredentialFailureLog
 import com.itsaky.androidide.plugins.aiagentgemini.errors.GeminiErrorFormatter
 import com.itsaky.androidide.plugins.aiagentgemini.errors.GeminiFailure
+import com.itsaky.androidide.plugins.aiagentgemini.errors.GeminiHttpException
 import com.itsaky.androidide.plugins.aiagentgemini.errors.failureKind
 import com.itsaky.androidide.plugins.aiagentgemini.errors.isCredentialProblem
 import com.itsaky.androidide.plugins.aiagentgemini.logging.LOG_PREFIX
@@ -434,13 +437,15 @@ class GeminiBackend(
                 val contents = JSONArray().put(contentJson("user", prompt))
                 val body = buildRequestJson(contents, config)
                 val text = if (GeminiWebSearch.isRequested(config)) {
-                    val response = requestJson(
-                        getModelName(), METHOD_GENERATE_CONTENT, apiKey, GeminiWebSearch.declareSearch(body)
-                    )
+                    val response = retryingTransient {
+                        requestJson(
+                            getModelName(), METHOD_GENERATE_CONTENT, apiKey, GeminiWebSearch.declareSearch(body)
+                        )
+                    }
                     val resolved = resolveSources(GeminiWebSearch.sourceUris(response))
                     GeminiWebSearch.withSources(extractText(response), response, resolved)
                 } else {
-                    requestText(getModelName(), apiKey, body)
+                    retryingTransient { requestText(getModelName(), apiKey, body) }
                 }
 
                 if (text.isBlank()) {
@@ -558,7 +563,7 @@ class GeminiBackend(
                             "tools=${tools.size} declared=${declaredToolCount(body)} " +
                             tools.joinToString(",") { it.name }
                     )
-                    outcome = streamOnce(body, apiKey, callback)
+                    outcome = retryingTransient { streamOnce(body, apiKey, callback) }
                     if (!outcome.isEmptyStop || empties++ == EMPTY_REPLY_AUTO_RETRIES) break
                 }
 
@@ -714,7 +719,7 @@ class GeminiBackend(
 
                 val contents = buildContents(history, prompt)
 
-                val text = requestText(getModelName(), apiKey, buildRequestJson(contents, config))
+                val text = retryingTransient { requestText(getModelName(), apiKey, buildRequestJson(contents, config)) }
 
                 if (text.isBlank()) {
                     future.complete(LlmResponse.failure(userMessage(GeminiFailure.NoReply(null))))
@@ -1046,19 +1051,42 @@ class GeminiBackend(
     }
 
     /**
-     * Throw an [IOException] carrying the API's error body on a non-2xx response, so
-     * [formatErrorMessage] can turn it into a user-facing message.
+     * Throw a [GeminiHttpException] carrying the API's error body on a non-2xx response, so
+     * [formatErrorMessage] can turn it into a user-facing message and [TransientRetry] can read
+     * the status and the wait the API asked for.
      */
     private fun checkResponse(conn: HttpURLConnection) {
         val code = conn.responseCode
         if (code !in 200..299) {
             val err = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-            throw IOException("Gemini HTTP $code: $err")
+            val retryAfter = GeminiHttpException.retryDelaySeconds(err)
+                ?: conn.getHeaderField("retry-after")?.trim()?.toLongOrNull()
+            throw GeminiHttpException(code, err, retryAfter)
         }
         // Every request passes here, streaming or not, and a 2xx is the API accepting the key: any
         // recorded refusal describes a credential that is no longer the one in use. Cleared here
         // rather than on one success path, which left the pane accusing a key it had just proven.
         credentialFailures.clear()
+    }
+
+    private suspend fun <T> retryingTransient(request: suspend () -> T): T =
+        TransientRetry.run(onRetry = ::announceRetry, attempt = request)
+
+    private fun announceRetry(error: GeminiHttpException, retry: Int, waitMs: Long) {
+        context.logger.warn(
+            "GeminiBackend: ${error.statusCode} from the API; " +
+                "retry $retry of ${TransientRetry.MAX_RETRIES} in ${waitMs}ms"
+        )
+        val message = context.androidContext.getString(
+            if (error.statusCode == 429) R.string.gemini_retry_rate_limited else R.string.gemini_retry_busy,
+            waitMs / 1_000,
+            retry,
+            TransientRetry.MAX_RETRIES,
+        )
+        val appContext = context.androidContext.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+        }
     }
 
     /**

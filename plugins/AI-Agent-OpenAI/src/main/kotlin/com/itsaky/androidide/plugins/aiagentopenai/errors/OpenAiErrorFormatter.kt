@@ -299,8 +299,8 @@ object OpenAiErrorFormatter {
         "prompt is too long",
     )
 
-    /** True when a 429 is about money rather than request rate. */
-    private fun OpenAiApiError.mentionsBilling(): Boolean {
+    /** True when a 429 is about money rather than request rate, which no wait fixes. */
+    internal fun OpenAiApiError.mentionsBilling(): Boolean {
         val text = "${apiCode.orEmpty()} ${apiType.orEmpty()} ${apiMessage.orEmpty()}".lowercase()
         return listOf("billing", "credit", "quota", "insufficient_quota", "payment")
             .any { text.contains(it) }

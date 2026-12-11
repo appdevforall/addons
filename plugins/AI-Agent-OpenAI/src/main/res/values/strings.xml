@@ -26,6 +26,8 @@
     <string name="openai_error_request_rejected">The server rejected the request.</string>
     <string name="openai_error_request_rejected_reason">The server rejected the request. %1$s</string>
     <string name="openai_error_service_unavailable">The server is temporarily unavailable (HTTP %1$d). Try again in a moment.</string>
+    <string name="openai_retry_rate_limited">Server rate limit reached. Retrying in %1$d s (%2$d of %3$d).</string>
+    <string name="openai_retry_busy">The server is busy. Retrying in %1$d s (%2$d of %3$d).</string>
     <string name="openai_error_unexpected">The server returned an error (HTTP %1$d).</string>
     <string name="openai_error_unexpected_reason">The server returned an error (HTTP %1$d). %2$s</string>
     <string name="openai_error_server_not_running">Nothing answered at %1$s. Check that the server is running and that this device can reach it.</string>

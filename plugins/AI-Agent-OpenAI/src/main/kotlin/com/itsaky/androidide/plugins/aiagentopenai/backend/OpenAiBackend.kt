@@ -520,7 +520,7 @@ class OpenAiBackend(
                         future.complete(LlmResponse.failure(webSearchUnsupported(), FailureKind.OTHER))
                         return@launch
                     }
-                    requestWebSearch(prompt, config)
+                    retryingTransient { requestWebSearch(prompt, config) }
                 } else {
                     requestText(OpenAiRequestBuilder.messages(emptyList(), prompt, config.systemPrompt), config)
                 }
@@ -707,10 +707,12 @@ class OpenAiBackend(
                                 "tools=${declared.size} " +
                                 declared.joinToString(",") { it.name }
                         )
-                        outcome = streamOnce(body, accumulator) { chunk ->
-                            chunkCount++
-                            fullText.append(chunk)
-                            callback.onToken(chunk)
+                        outcome = retryingTransient {
+                            streamOnce(body, accumulator) { chunk ->
+                                chunkCount++
+                                fullText.append(chunk)
+                                callback.onToken(chunk)
+                            }
                         }
                         calls = accumulator.requests()
                         outcome.droppedCalls = accumulator.droppedCalls
@@ -928,6 +930,26 @@ class OpenAiBackend(
         }
     }
 
+    private suspend fun <T> retryingTransient(request: suspend () -> T): T =
+        TransientRetry.run(onRetry = ::announceRetry, attempt = request)
+
+    private fun announceRetry(error: OpenAiHttpException, retry: Int, waitMs: Long) {
+        context.logger.warn(
+            "OpenAiBackend: ${error.statusCode} from ${getBaseUrl()}; " +
+                "retry $retry of ${TransientRetry.MAX_RETRIES} in ${waitMs}ms"
+        )
+        val message = context.androidContext.getString(
+            if (error.statusCode == 429) R.string.openai_retry_rate_limited else R.string.openai_retry_busy,
+            waitMs / 1_000,
+            retry,
+            TransientRetry.MAX_RETRIES,
+        )
+        val appContext = context.androidContext.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     /**
      * Run [attempt] and, if the server rejected one optional parameter, run it once more without it.
      *
@@ -971,7 +993,7 @@ class OpenAiBackend(
             val body = OpenAiRequestBuilder.body(
                 messages, getModelName(), stream = false, config = config, tuning = tuning
             )
-            text = postChat(body) { reader -> extractText(JSONObject(reader.readText())) }
+            text = retryingTransient { postChat(body) { reader -> extractText(JSONObject(reader.readText())) } }
         }
         return text
     }
