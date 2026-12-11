@@ -43,6 +43,7 @@ import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
 
@@ -76,10 +77,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
 
-    // One Terminal run at a time: a new run stops the last one first.
+    /** One Run action's Terminal run: tapping the same action again stops its last run first. */
+    private class TerminalSlot {
+        var job: Job? = null // Read and written only while holding terminalLock.
+        @Volatile var commandId: String? = null
+        val taps = AtomicInteger()
+    }
+
+    // Run app and Run current file keep separate runs, so a script can talk to a server that Run app started.
     private val terminalLock = Mutex()
-    private var terminalJob: Job? = null // Read and written only while holding terminalLock.
-    @Volatile private var terminalCommandId: String? = null
+    private val terminalSlots = mapOf(ACTION_RUN_APP to TerminalSlot(), ACTION_RUN_CURRENT_FILE to TerminalSlot())
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
@@ -89,7 +96,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         commandService = context.services.get(IdeCommandService::class.java)
         uiService = context.services.get(IdeUIService::class.java)
         tooltipService = context.services.get(IdeTooltipService::class.java)
-        terminalService = context.services.get(IdeTerminalService::class.java)
+        terminalService = try {
+            context.services.get(IdeTerminalService::class.java)
+        } catch (e: LinkageError) {
+            // Code on the Go before 26.42 has no Terminal service: Run then uses Build Output, as before.
+            Log.w(TAG, "IdeTerminalService is not available", e)
+            null
+        }
         Log.i(TAG, "Python Tools initialized")
         return true
     }
@@ -211,7 +224,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val root = projectService?.getCurrentProject()?.rootDir
         when (actionId) {
             ACTION_RUN_APP -> if (root != null) {
-                runInTerminal {
+                runInTerminal(actionId) {
                     entryPointCommand(root) ?: run {
                         notify("No entry point found. Add main.py or app.py to the project folder.", long = true)
                         null
@@ -220,7 +233,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             }
             ACTION_RUN_CURRENT_FILE -> editorService?.getCurrentFile()
                 ?.takeIf { it.name.endsWith(".py") }
-                ?.let { file -> runInTerminal { runFileCommand(file, root) } }
+                ?.let { file -> runInTerminal(actionId) { runFileCommand(file, root) } }
         }
     }
 
@@ -279,37 +292,46 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         else "'" + s.replace("'", "'\\''") + "'"
 
     /**
-     * Stops the last run, then runs what [commandFor] returns in the Terminal; null runs nothing.
+     * Stops [actionId]'s last run, then runs what [commandFor] returns in the Terminal; null runs nothing.
      *
      * Starting the command and storing its id both happen under [terminalLock], in a job that a later
      * tap never cancels. So the id is never lost, and the next tap can always stop this run and wait
-     * for it to exit before starting its own.
+     * for it to exit before starting its own. Taps that queue on the lock collapse into the newest one.
      */
-    private fun runInTerminal(commandFor: () -> String?) {
+    private fun runInTerminal(actionId: String, commandFor: () -> String?) {
         val terminal = terminalService ?: return
+        val slot = terminalSlots[actionId] ?: return
+        val tap = slot.taps.incrementAndGet()
         scope.launch {
-            val command = commandFor() ?: return@launch
             terminalLock.withLock {
+                // A newer tap of the same action is queued behind this one; let it run instead.
+                if (slot.taps.get() != tap) return@launch
+                val command = commandFor() ?: return@launch
                 // A new run replaces the last one, so a Flask server frees its port first.
-                terminalJob?.cancelAndJoin()
-                val previous = terminalCommandId
+                slot.job?.cancelAndJoin()
+                val previous = slot.commandId
                 if (previous != null) {
                     val after = try {
                         terminal.stopCommand(previous)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        // Keep its id, so the next tap tries again.
+                        // Keep its id and keep watching it, so the next tap tries again.
                         Log.w(TAG, "Could not stop $previous", e)
                         notify("Could not stop the last run. Close its Terminal session, then tap Run again.", long = true)
+                        slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
                         return@launch
                     }
                     if (after is TerminalCommandResult.Running) {
-                        // It ignored Ctrl+C. Keep its id, so the next tap tries again.
+                        // It ignored Ctrl+C. Keep its id and keep watching it, so the next tap tries again.
                         notify("The last run is still going. Close its Terminal session, then tap Run again.", long = true)
+                        slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
                         return@launch
                     }
-                    terminalCommandId = null
+                    slot.commandId = null
+                    // It may have ended by itself between polls. If it failed on a missing module, install the
+                    // requirements instead of starting a run that would fail the same way.
+                    if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after)) return@launch
                 }
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
@@ -322,8 +344,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     return@launch
                 }
                 if (started is TerminalCommandResult.Running) {
-                    terminalCommandId = started.commandId
-                    terminalJob = scope.launch { watchTerminalRun(terminal, started.commandId) }
+                    slot.commandId = started.commandId
+                    slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId) }
                 } else {
                     onTerminalRunEnded(started)
                 }
@@ -331,11 +353,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    /** Polls run [id] until it ends. Cancelling this stops only the polling, never the program. */
-    private suspend fun watchTerminalRun(terminal: IdeTerminalService, id: String) {
+    /**
+     * Polls run [id] until it ends: often at first, when a missing module shows up, then less often, because
+     * each read renders the Terminal transcript. Cancelling this stops only the polling, never the program.
+     */
+    private suspend fun watchTerminalRun(terminal: IdeTerminalService, slot: TerminalSlot, id: String) {
+        var polls = 0
         var failures = 0
         while (true) {
-            delay(TERMINAL_POLL_MS)
+            delay(if (polls++ < TERMINAL_FAST_POLLS) TERMINAL_POLL_MS else TERMINAL_SLOW_POLL_MS)
             val state = try {
                 terminal.readCommand(id)
             } catch (e: CancellationException) {
@@ -348,25 +374,29 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             }
             failures = 0
             if (state is TerminalCommandResult.Running) continue
-            if (terminalCommandId == id) terminalCommandId = null
+            if (slot.commandId == id) slot.commandId = null
             onTerminalRunEnded(state)
             return
         }
     }
 
-    private fun onTerminalRunEnded(state: TerminalCommandResult?) {
+    /** Reacts to a run that has ended. Returns true when it started installing the requirements. */
+    private fun onTerminalRunEnded(state: TerminalCommandResult?): Boolean {
         when (state) {
             is TerminalCommandResult.Completed -> {
                 Log.i(TAG, "Terminal run exited with ${state.exitCode}")
-                // 0 is success, 130 is Ctrl+C, and -1 means the Terminal couldn't tell (for example, the session closed).
+                // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the shell. -1 means the
+                // Terminal couldn't tell, for example because the session closed.
                 if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output)) {
                     installRequirements()
+                    return true
                 }
             }
             is TerminalCommandResult.NotStarted ->
                 notify("Could not start the program in the Terminal: ${state.reason}", long = true)
             else -> Unit
         }
+        return false
     }
 
     private fun installRequirements() {
@@ -685,6 +715,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val TERMINAL_HANDOFF =
             "echo 'Running in the Terminal. Type your answers there. Press Ctrl+C to stop.'"
         private const val TERMINAL_POLL_MS = 2_000L
+        private const val TERMINAL_FAST_POLLS = 30 // The first minute of a run.
+        private const val TERMINAL_SLOW_POLL_MS = 10_000L
         private const val MAX_TERMINAL_READ_FAILURES = 5
         private const val LANGUAGE_ID = "python"
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"

@@ -298,7 +298,7 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
         <strong>Python Starter</strong> in the new-project picker.</li>
     <li>Open it. The toolbar swaps to the Python build actions.</li>
     <li>Tap <strong>Run app</strong>. On first run the plugin installs Python
-        if needed, then starts the app; output streams into the build panel.</li>
+        if needed, then starts the app in the Terminal.</li>
   </ol>
 </section>
 
@@ -313,8 +313,10 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
         on the plugin's own project type and leaving other projects untouched.</li>
     <li><strong>On-device interpreter setup.</strong> Installs the runtime when
         it is missing, so the feature works on a fresh device.</li>
-    <li><strong>Reliable process lifecycle.</strong> A self-contained technique
-        for making cancel stop a server that forks a child.</li>
+    <li><strong>Reliable process lifecycle.</strong> Tapping Run again stops the
+        last run before starting the next, so a server frees its port, and
+        Install requirements and Run tests take their child processes down
+        with them when cancelled.</li>
   </ul>
 </section>
 
