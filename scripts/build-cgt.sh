@@ -284,7 +284,10 @@ if [[ -s "$LIBS" ]]; then
 
         tmp="$FETCH/$n"
         echo "Fetching $src -> $rel" >&2
-        if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 3 -o "$tmp" "$src"; then
+        # Maven Central answers 429 to busy CI runners. curl retries a 429 with
+        # doubling waits; six retries wait about a minute in all, where three
+        # gave up after seven seconds.
+        if ! curl -fsSL --proto '=https' --tlsv1.2 --retry 6 -o "$tmp" "$src"; then
             echo "Error: could not download '$src'." >&2
             exit 1
         fi

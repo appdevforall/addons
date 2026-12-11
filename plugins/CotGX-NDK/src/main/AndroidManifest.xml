@@ -10,7 +10,7 @@
             android:value="com.cotg.cotgndk" />
         <meta-data
             android:name="plugin.name"
-            android:value="cotg ndk" />
+            android:value="CotGX NDK" />
         <meta-data
             android:name="plugin.version"
             android:value="${pluginVersion}" />
@@ -19,7 +19,7 @@
             android:value="Advanced C++ Compiler and NDK Installer" />
         <meta-data
             android:name="plugin.author"
-            android:value="App Dev for All" />
+            android:value="Aman Khan" />
         <meta-data
             android:name="plugin.min_ide_version"
             android:value="1.0.0" />

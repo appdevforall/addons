@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>cotg ndk Plugin Documentation</title>
+<title>CotGX NDK</title>
 <style>
   :root {
     --bg: #fdfdfd;
@@ -89,9 +89,9 @@
 <body>
 
 <header>
-  <h1>cotg ndk</h1>
+  <h1>CotGX NDK</h1>
   <p class="subtitle">On-device C++ compiler and NDK toolchain for Code on the Go</p>
-  <div class="meta">Version 6.0.0 &middot; Author: App Dev for All &middot; Package: <code>com.cotg.cotgndk</code></div>
+  <div class="meta">Version 6.0.0 &middot; Author: Aman Khan &middot; Package: <code>com.cotg.cotgndk</code></div>
 </header>
 
 <nav>
@@ -110,7 +110,7 @@
 <section id="overview">
   <h2>1. Executive Overview</h2>
   <p>
-    <strong>cotg ndk</strong> is a native C++ build environment that runs on the device. It
+    <strong>CotGX NDK</strong> is a native C++ build environment that runs on the device. It
     installs an Android NDK, discovers the Clang toolchain and sysroot, provisions missing
     Android platform libraries, configures the active project's <code>app/src/main/cpp</code>
     with CMake, compiles the native sources for <code>arm64-v8a</code>, and writes the resulting
@@ -118,10 +118,18 @@
     host toolchain, or PATH setup.
   </p>
   <p>
+    <strong>The NDK is a separate download.</strong> The plugin does not include it. Before you
+    can compile, download <code>cotgx-ndk-ultimate.tar.gz</code> (610 MB) from
+    <a href="https://github.com/aman-khan-786/cotgx-ndk/releases/download/V1.0/cotgx-ndk-ultimate.tar.gz">Aman Khan's cotgx-ndk release</a> into the device's <code>Download</code>
+    folder. It extracts to about 1.8 GB on the first compile. See
+    <a href="#preparing-the-ndk">Preparing the NDK</a>.
+  </p>
+  <p>
     The plugin contributes a <strong>"COTG C++ Engine"</strong> item to the IDE sidebar and a
     <strong>"C++ Compiler"</strong> main editor tab. The tab hosts a build console with a
-    Compile action, a Copy Logs button, a Download NDK shortcut, and two build options:
-    Export libc++_shared.so and Parallel mode.
+    <strong>Compile C++ to .so</strong> action, a <strong>Copy Output Logs</strong> button, a
+    <strong>Download NDK Archive</strong> shortcut, and two build options:
+    <strong>Export libc++_shared.so</strong> and <strong>Enable Multi-Core Compilation (Fast)</strong>.
   </p>
   <p>
     The implementation is two Kotlin files: <code>cotgndk.kt</code> (the plugin entry point and
@@ -146,11 +154,11 @@
     available:
   </p>
   <ul>
-    <li><strong>Compile</strong>: runs the build pipeline on a background coroutine</li>
-    <li><strong>Copy Logs</strong>: copies the console text to the system clipboard</li>
-    <li><strong>Download NDK</strong>: opens the NDK release URL in a browser</li>
+    <li><strong>Compile C++ to .so</strong> (<strong>Compile Again</strong> after a build): runs the build pipeline on a background coroutine</li>
+    <li><strong>Copy Output Logs</strong>: copies the console text to the system clipboard</li>
+    <li><strong>Download NDK Archive</strong>: opens the NDK release URL in a browser</li>
     <li><strong>Export libc++_shared.so</strong>: copies the STL runtime into <code>jniLibs</code> when enabled</li>
-    <li><strong>Parallel mode</strong>: selects <code>make -j4</code> (fast) instead of <code>make -j1</code> (safe)</li>
+    <li><strong>Enable Multi-Core Compilation (Fast)</strong>: selects <code>make -j4</code> (fast) instead of <code>make -j1</code> (safe)</li>
   </ul>
 
   <h3>NDK detection</h3>
@@ -165,7 +173,7 @@
     <tbody>
       <tr><td><code>$ANDROID_HOME/cotgx_ultimate_ndk</code> exists and is non-empty</td><td>NDK installed, ready to compile</td></tr>
       <tr><td><code>cotgx-ndk-ultimate.tar.gz</code> present in the <code>Download</code> folder</td><td>Archive detected, extracted on first compile</td></tr>
-      <tr><td>Neither present</td><td>Compile disabled; Download NDK shown with instructions</td></tr>
+      <tr><td>Neither present</td><td>Compile disabled; Download NDK Archive shown with instructions</td></tr>
     </tbody>
   </table>
 
@@ -243,9 +251,9 @@ libvulkan     libaaudio     libcamera2ndk libnativewindow</div>
 
   <h3>File layout</h3>
   <ul class="file-tree">
-    <li>cotg-ndk/
+    <li>CotGX-NDK/
       <ul>
-        <li>build.gradle.kts : plugin API via shared <code>../libs</code></li>
+        <li>build.gradle.kts : plugin API via shared <code>../../libs</code></li>
         <li>settings.gradle.kts</li>
         <li>proguard-rules.pro</li>
         <li>src/main/
@@ -356,13 +364,13 @@ private fun openPluginTab() {
   <table>
     <tr><th>Setting</th><th>Value</th></tr>
     <tr><td>Gradle plugin</td><td><code>com.itsaky.androidide.plugins.build</code></td></tr>
-    <tr><td>Plugin name</td><td><code>cotgndk</code></td></tr>
-    <tr><td>Compile / Target SDK</td><td>34</td></tr>
+    <tr><td>Plugin name</td><td><code>cotgx-ndk</code></td></tr>
+    <tr><td>Compile / Target SDK</td><td>36</td></tr>
     <tr><td>Min SDK</td><td>26</td></tr>
     <tr><td>Java / Kotlin target</td><td>17</td></tr>
     <tr><td>Version</td><td>6.0.0 (versionCode 6)</td></tr>
     <tr><td>ProGuard</td><td>Disabled (<code>isMinifyEnabled = false</code>)</td></tr>
-    <tr><td>Plugin API</td><td><code>compileOnly</code> through shared <code>../libs/plugin-api.jar</code></td></tr>
+    <tr><td>Plugin API</td><td><code>compileOnly</code> through shared <code>../../libs/plugin-api.jar</code></td></tr>
     <tr><td>Coroutines</td><td><code>kotlinx-coroutines-core</code> / <code>-android</code> 1.9.0</td></tr>
     <tr><td>Output format</td><td><code>.cgp</code> package</td></tr>
   </table>
@@ -372,7 +380,7 @@ private fun openPluginTab() {
 <section id="integration">
   <h2>4. Integration Points</h2>
   <p>
-    cotg ndk integrates with the host IDE through three services and native command execution.
+    CotGX NDK integrates with the host IDE through three services and native command execution.
     It does not modify any main-app source. All work happens at runtime through the plugin
     framework and the device's own shell, CMake, and Clang.
   </p>
@@ -470,15 +478,15 @@ private fun openPluginTab() {
 
   <h3>Building</h3>
   <pre><code># debug
-./gradlew assemblePluginDebug
+../../gradlew assemblePluginDebug
 
 # release
-./gradlew assemblePlugin</code></pre>
+../../gradlew assemblePlugin</code></pre>
   <p>
     This produces a <code>.cgp</code> package under <code>build/plugin/</code>
-    (<code>cotgndk-debug.cgp</code> or <code>cotgndk.cgp</code>). The plugin links the Code on
+    (<code>cotgx-ndk-debug.cgp</code> or <code>cotgx-ndk.cgp</code>). The plugin links the Code on
     the Go API as <code>compileOnly</code> from the repository's shared
-    <code>../libs/plugin-api.jar</code>.
+    <code>../../libs/plugin-api.jar</code>.
   </p>
 
   <h3>Installation</h3>
@@ -489,20 +497,21 @@ private fun openPluginTab() {
     <li>Open <strong>COTG C++ Engine</strong> from the sidebar, or the <strong>C++ Compiler</strong> editor tab.</li>
   </ol>
 
-  <h3>Preparing the NDK</h3>
+  <h3 id="preparing-the-ndk">Preparing the NDK</h3>
   <ol>
-    <li>In the C++ Compiler tab, tap <strong>Download NDK</strong> or open the release URL directly.</li>
+    <li>Download <code>cotgx-ndk-ultimate.tar.gz</code> (610 MB) from Aman Khan's release:
+      <a href="https://github.com/aman-khan-786/cotgx-ndk/releases/download/V1.0/cotgx-ndk-ultimate.tar.gz">https://github.com/aman-khan-786/cotgx-ndk/releases/download/V1.0/cotgx-ndk-ultimate.tar.gz</a>. In the C++ Compiler tab, <strong>Download NDK Archive</strong> opens the same link in a browser.</li>
     <li>Place <code>cotgx-ndk-ultimate.tar.gz</code> in the device <code>Download</code> folder.</li>
-    <li>Reopen the tab. The status check detects the archive and enables Compile.</li>
-    <li>The archive is extracted to <code>$ANDROID_HOME/cotgx_ultimate_ndk</code> on the first build and reused afterward.</li>
+    <li>Reopen the tab. The console shows <em>NDK Archive detected</em> and <strong>Compile C++ to .so</strong> is enabled.</li>
+    <li>The archive is extracted to <code>$ANDROID_HOME/cotgx_ultimate_ndk</code> (about 1.8 GB) on the first build and reused afterward.</li>
   </ol>
 
   <h3>Compiling a project</h3>
   <ol>
     <li>Open a project that contains <code>app/src/main/cpp/CMakeLists.txt</code>.</li>
     <li>Open the <strong>C++ Compiler</strong> tab.</li>
-    <li>Optionally enable <strong>Export libc++_shared.so</strong> and Parallel mode.</li>
-    <li>Tap <strong>Compile</strong> and read the streamed build log.</li>
+    <li>Optionally enable <strong>Export libc++_shared.so</strong> and <strong>Enable Multi-Core Compilation (Fast)</strong>.</li>
+    <li>Tap <strong>Compile C++ to .so</strong> and read the streamed build log.</li>
     <li>On success, the <code>.so</code> files are written to <code>app/src/main/jniLibs/arm64-v8a/</code>.</li>
   </ol>
 
@@ -513,8 +522,8 @@ private fun openPluginTab() {
     <tr><td>Min IDE version</td><td>1.0.0</td></tr>
     <tr><td>Target ABI</td><td><code>arm64-v8a</code></td></tr>
     <tr><td>Permissions</td><td><code>filesystem.read</code>, <code>filesystem.write</code>, <code>project.structure</code>, <code>system.commands</code>, <code>ide.environment.write</code></td></tr>
-    <tr><td>Network access</td><td>Once, to download the NDK archive</td></tr>
-    <tr><td>Disk space</td><td>Sufficient for the extracted NDK toolchain</td></tr>
+    <tr><td>Network access</td><td>Once, to download the 610 MB NDK archive</td></tr>
+    <tr><td>Disk space</td><td>About 2.4 GB: the 610 MB archive in Download plus 1.8 GB extracted</td></tr>
   </table>
 </section>
 
@@ -540,7 +549,7 @@ private fun openPluginTab() {
 </section>
 
 <footer>
-  cotg ndk Plugin Documentation &middot; Version 6.0.0 &middot; com.cotg.cotgndk
+  CotGX NDK &middot; Version 6.0.0 &middot; com.cotg.cotgndk
 </footer>
 
 </body>
