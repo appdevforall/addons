@@ -24,7 +24,7 @@ Install using the Plugin Manager in Code on the Go.
 
 Requires:
 
-*   JDK 17
+*   JDK 21
 *   Android SDK platform 36 (the Gradle build will fetch these automatically if missing)
 *   `local.properties` at the repo root with `sdk.dir=<path-to-android-sdk>`
 
