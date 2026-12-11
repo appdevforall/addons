@@ -45,7 +45,7 @@ import java.util.concurrent.atomic.AtomicReference
  * Contributes two project templates — a Flask web app and a starter Python project — built from
  * `.peb` Pebble assets. When the open project is in the Python domain it hides the built-in Gradle
  * toolbar actions and contributes Python build actions instead; non-Python projects are untouched.
- * On activate it ensures a Python interpreter is present, installing it via Termux `pkg` if not.
+ * On activate it ensures a Python interpreter is present, installing it with `apt-get` if not.
  *
  * Structure follows the flask-plugin standard (asset-based templates, vector icons, `sh -c`
  * commands). The Python-domain gating and the interpreter bootstrap are intentional additions: the
@@ -209,12 +209,17 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         Log.i(TAG, "Action $actionId $status")
         when (result) {
-            is CommandResult.Failure ->
+            is CommandResult.Failure -> {
+                if (installJob?.isActive == true) {
+                    notify("Python is still installing. Try again when it says \"Installed Python\".")
+                    return
+                }
                 if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
                     installRequirements()
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
+            }
             is CommandResult.Cancelled ->
                 if (isRunAction(actionId)) notify("${actionLabel(actionId)} stopped.")
             is CommandResult.Success -> Unit
@@ -421,8 +426,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return true
         }
 
-        notify("Python not found. Installing via Termux…")
-        return runInstall(cmd, "Python", "pkg install python -y", INSTALL_TIMEOUT_MS) && pythonAvailable(cmd)
+        notify("Python not found. Downloading it once (needs internet, about 90 MB)…")
+        return runInstall(cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage) &&
+            pythonAvailable(cmd)
     }
 
     private suspend fun ensureBundledPackages() {
@@ -452,6 +458,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         label: String,
         script: String,
         timeoutMs: Long,
+        failureMessage: ((CommandResult.Failure) -> String)? = null,
     ): Boolean {
         val result = try {
             cmd.executeCommand(shell(script), timeoutMs = timeoutMs).await()
@@ -468,13 +475,36 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Failure -> {
                 val detail = result.error ?: result.stderr.takeIf { it.isNotBlank() } ?: "exit ${result.exitCode}"
                 Log.e(TAG, "$label install failed: $detail")
-                notify("Failed to install $label: ${detail.lineSequence().last { it.isNotBlank() }}")
+                Log.e(TAG, "$label install stderr: ${result.stderr.take(4000)}")
+                notify(
+                    failureMessage?.invoke(result)
+                        ?: "Failed to install $label: ${detail.lineSequence().last { it.isNotBlank() }}",
+                )
                 false
             }
             is CommandResult.Cancelled -> {
                 Log.i(TAG, "$label install cancelled")
                 false
             }
+        }
+    }
+
+    private fun pythonInstallFailureMessage(result: CommandResult.Failure): String {
+        val text = listOfNotNull(result.error, result.stderr, result.stdout).joinToString("\n")
+        fun has(vararg needles: String) = needles.any { text.contains(it, ignoreCase = true) }
+        return when {
+            result.error?.contains("timed out") == true ->
+                "Python is still downloading. Keep Code on the Go open on Wi-Fi, then restart it later."
+            has("No space left", "enough free space") ->
+                "Not enough storage to install Python. Free up about 600 MB, then restart Code on the Go."
+            has("NOSPLIT", "Clearsigned file isn't valid", "certificate") ->
+                "The Wi-Fi may need you to sign in. Sign in with a web browser, then restart Code on the Go."
+            has("Could not resolve", "Failed to fetch", "Temporary failure", "Unable to connect", "Unable to locate package") ->
+                "Installing Python needs an internet connection once. Connect, then restart Code on the Go."
+            has("Could not get lock", "Unable to acquire the dpkg frontend lock") ->
+                "Another install is running. Restart Code on the Go when it finishes."
+            else -> "Failed to install Python: " +
+                (text.lineSequence().lastOrNull { it.isNotBlank() } ?: "exit ${result.exitCode}")
         }
     }
 
@@ -543,6 +573,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val LANGUAGE_SERVER_PACKAGE = "python-lsp-server[pyflakes,yapf]"
         private const val PROBE_TIMEOUT_MS = 20_000L
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
+        private const val PYTHON_INSTALL_TIMEOUT_MS = 60 * 60_000L
+        private const val APT_OPTS =
+            "-q -y -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
+        private const val PYTHON_INSTALL_SCRIPT =
+            "export DEBIAN_FRONTEND=noninteractive; " +
+                "dpkg --configure -a && " +
+                "apt-get $APT_OPTS -f install && " +
+                "apt-get -q -o APT::Update::Error-Mode=any -o DPkg::Lock::Timeout=120 update && " +
+                "apt-get $APT_OPTS install python python-pip && " +
+                "apt-get clean"
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"
