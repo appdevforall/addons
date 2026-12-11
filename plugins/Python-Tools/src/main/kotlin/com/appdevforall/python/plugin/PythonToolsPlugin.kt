@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
@@ -67,6 +68,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
+    private val testInstallsTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
@@ -216,8 +218,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action $actionId $status")
         when (result) {
             is CommandResult.Failure ->
-                if ((isRunAction(actionId) || actionId == ACTION_TEST) && isMissingDependencyFailure(result)) {
-                    installRequirements(if (actionId == ACTION_TEST) actionLabel(actionId) else "Run")
+                if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
+                    installRequirements()
+                } else if (actionId == ACTION_TEST && isTestCollectionImportFailure(result)) {
+                    installRequirements(actionLabel(actionId))
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -237,6 +241,21 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return output.contains("ModuleNotFoundError") ||
             output.contains("No module named") ||
             output.contains("ImportError")
+    }
+
+    /**
+     * True when pytest stopped while collecting a test file because a module is missing, the project has a
+     * requirements.txt, and that module hasn't already started an install. A failing test that only mentions
+     * ImportError doesn't count. Each project tries the install at most once per module, so a module that requirements.txt
+     * doesn't provide can't make Run tests loop.
+     */
+    private fun isTestCollectionImportFailure(result: CommandResult.Failure): Boolean {
+        val output = result.stdout + "\n" + result.stderr
+        if (!output.contains("ERROR collecting")) return false
+        val module = MISSING_MODULE.find(output)?.groupValues?.get(1) ?: return false
+        val root = projectService?.getCurrentProject()?.rootDir ?: return false
+        if (!File(root, "requirements.txt").isFile) return false
+        return testInstallsTried.add("${root.path}:$module")
     }
 
     /** Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again. */
@@ -546,6 +565,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // endregion
 
     companion object {
+        private val MISSING_MODULE = Regex("No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
         private const val LANGUAGE_ID = "python"
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
