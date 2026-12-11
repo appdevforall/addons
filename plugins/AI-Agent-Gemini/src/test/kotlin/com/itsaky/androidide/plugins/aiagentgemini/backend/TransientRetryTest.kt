@@ -40,6 +40,35 @@ class TransientRetryTest {
     }
 
     @Test
+    fun givenAWaitTooLargeToCountInMilliseconds_whenSeen_thenItIsReportedAtOnce() {
+        assertNull(TransientRetry.delayMs(status(429, retryAfter = Long.MAX_VALUE), retriesSoFar = 0))
+    }
+
+    @Test
+    fun givenANegativeWait_whenSeen_thenTheBaseDelayIsUsed() {
+        assertEquals(1_000L, TransientRetry.delayMs(status(429, retryAfter = -5), retriesSoFar = 0))
+    }
+
+    @Test
+    fun givenASpentDailyQuota_whenSeen_thenItIsReportedAtOnce() {
+        val failure = quotaFailure("GenerateRequestsPerDayPerProjectPerModel-FreeTier")
+        assertNull(TransientRetry.delayMs(GeminiHttpException(429, failure, 4), retriesSoFar = 0))
+    }
+
+    @Test
+    fun givenASpentPerMinuteQuota_whenSeen_thenItIsRetried() {
+        val failure = quotaFailure("GenerateRequestsPerMinutePerProjectPerModel-FreeTier")
+        assertEquals(4_000L, TransientRetry.delayMs(GeminiHttpException(429, failure, 4), retriesSoFar = 0))
+    }
+
+    private fun quotaFailure(quotaId: String) = """
+        {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", "details": [
+          {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [{"quotaId": "$quotaId"}]},
+          {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "4s"}
+        ]}}
+    """.trimIndent()
+
+    @Test
     fun givenAFailureAboutTheRequestOrKey_whenSeen_thenItIsNotRetried() {
         listOf(400, 401, 403, 404).forEach { code ->
             assertNull("$code must not retry", TransientRetry.delayMs(status(code), retriesSoFar = 0))

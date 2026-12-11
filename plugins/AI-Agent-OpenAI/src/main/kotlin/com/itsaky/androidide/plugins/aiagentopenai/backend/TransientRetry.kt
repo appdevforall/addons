@@ -12,7 +12,7 @@ internal object TransientRetry {
 
     private const val BASE_DELAY_MS = 1_000L
 
-    private const val MAX_DELAY_MS = 60_000L
+    private const val MAX_DELAY_SECONDS = 60L
 
     suspend fun <T> run(
         onRetry: (error: OpenAiHttpException, retry: Int, waitMs: Long) -> Unit = { _, _, _ -> },
@@ -40,8 +40,8 @@ internal object TransientRetry {
         if (error.statusCode == 429 && with(OpenAiErrorFormatter) { parse(error.message).mentionsBilling() }) {
             return null
         }
-        val asked = error.retryAfterSeconds?.times(1_000L)
+        val asked = error.retryAfterSeconds?.takeIf { it >= 0 }
             ?: return BASE_DELAY_MS shl retriesSoFar
-        return asked.takeIf { it <= MAX_DELAY_MS }
+        return if (asked <= MAX_DELAY_SECONDS) asked * 1_000L else null
     }
 }

@@ -39,6 +39,16 @@ class TransientRetryTest {
     }
 
     @Test
+    fun givenARetryAfterTooLargeToCountInMilliseconds_whenSeen_thenItIsReportedAtOnce() {
+        assertNull(TransientRetry.delayMs(status(429, retryAfter = Long.MAX_VALUE), retriesSoFar = 0))
+    }
+
+    @Test
+    fun givenANegativeRetryAfter_whenSeen_thenTheBaseDelayIsUsed() {
+        assertEquals(1_000L, TransientRetry.delayMs(status(429, retryAfter = -5), retriesSoFar = 0))
+    }
+
+    @Test
     fun givenARateLimitAboutCredit_whenSeen_thenItIsNotRetried() {
         val body = """{"error":{"message":"You exceeded your current quota","code":"insufficient_quota"}}"""
         assertNull(TransientRetry.delayMs(status(429, body = body), retriesSoFar = 0))

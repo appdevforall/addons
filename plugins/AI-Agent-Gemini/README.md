@@ -100,7 +100,8 @@ Only `GeminiPromptConfig`, its mapping in `GeminiPromptConfigParser`, and `share
 A 429 or a 408/5xx is sent again up to twice (`TransientRetry`): after the wait
 in the error body's `RetryInfo.retryDelay` (or a `retry-after` header), else
 after 1 s then 2 s. An ask longer than 60 s is reported at once rather than
-waited out. A Toast names the wait, so the run does not look stuck. The
+waited out, and so is a spent daily quota (a `QuotaFailure` naming a per-day
+`quotaId`), which still carries a short `retryDelay`. A Toast names the wait, so the run does not look stuck. The
 failure is raised from the status line before any of the body is read, so a
 retry never repeats text or a tool call. Embeddings are not retried.
 

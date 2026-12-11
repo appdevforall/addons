@@ -71,7 +71,9 @@
     <li><b>"The model … is no longer available"</b> — tap <b>Refresh Models</b> in
       AI Settings and pick another one.</li>
     <li><b>"Could not reach Gemini"</b> — no network route; check the connection.</li>
-    <li><b>Rate limit or quota</b> — wait, or check usage in Google AI Studio.</li>
+    <li><b>Rate limit or quota</b> — the plugin waits and tries twice more on its
+      own, with a "Retrying in … s" message. If the error stays, or the daily quota
+      is spent, wait longer or check usage in Google AI Studio.</li>
     <li><b>The <code>gemini</code> backend never appears</b> — AI Core isn't
       installed or activated; install it and restart the IDE.</li>
   </ul>
