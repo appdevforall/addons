@@ -92,7 +92,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // A cancelled install kills only its shell; wait for it to wind down before starting another.
         val previous = installJob
         previous?.cancel()
-        pythonReady = false
         installJob = scope.launch {
             previous?.join()
             if (ensurePython()) ensureBundledPackages()
@@ -298,6 +297,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             shell(requirementsInstallScript()),
             timeoutMs = 300_000L,
         ).await()
+    } catch (e: CancellationException) {
+        throw e
     } catch (t: Throwable) {
         Log.e(TAG, "Could not start pip", t)
         notify("Could not start dependency install.")
@@ -440,6 +441,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return true
         }
 
+        pythonReady = false
         notify("Python not found. Downloading it once (needs internet, about 90 MB)…")
         val ready = runInstall(cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage) &&
             pythonAvailable(cmd)
@@ -530,7 +532,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return when {
             result.error?.contains("timed out") == true ->
                 "Installing Python took too long and was stopped. Check your connection, then restart Code on the Go."
-            has("No space left", "enough free space") ->
+            has("No space left", "enough free space") || text.contains("No space left on device") ->
                 "Not enough storage to install Python. Free up about 600 MB, then restart Code on the Go."
             has("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process") ->
                 "Another install is running. Restart Code on the Go when it finishes."
@@ -549,6 +551,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private suspend fun probe(cmd: IdeCommandService, script: String): Boolean = try {
         val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
         result is CommandResult.Success && result.exitCode == 0
+    } catch (e: CancellationException) {
+        throw e
     } catch (t: Throwable) {
         false
     }
@@ -590,6 +594,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
         val result = cmd.executeCommand(shell("python --version"), timeoutMs = 20_000L).await()
         result is CommandResult.Success && result.exitCode == 0
+    } catch (e: CancellationException) {
+        throw e
     } catch (t: Throwable) {
         false
     }
