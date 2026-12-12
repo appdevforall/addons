@@ -442,7 +442,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
 
         pythonReady = false
-        notify("Python not found. Downloading it once (needs internet, about 90 MB)…")
+        notify("Python not found. Downloading it once (needs internet: about 100 MB to download, 650 MB of space)…")
         val ready = runInstall(cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage) &&
             pythonAvailable(cmd)
         pythonReady = ready

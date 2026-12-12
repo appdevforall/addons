@@ -17,7 +17,7 @@ It also installs Python on-device the first time it is needed, and provides buil
 
 ## Offline bundle
 
-Python isn't in Code on the Go's release bootstrap. On first launch the plugin installs `python` and `python-pip` with apt from packages.appdevforall.org (about 90 MB to download, so it needs an internet connection once). The plugin bundles what used to need a network connection after that:
+Python isn't in Code on the Go's release bootstrap. On first launch the plugin installs `python` and `python-pip` with apt from packages.appdevforall.org (about 100 MB to download, so it needs an internet connection once; about 650 MB of space once installed, most of it the `clang` toolchain that `python-pip` depends on). The plugin bundles what used to need a network connection after that:
 
 - **Wheelhouse** - python-lsp-server with pyflakes and yapf, Flask, gunicorn, and everything they depend on. On first use the plugin installs them with `pip install --no-index` from the bundled files. `ujson` and `markupsafe` have no Android wheels, so they ship as source and are compiled on the device by the `clang` that `python-pip` brings (with `setuptools`, `setuptools-scm`, and `wheel` bundled for the build).
 - **Project requirements** are installed automatically when a Python project opens, looking in the wheelhouse first, so the Flask template (Flask and gunicorn) needs no network. Other packages in a project's `requirements.txt` still download from PyPI.
