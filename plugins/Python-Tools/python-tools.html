@@ -177,6 +177,16 @@
     <li><strong>Auto-install on a missing import.</strong> If a run fails with
         <code>ModuleNotFoundError</code> or <code>ImportError</code>, the plugin
         notifies the user and runs <code>pip install -r requirements.txt</code>.</li>
+    <li><strong>Ctrl+C at <code>input()</code>.</strong> On Android, Python
+        only wakes from <code>input()</code> on Ctrl+C when the
+        <code>readline</code> module is loaded, and a script doesn't load it. So
+        once Python is installed, the plugin adds
+        <code>python_tools_readline.pth</code> to Python's site-packages. It
+        loads <code>readline</code> whenever a program's input and output are a
+        terminal, so Ctrl+C, and tapping Run again, can stop a program waiting
+        for an answer. Programs with piped input, such as the language server
+        and Run tests, don't load it. The file stays if the plugin is removed;
+        it only adds line editing.</li>
     <li><strong>Stopping a run.</strong> Ctrl+C in the Terminal stops a run.
         Tapping a Run button again stops that button's last run first, so a
         Flask server releases its port before the new one starts. Run current

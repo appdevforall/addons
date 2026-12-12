@@ -111,7 +111,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     override fun activate(): Boolean {
         installPyHooks()
         registerTemplates()
-        installJob = scope.launch { if (ensurePython()) ensureBundledPackages() }
+        installJob = scope.launch {
+            if (ensurePython()) {
+                ensureInterruptibleInput()
+                ensureBundledPackages()
+            }
+        }
         Log.i(TAG, "Python Tools activated")
         return true
     }
@@ -598,6 +603,27 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return runInstall(cmd, "Python", "pkg install python -y", INSTALL_TIMEOUT_MS) && pythonAvailable(cmd)
     }
 
+    /**
+     * Lets Ctrl+C stop a program waiting in input(). On Android, Python only wakes from input() on Ctrl+C when the
+     * readline module is loaded, and a script doesn't load it. This puts a .pth file in Python's site-packages that
+     * loads readline whenever a program's input and output are a terminal, so Ctrl+C, and tapping Run again, can stop
+     * it. Programs with piped input, such as the language server and Run tests, don't load it.
+     */
+    private suspend fun ensureInterruptibleInput() {
+        val cmd = commandService ?: return
+        val source = File(pluginDir(), READLINE_HOOK)
+        val copied = runCatching { source.writeText(READLINE_HOOK_LINE + "\n") }
+            .onFailure { Log.w(TAG, "Could not write $READLINE_HOOK", it) }
+            .isSuccess &&
+            probe(
+                cmd,
+                "d=\$(python -c 'import site; print(site.getsitepackages()[0])') && " +
+                    "{ cmp -s ${quote(source.absolutePath)} \"\$d/$READLINE_HOOK\" || " +
+                    "cp ${quote(source.absolutePath)} \"\$d/$READLINE_HOOK\"; }",
+            )
+        if (copied) Log.i(TAG, "$READLINE_HOOK is in place") else Log.w(TAG, "Could not install $READLINE_HOOK")
+    }
+
     private suspend fun ensureBundledPackages() {
         val cmd = commandService ?: return
         if (!extractWheelhouse()) {
@@ -730,6 +756,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
         private const val LANGUAGE_SERVER_PACKAGE = "python-lsp-server[pyflakes,yapf]"
         private const val PROBE_TIMEOUT_MS = 20_000L
+        private const val READLINE_HOOK = "python_tools_readline.pth"
+
+        // A .pth line that starts with "import" runs at every Python start. Any error is swallowed, so a Python without
+        // readline starts as before.
+        private const val READLINE_HOOK_LINE =
+            """import os; exec("try:\n if os.isatty(0) and os.isatty(1): import readline\nexcept Exception: pass")"""
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
