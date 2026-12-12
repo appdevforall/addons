@@ -330,13 +330,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     } catch (e: Exception) {
                         // Keep its id and keep watching it, so the next tap tries again.
                         Log.w(TAG, "Could not stop $previous", e)
-                        notify("Could not stop the last run. Close its Terminal session, then tap Run again.", long = true)
+                        notify("Could not stop the last run. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
                         slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
                         return@launch
                     }
                     if (after is TerminalCommandResult.Running) {
                         // It ignored Ctrl+C. Keep its id and keep watching it, so the next tap tries again.
-                        notify("The last run is still going. Close its Terminal session, then tap Run again.", long = true)
+                        notify("The last run is still going. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
                         slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
                         return@launch
                     }
