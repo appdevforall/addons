@@ -226,7 +226,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     override fun onActionStarted(actionId: String) {
         Log.i(TAG, "Action started: $actionId")
         if (terminalService == null) return
-        // The host calls this on the main thread, so the file checks run later, inside runInTerminal.
+        // The host calls this on the main thread, so every file check runs off it, in a coroutine.
         val root = projectService?.getCurrentProject()?.rootDir
         when (actionId) {
             ACTION_RUN_APP -> if (root != null) {
@@ -240,11 +240,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             ACTION_RUN_CURRENT_FILE -> editorService?.getCurrentFile()
                 ?.takeIf { it.name.endsWith(".py") }
                 ?.let { file ->
-                    // The file Run app runs, such as a Flask app.py, shares Run app's run: a second copy
-                    // would fail on the port the first still holds.
-                    val entry = root?.let(::entryPointFile)
-                    val slotId = if (entry != null && sameFile(file, entry)) ACTION_RUN_APP else actionId
-                    runInTerminal(slotId) { runFileCommand(file, root) }
+                    scope.launch {
+                        // The file Run app runs as itself, such as a Flask app.py, shares Run app's run: a
+                        // second copy would fail on the port the first still holds. manage.py does not
+                        // qualify: Run app runs it with runserver, but this runs it bare, with no port.
+                        val entry = root?.let(::entryPointFile)
+                        val slotId =
+                            if (entry != null && entry.name != "manage.py" && sameFile(file, entry)) ACTION_RUN_APP
+                            else actionId
+                        runInTerminal(slotId) { runFileCommand(file, root) }
+                    }
                 }
         }
     }
@@ -278,8 +283,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun isMissingDependencyOutput(output: String): Boolean =
         output.contains("ModuleNotFoundError") ||
-            output.contains("No module named") ||
-            output.contains("ImportError")
+            output.contains("No module named")
 
     /** What Run app runs in the Terminal: the first entry point found, or null when there is none. */
     private fun entryPointCommand(root: File): String? = entryPointFile(root)?.let { file ->
@@ -341,9 +345,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                         return@launch
                     }
                     slot.commandId = null
-                    // It may have ended by itself between polls. If it failed on a missing module, install the
-                    // requirements instead of starting a run that would fail the same way.
-                    if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after)) return@launch
+                    // It may have ended by itself between polls. If it failed on a missing module, start the
+                    // requirements install, but still start this tap's run.
+                    if (after is TerminalCommandResult.Completed) onTerminalRunEnded(after)
                 }
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
