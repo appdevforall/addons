@@ -24,6 +24,14 @@ API_SRC="llama-api/build/libs/llama-api.jar"
 echo "==> Initializing the llama.cpp submodule (source for the native build)"
 git submodule update --init --recursive
 
+echo "==> Applying patches/ to the submodule"
+for patch in "$PWD"/patches/*.patch; do
+	# An already-applied patch reverses cleanly; anything else must apply, or the script stops.
+	if ! git -C subprojects/llama.cpp apply --reverse --check "$patch" 2>/dev/null; then
+		git -C subprojects/llama.cpp apply "$patch"
+	fi
+done
+
 echo "==> Building :llama-impl (native lib) and :llama-api (interface jar)"
 ../../gradlew :llama-impl:assembleRelease :llama-api:jar
 

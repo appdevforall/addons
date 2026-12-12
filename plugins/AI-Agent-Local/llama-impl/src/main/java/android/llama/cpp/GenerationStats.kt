@@ -10,11 +10,12 @@ package android.llama.cpp
  * @property reusedTokens how much of the prompt the KV cache already held
  * @property generatedTokens the reply's length
  * @property decodes how many times the model ran while writing; fewer than [generatedTokens] when
- *   guesses were confirmed
+ *   guesses were confirmed or the grammar forced tokens
  * @property draftedTokens tokens guessed ahead
  * @property acceptedDrafts guesses the model confirmed, each a token that needed no run of its own
  * @property grammarRejects times the model's preferred token broke the grammar and the next was tried
  * @property grammarFullMasks times the grammar had to be checked against the whole vocabulary
+ * @property forcedTokens tokens the grammar left no choice about, written without asking the model
  */
 data class GenerationStats(
     val prefillMs: Double,
@@ -28,6 +29,7 @@ data class GenerationStats(
     val acceptedDrafts: Int,
     val grammarRejects: Int,
     val grammarFullMasks: Int,
+    val forcedTokens: Int,
 ) {
 
     internal companion object {
@@ -47,6 +49,7 @@ data class GenerationStats(
             acceptedDrafts = values[8].toInt(),
             grammarRejects = values[9].toInt(),
             grammarFullMasks = values[10].toInt(),
+            forcedTokens = values[11].toInt(),
         )
     }
 }

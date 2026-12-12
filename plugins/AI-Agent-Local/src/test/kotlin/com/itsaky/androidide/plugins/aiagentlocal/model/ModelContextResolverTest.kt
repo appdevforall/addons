@@ -72,6 +72,17 @@ class ModelContextResolverTest {
     }
 
     @Test
+    fun givenRamThatAffordsTheSameContextUnquantized_whenResolving_thenLoadsF16() {
+        // Requirement: a prompt is read faster into an f16 cache, so a quantized one is loaded only
+        // when it is what buys a longer context.
+        val resolved = ModelContextResolver.resolve(header(), PLENTIFUL_DEVICE_BYTES, MODEL_SIZE)
+
+        assertEquals(KvCacheType.F16, resolved.kvType)
+        assertEquals(ContextSizePolicy.MAX_CONTEXT_TOKENS, resolved.contextTokens)
+        assertEquals(resolved.contextTokens, resolved.fallbackContextTokens)
+    }
+
+    @Test
     fun givenUnknownModelSize_whenResolving_thenReturnsTheDefaultContext() {
         val resolved = ModelContextResolver.resolve(header(), Long.MAX_VALUE, null)
         assertEquals(DEFAULT_CONTEXT_TOKENS, resolved.contextTokens)
@@ -103,5 +114,8 @@ class ModelContextResolverTest {
 
         /** Free RAM that buys more than the floor under both types, so the two sizes can differ. */
         const val ROOMY_DEVICE_BYTES = 1024L * 1024 * 1024
+
+        /** Free RAM that buys the ceiling context under both types. */
+        const val PLENTIFUL_DEVICE_BYTES = 8L * 1024 * 1024 * 1024
     }
 }

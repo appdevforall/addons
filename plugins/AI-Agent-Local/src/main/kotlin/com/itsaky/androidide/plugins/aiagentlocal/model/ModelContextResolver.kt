@@ -45,20 +45,20 @@ internal object ModelContextResolver {
         availableBytes: Long?,
         modelSizeBytes: Long?,
     ): ModelContextSize {
-        // A quantized cache buys about twice the context, so the type is picked before the size.
-        val kvType = ContextSizePolicy.chooseKvCache(header)
-        val contextTokens = ContextSizePolicy.choose(header, availableBytes, modelSizeBytes, kvType)
+        // A quantized cache buys about twice the context out of the same RAM, but llama.cpp reads a
+        // prompt through its fast attention path only into an unquantized one. So the quantized
+        // type is loaded only where it is what buys the longer context.
+        val longestType = ContextSizePolicy.chooseKvCache(header)
+        val contextTokens = ContextSizePolicy.choose(header, availableBytes, modelSizeBytes, longestType)
+        val f16Tokens = if (longestType == KvCacheType.F16) {
+            contextTokens
+        } else {
+            ContextSizePolicy.choose(header, availableBytes, modelSizeBytes, KvCacheType.F16)
+        }
         return ModelContextSize(
             contextTokens = contextTokens,
-            kvType = kvType,
-            // Sized by the one policy that knows the floor, the ceiling and the rounding rather
-            // than scaled natively, and reused outright where the load is already f16: that is the
-            // documented invariant, and asking twice would only make it hold by coincidence.
-            fallbackContextTokens = if (kvType == KvCacheType.F16) {
-                contextTokens
-            } else {
-                ContextSizePolicy.choose(header, availableBytes, modelSizeBytes, KvCacheType.F16)
-            },
+            kvType = if (f16Tokens >= contextTokens) KvCacheType.F16 else longestType,
+            fallbackContextTokens = f16Tokens,
             header = header,
         )
     }

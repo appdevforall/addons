@@ -41,8 +41,7 @@ submodule + NDK/CMake). Notes on the fork live in
 ## How replies are kept fast
 
 On a phone most of the wait for an answer is the model reading the conversation. The rest is
-one pass over about a gigabyte of weights for every token written. Five things cut those two
-costs:
+one pass over about a gigabyte of weights for every token written. These cut those two costs:
 
 | What | Where | What it does |
 |---|---|---|
@@ -51,6 +50,13 @@ costs:
 | Saved prompt state | `LocalLlmBackend.saveConversationOpening` | After the first reply of a conversation the engine's state is written to the cache directory (`prompt-state-*.bin`, about 15 KB per token). A model loaded later starts from it and reads only what differs. |
 | One-token grammar check | `sample_constrained` | The model's first choice is checked against the grammar on its own; the whole vocabulary is checked only after eight refusals. It picks the token the `grammar -> penalties -> greedy` chain picks. |
 | Guessing ahead | `prepare_draft`, `feed` | Where the reply repeats earlier text, the tokens that followed that text are decoded in the same pass as the token just picked. Each one the model then picks itself costs no pass of its own. `LLamaAndroid.configureDraft(0)` turns it off. |
+| Forced text | `forced_text` | Text the grammar leaves no choice about, such as a tool call's envelope or an argument's name, goes at the front of the guess, and the last pass of reading the prompt also decodes the reply's first forced or guessed tokens. The model still picks every token. A reply whose end is forced stops without decoding it. |
+| Penalty on few tokens | `sample_constrained` | The repetition penalty covers the reply's last 64 tokens and is worked out only for the tokens it can change, not looked up across the vocabulary. |
+| f16 memory where it fits | `ModelContextResolver` | llama.cpp reads a prompt through its fast attention path only into an f16 cache. f16 is loaded wherever RAM affords the same context as q8_0; q8_0 only where it buys a longer one. |
+| Fast attention for short batches | `patches/llama-fa-small-batch.patch` | Upstream packs attention into tiles of 64 query rows, so a guess checked ahead took the slow path. Batches of 4 rows and up now use the tile. See [SUBMODULE_NOTES.md](SUBMODULE_NOTES.md). |
+
+A model with recurrent layers, such as Qwen3.5, keeps one running state rather than one entry per
+token: it gets no guessing ahead, and what it has read is reused only when the new prompt extends it.
 
 How far a guess goes is decided from what a pass costs on the phone, which the engine times as it
 runs (`DecodeCost`). The cost is not a line: llama.cpp multiplies four tokens against the weights

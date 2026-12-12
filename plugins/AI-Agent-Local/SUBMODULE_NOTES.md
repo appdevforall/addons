@@ -14,6 +14,14 @@ public `llama.h` API alone and needs none of the fork's own changes. The fork ha
 engine: it commented out the `madvise` calls that read the model file ahead. Upstream reads ahead.
 On a Pixel 9 Pro, with the model file already in memory, loading it takes 1.0 s where it took 0.9 s.
 
+## Patches
+
+The committed AAR is built from `2fff9e6b` with `patches/llama-fa-small-batch.patch` applied;
+`scripts/rebuild-llama-aar.sh` applies every file in `patches/` before it builds. Upstream's CPU
+flash attention packs query rows into tiles of 64, so a batch of fewer rows (a guess checked
+ahead, a short prompt read) took the row-at-a-time path. The patch packs batches of 4 rows and up
+into a partly filled tile, one attention head per chunk of work, so those rows share one tile.
+
 ## Updating the Submodule
 
 When llama.cpp fork is updated:

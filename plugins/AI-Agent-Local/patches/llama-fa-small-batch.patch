@@ -1,0 +1,116 @@
+diff --git a/ggml/src/ggml-cpu/common.h b/ggml/src/ggml-cpu/common.h
+index 2c62e69..2afede1 100644
+--- a/ggml/src/ggml-cpu/common.h
++++ b/ggml/src/ggml-cpu/common.h
+@@ -8,6 +8,8 @@
+ 
+ #define GGML_FA_TILE_Q  64
+ #define GGML_FA_TILE_KV 64
++// the fewest query rows a tile is packed for; a smaller batch takes the row-at-a-time path
++#define GGML_FA_TILE_Q_MIN 4
+ 
+ #ifdef __cplusplus
+ 
+diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
+index 001c977..0ad2e04 100644
+--- a/ggml/src/ggml-cpu/ops.cpp
++++ b/ggml/src/ggml-cpu/ops.cpp
+@@ -9406,18 +9406,18 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
+                     }
+                 }
+             }
+-            memset(KQ, 0, Q_TILE_SZ * KV_TILE_SZ * sizeof(float));
+-            simd_gemm(KQ, (const float *)Q_q, K_f32, Q_TILE_SZ, DK, KV_TILE_SZ);
+-            ggml_vec_scale_f32(Q_TILE_SZ * KV_TILE_SZ, KQ, scale);
++            memset(KQ, 0, tile_rows * KV_TILE_SZ * sizeof(float));
++            simd_gemm(KQ, (const float *)Q_q, K_f32, tile_rows, DK, KV_TILE_SZ);
++            ggml_vec_scale_f32(tile_rows * KV_TILE_SZ, KQ, scale);
+ 
+             if (logit_softcap != 0.0f) {
+-                ggml_vec_tanh_f32(Q_TILE_SZ * KV_TILE_SZ, KQ, KQ);
+-                ggml_vec_scale_f32(Q_TILE_SZ * KV_TILE_SZ, KQ, logit_softcap);
++                ggml_vec_tanh_f32(tile_rows * KV_TILE_SZ, KQ, KQ);
++                ggml_vec_scale_f32(tile_rows * KV_TILE_SZ, KQ, logit_softcap);
+             }
+ 
+             // Set padded KQ entries to -inf so softmax gives them zero weight
+             if (kv_tile < KV_TILE_SZ) {
+-                for (int tq = 0; tq < Q_TILE_SZ; tq++) {
++                for (int tq = 0; tq < tile_rows; tq++) {
+                     for (int tk = kv_tile; tk < KV_TILE_SZ; tk++) {
+                         KQ[tq * KV_TILE_SZ + tk] = -INFINITY;
+                     }
+@@ -9430,7 +9430,7 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
+ 
+             bool skip[Q_TILE_SZ] = {};
+ 
+-            for (int tq = 0; tq < Q_TILE_SZ; tq++) {
++            for (int tq = 0; tq < tile_rows; tq++) {
+                 float * kq_row = KQ + tq * KV_TILE_SZ;
+ 
+                 float tile_max;
+@@ -9465,12 +9465,12 @@ static void ggml_compute_forward_flash_attn_ext_tiled(
+                     memcpy(V32 + tk * DV, v_data, DV * sizeof(float));
+                 }
+             }
+-            for (int tq = 0; tq < Q_TILE_SZ; tq++) {
++            for (int tq = 0; tq < tile_rows; tq++) {
+                 if (skip[tq]) {
+                     memset(KQ + tq * KV_TILE_SZ, 0, KV_TILE_SZ * sizeof(float));
+                 }
+             }
+-            simd_gemm(VKQ32, KQ, V32, Q_TILE_SZ, KV_TILE_SZ, DV);
++            simd_gemm(VKQ32, KQ, V32, tile_rows, KV_TILE_SZ, DV);
+         }
+ 
+         // sinks (apply only to valid rows in the tile)
+@@ -9681,24 +9681,12 @@ static void ggml_compute_forward_flash_attn_ext_f16(
+         int64_t chunk_size = (nr + nth_scaled - 1) / nth_scaled;
+         int64_t nchunk     = (nr + chunk_size - 1) / chunk_size;
+ 
+-        if (nth == 1 || nchunk < nth || disable_chunking) {
+-            nchunk = nth;
+-        }
+-
+-        if (ith == 0) {
+-            ggml_threadpool_chunk_set(params->threadpool, nth);
+-        }
+-
+-        ggml_barrier(params->threadpool);
+-
+-        const int64_t dr = (nr + nchunk - 1) / nchunk;
+-
+         static constexpr int64_t Q_TILE_SZ  = ggml_fa_tile_config::Q;
+         bool use_tiled = !use_ref &&
+                                (q->type == GGML_TYPE_F32 &&
+                                 kv_is_f32_or_f16 &&
+                                 k->type == v->type &&
+-                                neq1 >= Q_TILE_SZ);
++                                neq1 >= GGML_FA_TILE_Q_MIN);
+ #if defined(GGML_SIMD) && !defined(__x86_64__) && !defined(_M_X64)
+ #if defined(__ARM_FEATURE_SVE)
+         const int64_t f32_epr = svcntw();
+@@ -9707,6 +9695,23 @@ static void ggml_compute_forward_flash_attn_ext_f16(
+ #endif
+         use_tiled &= (DV % f32_epr == 0);
+ #endif
++
++        // a batch smaller than a tile: one head per chunk, so that its rows share one tile
++        if (use_tiled && neq1 < Q_TILE_SZ) {
++            nchunk = neq2*neq3;
++        }
++
++        if (nth == 1 || nchunk < nth || disable_chunking) {
++            nchunk = nth;
++        }
++
++        if (ith == 0) {
++            ggml_threadpool_chunk_set(params->threadpool, nth);
++        }
++
++        ggml_barrier(params->threadpool);
++
++        const int64_t dr = (nr + nchunk - 1) / nchunk;
+         int current_chunk = ith;
+ 
+         while (current_chunk < nchunk) {

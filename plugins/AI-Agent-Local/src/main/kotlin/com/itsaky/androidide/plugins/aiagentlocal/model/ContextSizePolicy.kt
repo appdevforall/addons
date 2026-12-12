@@ -35,12 +35,14 @@ object ContextSizePolicy {
     private const val KV_BUDGET_DIVISOR = 2L
 
     /**
-     * The cache type a load should ask for. Quantized wherever the model allows it: it halves the
-     * bytes one cached token costs, which is what lets [choose] return a longer context on the same
-     * device. Falls back to [KvCacheType.F16] rather than risking a refused context. See ADFA-5188.
+     * The cache type that buys the longest context. Quantized wherever the model allows it: it
+     * halves the bytes one cached token costs, which is what lets [choose] return a longer context
+     * on the same device. Falls back to [KvCacheType.F16] rather than risking a refused context.
+     * [ModelContextResolver] loads f16 all the same where RAM affords that context either way,
+     * since a prompt is read faster into f16. See ADFA-5188.
      *
      * @param header the model's GGUF metadata, or null when it could not be read
-     * @return the type to configure natively, and to size the context against
+     * @return the type to size the longest context against
      */
     fun chooseKvCache(header: GgufHeader?): KvCacheType =
         if (KvCacheType.Q8_0.supports(header)) KvCacheType.Q8_0 else KvCacheType.F16

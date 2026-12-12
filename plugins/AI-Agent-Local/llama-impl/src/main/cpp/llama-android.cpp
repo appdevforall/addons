@@ -184,6 +184,16 @@ static constexpr int DEFAULT_N_CTX = 4096;
 static std::atomic<bool> g_kv_cache_reuse(true);
 static std::vector<llama_token> g_cached_tokens;
 
+/** The token that spells each single byte, by the byte's value. */
+struct ByteTokens {
+    const llama_vocab *vocab = nullptr;
+    llama_token token[256];
+    /** Whether every byte text is made of has a token, so that asking about them all settles what may come next. */
+    bool complete = false;
+};
+
+static ByteTokens g_byte_tokens;
+
 /**
  * Drops both the KV cache and the record of what it held, after a prefill that did not complete.
  * Leaving either behind would have the next turn reuse a prefix the cache no longer matches.
@@ -427,6 +437,8 @@ extern "C"
 JNIEXPORT void JNICALL
 Java_android_llama_cpp_LLamaAndroid_free_1model(JNIEnv *, jobject, jlong model) {
     llama_model_free(reinterpret_cast<llama_model *>(model));
+    // The next model's vocabulary can land at the same address.
+    g_byte_tokens.vocab = nullptr;
 }
 
 /**
@@ -875,6 +887,10 @@ Java_android_llama_cpp_LLamaAndroid_system_1info(JNIEnv *env, jobject) {
 /** How many of the model's first choices are checked one at a time before the whole vocabulary is. */
 static constexpr int GRAMMAR_SINGLE_CHECKS = 8;
 
+/** The repetition penalty of a constrained reply: how many of its last tokens it covers, and its strength. */
+static constexpr size_t PENALTY_LAST_TOKENS = 64;
+static constexpr float PENALTY_REPEAT = 1.1f;
+
 /** The shortest run of tokens that must repeat earlier text before what followed it is guessed. */
 static constexpr size_t DRAFT_MIN_MATCH = 2;
 
@@ -882,7 +898,7 @@ static constexpr size_t DRAFT_MIN_MATCH = 2;
 static constexpr size_t DRAFT_MAX_MATCH = 24;
 
 /** The most tokens a decode is planned with: the token just picked and the guesses after it. */
-static constexpr size_t DECODE_MAX_TOKENS = 12;
+static constexpr size_t DECODE_MAX_TOKENS = 24;
 
 /** The most tokens guessed ahead per decode; 0 turns guessing off. Set by native_configureDraft. */
 static std::atomic<int> g_draft_max((int) DECODE_MAX_TOKENS - 1);
@@ -900,6 +916,7 @@ struct GenerationStats {
     int32_t accepted = 0;
     int32_t grammar_rejects = 0;
     int32_t grammar_full_masks = 0;
+    int32_t forced = 0;
 };
 
 /**
@@ -909,10 +926,12 @@ struct GenerationStats {
 struct Generation {
     /** Constrains the reply; null when the reply is free text. Owned. */
     llama_sampler *grammar = nullptr;
-    /** The repetition penalty a constrained reply is sampled with. Owned. */
-    llama_sampler *penalties = nullptr;
     /** The load-time sampler a free-text reply is sampled with. Not owned. */
     llama_sampler *plain = nullptr;
+    /** The last tokens of a constrained reply, the ones its repetition penalty applies to. */
+    std::vector<llama_token> recent;
+    /** The logits a constrained reply's next token is picked from, after the repetition penalty. */
+    std::vector<float> scores;
     std::vector<llama_token_data> candidates;
     /** Bytes of a character whose remaining bytes are in a token not yet sampled. */
     std::string pending;
@@ -924,8 +943,19 @@ struct Generation {
      * token the model then picks needs no decode of its own if it was guessed right.
      */
     std::vector<llama_token> draft;
-    /** How many of [draft] are guesses; any after them only fill the decode up. */
+    /**
+     * How many of [draft], from its start, spell text the grammar leaves no choice about. The model
+     * still picks each one, since it may split that text into tokens another way.
+     */
+    size_t draft_forced = 0;
+    /** How many of [draft] after the forced ones are guesses; any after them only fill the decode up. */
     size_t draft_guessed = 0;
+    /**
+     * Set when the grammar ends with the forced tokens in [draft]. Nothing is left to choose, so
+     * neither they nor the token before them were decoded: they are written as they are, and the
+     * next prompt read takes them in.
+     */
+    bool ending = false;
     /** How many of [draft] the model has confirmed so far. */
     size_t draft_confirmed = 0;
     /** Where in the last decode's batch the token before [draft] sits. */
@@ -995,13 +1025,23 @@ static double read_token_share() {
  *
  * ponytail: a size not timed yet gets the cost measured on the phone this was developed on (a
  * Pixel 9 Pro, Q4_K weights), where every four tokens cost 1.6 decodes and each one left over
- * 0.72. A size that estimate makes look bad is never tried, so it is never corrected; time each
- * size once after a model loads if phones turn up where the shape differs.
+ * 0.72, scaled by how far the nearest timed size is from that. A size the estimate makes look bad
+ * is never tried, so it is never corrected; time each size once after a model loads if phones turn
+ * up where the shape differs.
  */
 static double decode_multiple(size_t tokens) {
     if (tokens <= 1) return 1.0;
-    const double timed = tokens <= DECODE_MAX_TOKENS ? g_decode_cost.multiple[tokens] : 0;
-    return timed > 0 ? timed : 0.28 + 1.6 * (double) (tokens / 4) + 0.72 * (double) (tokens % 4);
+    const auto estimate = [](size_t n) { return 0.28 + 1.6 * (double) (n / 4) + 0.72 * (double) (n % 4); };
+    if (tokens > DECODE_MAX_TOKENS) return estimate(tokens);
+    const double *timed = g_decode_cost.multiple;
+    for (size_t away = 0; away < DECODE_MAX_TOKENS; away++) {
+        for (const size_t near : {tokens > away ? tokens - away : 0, tokens + away}) {
+            if (near >= 2 && near <= DECODE_MAX_TOKENS && timed[near] > 0) {
+                return estimate(tokens) * timed[near] / estimate(near);
+            }
+        }
+    }
+    return estimate(tokens);
 }
 
 static void record_decode_cost(int32_t tokens, int64_t elapsed_us) {
@@ -1051,22 +1091,25 @@ static size_t worthwhile_with_read(size_t match, int kind, size_t limit) {
  * just short of them.
  *
  * @param guessed how many tokens the guess has
- * @param limit the most tokens to decode after the picked one
+ * @param limit the most tokens to decode after the picked one and the forced ones
+ * @param forced how many tokens of forced text follow the picked one; they are decoded with it
+ *   whatever this returns, and counted as right
  * @return up to [limit], so possibly more than [guessed]: a decode that is cheaper with a token
  *   more is worth filling up, even with a token that cannot be right
  */
-static size_t worthwhile_draft_length(size_t match, int kind, size_t guessed, size_t limit) {
-    if (guessed == 0) return 0;
-    double odds = first_token_odds(match, kind);
-    double settled = 1.0;
-    double best_rate = 1.0;
+static size_t worthwhile_draft_length(size_t match, int kind, size_t guessed, size_t limit,
+                                      size_t forced) {
+    if (guessed == 0 && forced == 0) return 0;
+    double odds = guessed == 0 ? 0 : first_token_odds(match, kind);
+    double settled = 1.0 + (double) forced;
+    double best_rate = settled / decode_multiple(forced + 1);
     size_t best = 0;
     for (size_t length = 1; length <= limit; length++) {
         if (length <= guessed) {
             settled += odds;
             odds *= later_token_odds(match, kind);
         }
-        const double rate = settled / decode_multiple(length + 1);
+        const double rate = settled / decode_multiple(forced + length + 1);
         if (rate > best_rate) {
             best_rate = rate;
             best = length;
@@ -1085,11 +1128,14 @@ static void record_draft_outcome(bool refuted) {
     auto &g = g_generation;
     if (g.draft.empty()) return;
     auto &r = g_draft_record;
-    const size_t right = std::min(g.draft_confirmed, g.draft_guessed);
-    const size_t tried = right + ((refuted && right < g.draft_guessed) ? 1 : 0);
+    const size_t right = std::min(g.draft_confirmed - std::min(g.draft_confirmed, g.draft_forced),
+                                  g.draft_guessed);
+    const bool reached = g.draft_confirmed >= g.draft_forced;
+    const size_t tried = right + ((refuted && reached && right < g.draft_guessed) ? 1 : 0);
+    LOGv("draft: match=%zu kind=%d length=%zu forced=%zu confirmed=%zu right=%zu refuted=%d",
+         g.draft_match, g.draft_kind, g.draft.size(), g.draft_forced, g.draft_confirmed, right,
+         (int) refuted);
     if (tried == 0) return;
-    LOGv("draft: match=%zu kind=%d length=%zu right=%zu refuted=%d", g.draft_match, g.draft_kind,
-         g.draft.size(), right, (int) refuted);
     r.first_tried[g.draft_match][g.draft_kind] += 1;
     if (right >= 1) {
         r.first_right[g.draft_match][g.draft_kind] += 1;
@@ -1101,9 +1147,7 @@ static void record_draft_outcome(bool refuted) {
 
 static void free_generation_samplers() {
     if (g_generation.grammar != nullptr) llama_sampler_free(g_generation.grammar);
-    if (g_generation.penalties != nullptr) llama_sampler_free(g_generation.penalties);
     g_generation.grammar = nullptr;
-    g_generation.penalties = nullptr;
     g_generation.plain = nullptr;
 }
 
@@ -1127,6 +1171,11 @@ static size_t best_candidate(const std::vector<llama_token_data> &candidates) {
     return best;
 }
 
+/** The first token with the highest score. */
+static size_t best_score(const std::vector<float> &scores) {
+    return (size_t) (std::max_element(scores.begin(), scores.end()) - scores.begin());
+}
+
 /**
  * Picks the next token of a grammar-constrained reply: the most likely token the grammar allows,
  * after the repetition penalty. The same token a `grammar -> penalties -> greedy` sampler chain
@@ -1136,43 +1185,52 @@ static size_t best_candidate(const std::vector<llama_token_data> &candidates) {
  * walk over some 150,000 token texts took about as long as a third of the model's own work. Nearly
  * always the model's first choice is already valid, so the grammar is asked about that one token,
  * then the next best if it was refused, and only about all of them when several in a row were.
+ *
+ * The penalty is the chain's too, worked out for the few tokens it can move instead of looked up
+ * for every token in the vocabulary.
  */
 static llama_token sample_constrained(llama_context *context, const llama_vocab *vocab) {
     auto &g = g_generation;
     const float *logits = llama_get_logits_ith(context, g.logits_index);
-    const int n_vocab = llama_vocab_n_tokens(vocab);
+    const size_t n_vocab = (size_t) llama_vocab_n_tokens(vocab);
 
-    g.candidates.resize((size_t) n_vocab);
-    for (llama_token id = 0; id < n_vocab; id++) {
-        g.candidates[(size_t) id] = llama_token_data{id, logits[id], 0.0f};
+    g.scores.assign(logits, logits + n_vocab);
+    for (const llama_token token : g.recent) {
+        const float logit = logits[token];
+        g.scores[(size_t) token] = logit <= 0 ? logit * PENALTY_REPEAT : logit / PENALTY_REPEAT;
     }
-    llama_token_data_array all = {g.candidates.data(), g.candidates.size(), -1, false};
-    llama_sampler_apply(g.penalties, &all);
 
-    size_t best = best_candidate(g.candidates);
+    size_t best = best_score(g.scores);
     bool allowed = false;
     for (int check = 0; check < GRAMMAR_SINGLE_CHECKS; check++) {
-        allowed = grammar_allows(g.grammar, g.candidates[best].id);
+        allowed = grammar_allows(g.grammar, (llama_token) best);
         if (allowed) break;
         g.stats.grammar_rejects++;
-        g.candidates[best].logit = -INFINITY;
-        best = best_candidate(g.candidates);
+        g.scores[best] = -INFINITY;
+        best = best_score(g.scores);
     }
     if (!allowed) {
         g.stats.grammar_full_masks++;
+        g.candidates.resize(n_vocab);
+        for (size_t id = 0; id < n_vocab; id++) {
+            g.candidates[id] = llama_token_data{(llama_token) id, g.scores[id], 0.0f};
+        }
+        llama_token_data_array all = {g.candidates.data(), g.candidates.size(), -1, false};
         llama_sampler_apply(g.grammar, &all);
         best = best_candidate(g.candidates);
     }
 
-    const llama_token token = g.candidates[best].id;
+    const llama_token token = (llama_token) best;
     llama_sampler_accept(g.grammar, token);
-    llama_sampler_accept(g.penalties, token);
+    g.recent.push_back(token);
+    if (g.recent.size() > PENALTY_LAST_TOKENS) g.recent.erase(g.recent.begin());
     return token;
 }
 
 /** Picks the next token of the reply from the logits the last decode left for it. */
 static llama_token sample_next(llama_context *context, const llama_vocab *vocab) {
     auto &g = g_generation;
+    if (g.ending) return g.draft[g.draft_confirmed];
     if (g.grammar != nullptr) return sample_constrained(context, vocab);
     return llama_sampler_sample(g.plain, context, g.logits_index);
 }
@@ -1286,6 +1344,125 @@ static void keep_plausible(const llama_vocab *vocab, std::vector<llama_token> &d
     if (grammar != nullptr) llama_sampler_free(grammar);
 }
 
+/** The most bytes of forced text looked for at once, which is more than a decode has room for. */
+static constexpr size_t FORCED_MAX_BYTES = 64;
+
+static const ByteTokens &byte_tokens_of(const llama_vocab *vocab) {
+    ByteTokens &bytes = g_byte_tokens;
+    if (bytes.vocab == vocab) return bytes;
+    std::fill(std::begin(bytes.token), std::end(bytes.token), LLAMA_TOKEN_NULL);
+    const int n_vocab = llama_vocab_n_tokens(vocab);
+    for (llama_token id = 0; id < n_vocab; id++) {
+        if (llama_vocab_is_control(vocab, id)) continue;
+        const std::string piece = token_to_piece(vocab, id);
+        if (piece.size() != 1) continue;
+        llama_token &slot = bytes.token[(unsigned char) piece[0]];
+        if (slot == LLAMA_TOKEN_NULL) slot = id;
+    }
+    bytes.complete = true;
+    for (int byte = 1; byte < 256; byte++) {
+        const bool in_text = byte == '\t' || byte == '\n' || byte == '\r' || (byte >= 0x20 && byte < 0x7F)
+                || (byte >= 0x80 && byte <= 0xF4 && byte != 0xC0 && byte != 0xC1);
+        if (in_text && bytes.token[byte] == LLAMA_TOKEN_NULL) bytes.complete = false;
+    }
+    bytes.vocab = vocab;
+    return bytes;
+}
+
+/**
+ * Tokenizes [text] the way a model writes it under a grammar: a marker with a token of its own,
+ * such as `<tool_call>`, is spelled out in ordinary tokens. The model is asked for every token, so
+ * a different spelling than its own costs a decode and never changes the reply.
+ *
+ * ponytail: a model that does write the marker's own token refuses this spelling once a reply.
+ * Pick the spelling from what the model confirmed before if such a model is to gain from this.
+ */
+static std::vector<llama_token> tokenize_spelled(const llama_vocab *vocab, const std::string &text) {
+    std::vector<llama_token> tokens = tokenize(vocab, text, false, false);
+    size_t offset = 0;
+    for (const llama_token token : tokens) {
+        const int marker = LLAMA_TOKEN_ATTR_USER_DEFINED | LLAMA_TOKEN_ATTR_CONTROL | LLAMA_TOKEN_ATTR_UNKNOWN;
+        if (llama_vocab_get_attr(vocab, token) & marker) {
+            // Cut after the marker's first byte, which is what keeps the tokenizer from seeing it whole.
+            tokens = tokenize(vocab, text.substr(0, offset + 1), false, false);
+            const std::vector<llama_token> rest = tokenize_spelled(vocab, text.substr(offset + 1));
+            tokens.insert(tokens.end(), rest.begin(), rest.end());
+            return tokens;
+        }
+        offset += token_to_piece(vocab, token).size();
+    }
+    return tokens;
+}
+
+/**
+ * The text the grammar leaves no choice about from where it stands: a tool call's envelope, an
+ * argument's name, the rest of a tool's name once its first letters are written. Found by asking a
+ * copy of the grammar which single bytes may come next, for as long as only one may.
+ *
+ * A byte the vocabulary has no token of its own for cannot be asked about, so the text may be less
+ * forced than it looks. That costs a refused guess at worst, since the model is asked for every
+ * token of it. Only [ends] is taken on the grammar's word, so it is set only where every byte that
+ * text is made of could be asked about.
+ *
+ * ponytail: a control character other than tab and newline is not counted among those bytes, so a
+ * grammar that allowed one where the reply may also end would lose it.
+ *
+ * @param ends set when the grammar is complete after the text, so the reply can only stop there
+ */
+static std::string forced_text(const llama_vocab *vocab, bool &ends) {
+    ends = false;
+    std::string text;
+    const ByteTokens &bytes = byte_tokens_of(vocab);
+
+    const llama_token end = llama_vocab_eos(vocab) != LLAMA_TOKEN_NULL
+            ? llama_vocab_eos(vocab) : llama_vocab_eot(vocab);
+    if (end == LLAMA_TOKEN_NULL) return text;
+
+    std::vector<llama_token_data> asked;
+    llama_sampler *grammar = llama_sampler_clone(g_generation.grammar);
+    while (text.size() < FORCED_MAX_BYTES) {
+        asked.clear();
+        asked.push_back({end, 0.0f, 0.0f});
+        for (int byte = 1; byte < 256; byte++) {
+            if (bytes.token[byte] != LLAMA_TOKEN_NULL) asked.push_back({bytes.token[byte], 0.0f, 0.0f});
+        }
+        llama_token_data_array all = {asked.data(), asked.size(), -1, false};
+        llama_sampler_apply(grammar, &all);
+        // A reply that may stop here has a choice left even when only one byte may follow.
+        const bool may_end = !std::isinf(asked[0].logit);
+        llama_token only = LLAMA_TOKEN_NULL;
+        int allowed = 0;
+        for (size_t i = 1; i < asked.size(); i++) {
+            if (std::isinf(asked[i].logit)) continue;
+            only = asked[i].id;
+            allowed++;
+        }
+        if (allowed != 1 || may_end) {
+            ends = allowed == 0 && may_end && bytes.complete;
+            break;
+        }
+        llama_sampler_accept(grammar, only);
+        text += token_to_piece(vocab, only);
+    }
+    llama_sampler_free(grammar);
+    // A character the grammar forces only the first bytes of is the model's to write.
+    while (!text.empty() && !is_valid_utf8(text.c_str())) {
+        text.pop_back();
+        ends = false;
+    }
+    return text;
+}
+
+/**
+ * Whether tokens can be taken back out of the context's memory once decoded. A model with recurrent
+ * layers keeps one running state, not one entry per token, so nothing can be decoded on a guess
+ * with it and its cache is reusable only by a prompt that extends it.
+ */
+static bool can_roll_back(const llama_context *context) {
+    const llama_model *model = llama_get_model(context);
+    return !llama_model_is_recurrent(model) && !llama_model_is_hybrid(model);
+}
+
 /**
  * Removes from the KV cache the guessed tokens the model did not confirm, which sit after the
  * confirmed ones.
@@ -1303,13 +1480,17 @@ static void drop_unconfirmed(llama_context *context, bool refuted) {
     }
     g.draft.clear();
     g.draft_confirmed = 0;
+    g.draft_forced = 0;
+    g.ending = false;
 }
 
 /**
- * Fills [draft] with a guess at what follows [history], sized to what the context and the reply's
- * token limit still have room for.
+ * Fills [draft] with the tokens to decode ahead of the model's own picks: first the text the
+ * grammar forces after [history], which the model can only split into tokens another way, then a
+ * guess at what follows it. Sized to what the context and the reply's token limit still have room
+ * for.
  *
- * @param with_read whether the guess rides along with a prompt read instead of a decode of its own
+ * @param with_read whether the tokens ride along with a prompt read instead of a decode of their own
  */
 static void prepare_draft(llama_context *context, const llama_vocab *vocab,
                           const std::vector<llama_token> &history, std::vector<llama_token> &draft,
@@ -1317,31 +1498,63 @@ static void prepare_draft(llama_context *context, const llama_vocab *vocab,
     auto &g = g_generation;
     const int room_in_context = (int) llama_n_ctx(context) - (int) history.size();
     const int room_in_reply = g.max_tokens - g.stats.generated;
-    const int limit = std::min({g_draft_max.load(), room_in_context, room_in_reply});
+    const int limit = can_roll_back(context)
+                      ? std::min({g_draft_max.load(), room_in_context, room_in_reply}) : 0;
     draft.clear();
     g.draft_guessed = 0;
+    g.draft_forced = 0;
+    g.ending = false;
     if (limit <= 0) return;
+
+    bool ends = false;
+    if (g.grammar != nullptr) {
+        draft = tokenize_spelled(vocab, forced_text(vocab, ends));
+        const size_t whole = draft.size();
+        draft.resize(std::min(whole, (size_t) limit));
+        // A tokenizer that adds to the text it is given, a leading space say, is caught here.
+        keep_plausible(vocab, draft);
+        ends = ends && draft.size() == whole;
+        // One forced token alone is the seam before the model's next choice, and the model writes
+        // the two as one token: `_file`, not `_` then `file`.
+        if (!ends && draft.size() == 1) draft.clear();
+    }
+    g.draft_forced = draft.size();
+    if (ends) {
+        g.ending = !with_read;
+        return;
+    }
+
+    std::vector<llama_token> guess;
     bool agreed = false;
     {
+        std::vector<llama_token> extended;
+        if (!draft.empty()) {
+            extended = history;
+            extended.insert(extended.end(), draft.begin(), draft.end());
+        }
         std::lock_guard<std::mutex> lock(g_globals_mutex);
-        g.draft_match = guess_continuation(history, g_draft_memory, (size_t) limit, draft, agreed);
+        g.draft_match = guess_continuation(draft.empty() ? history : extended, g_draft_memory,
+                                           (size_t) limit - draft.size(), guess, agreed);
     }
     g.draft_kind = draft_kind(g_draft_record.last_began_right, agreed);
+    draft.insert(draft.end(), guess.begin(), guess.end());
     // Cut to what the reply could contain first: the length is then chosen among decodes that can
     // really be made.
     keep_plausible(vocab, draft);
+    g.draft_forced = std::min(g.draft_forced, draft.size());
+    const size_t guessed = draft.size() - g.draft_forced;
     if (with_read) {
-        draft.resize(worthwhile_with_read(g.draft_match, g.draft_kind, draft.size()));
-    } else if (!draft.empty()) {
-        // A longer decode than the guess is filled up with its last token, which only has to
-        // occupy the place.
-        const size_t guessed = draft.size();
-        draft.resize(worthwhile_draft_length(g.draft_match, g.draft_kind, guessed, (size_t) limit),
-                     draft.back());
-        g.draft_guessed = std::min(guessed, draft.size());
+        draft.resize(g.draft_forced + worthwhile_with_read(g.draft_match, g.draft_kind, guessed));
+        g.draft_guessed = draft.size() - g.draft_forced;
         return;
     }
-    g.draft_guessed = draft.size();
+    if (draft.empty()) return;
+    // A longer decode than the forced tokens and the guess is filled up with the last of them,
+    // which only has to occupy the place.
+    const size_t after = worthwhile_draft_length(g.draft_match, g.draft_kind, guessed,
+                                                 (size_t) limit - g.draft_forced, g.draft_forced);
+    draft.resize(g.draft_forced + after, draft.back());
+    g.draft_guessed = std::min(guessed, after);
 }
 
 /**
@@ -1362,9 +1575,10 @@ static bool feed(llama_context *context, llama_batch *batch, const llama_vocab *
     auto &g = g_generation;
 
     if (g.draft_confirmed < g.draft.size() && g.draft[g.draft_confirmed] == token) {
+        if (g.draft_confirmed < g.draft_forced) g.stats.forced++; else g.stats.accepted++;
         g.draft_confirmed++;
+        if (g.ending) return true;
         g.logits_index = g.draft_base + (int32_t) g.draft_confirmed;
-        g.stats.accepted++;
         std::lock_guard<std::mutex> lock(g_globals_mutex);
         g_cached_tokens.push_back(token);
         return true;
@@ -1380,6 +1594,7 @@ static bool feed(llama_context *context, llama_batch *batch, const llama_vocab *
     const llama_pos position = (llama_pos) history.size();
     history.push_back(token);
     prepare_draft(context, vocab, history, g.draft, false);
+    if (g.ending) return true;
 
     batch_clear(*batch);
     batch_add(*batch, token, position, true);
@@ -1534,6 +1749,9 @@ Java_android_llama_cpp_LLamaAndroid_completion_1init(
     g.pending.clear();
     g.draft.clear();
     g.draft_confirmed = 0;
+    g.draft_forced = 0;
+    g.ending = false;
+    g.recent.clear();
     g.logits_index = -1;
     g.max_tokens = n_len;
     g.stats = GenerationStats();
@@ -1550,8 +1768,6 @@ Java_android_llama_cpp_LLamaAndroid_completion_1init(
         }
         if (g.grammar == nullptr) {
             LOGe("generate: the grammar did not build; the reply is not constrained");
-        } else {
-            g.penalties = llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 64, 1.1f, 0.0f, 0.0f);
         }
     }
 
@@ -1606,6 +1822,10 @@ Java_android_llama_cpp_LLamaAndroid_completion_1init(
     if (lcp == tokens_list.size() && lcp > 0) {
         lcp--;
     }
+    {
+        std::lock_guard<std::mutex> lock(g_globals_mutex);
+        if (lcp < g_cached_tokens.size() && !can_roll_back(context)) lcp = 0;
+    }
 
     llama_memory_t mem = llama_get_memory(context);
     if (lcp == 0) {
@@ -1651,11 +1871,12 @@ Java_android_llama_cpp_LLamaAndroid_completion_1init(
             batch->logits[batch->n_tokens - 1] = true;
             g.draft_base = batch->n_tokens - 1;
             g.logits_index = g.draft_base;
-            // The reply's first tokens are guessed here, so that reading the prompt also yields
-            // them: a reply nearly always opens the way the one before it did.
+            // The reply's first tokens are forced or guessed here, so that reading the prompt also
+            // yields them: a reply nearly always opens the way the one before it did.
             prepare_draft(context, vocab, tokens_list, g.draft, true);
             g.draft.resize(std::min(g.draft.size(), chunk_limit - (size_t) batch->n_tokens));
-            g.draft_guessed = g.draft.size();
+            g.draft_forced = std::min(g.draft_forced, g.draft.size());
+            g.draft_guessed = g.draft.size() - g.draft_forced;
             for (size_t i = 0; i < g.draft.size(); i++) {
                 batch_add(*batch, g.draft[i], (llama_pos) (end + i), true);
             }
@@ -1714,6 +1935,9 @@ Java_android_llama_cpp_LLamaAndroid_completion_1loop(
     if (g_stop_requested.load()) {
         return nullptr;
     }
+    if (g.ending && g.draft_confirmed >= g.draft_forced) {
+        return nullptr;
+    }
 
     const int64_t started = ggml_time_us();
     const llama_token token = sample_next(context, vocab);
@@ -1751,10 +1975,10 @@ Java_android_llama_cpp_LLamaAndroid_completion_1finish(JNIEnv *, jobject, jlong 
 
     const GenerationStats &s = g.stats;
     LOGi("generate: prompt=%d reused=%d prefill_ms=%.1f tokens=%d sample_ms=%.1f decode_ms=%.1f "
-         "decodes=%d drafted=%d accepted=%d grammar_rejects=%d grammar_full_masks=%d "
+         "decodes=%d drafted=%d accepted=%d forced=%d grammar_rejects=%d grammar_full_masks=%d "
          "single_ms=%.1f read_token_ms=%.1f x4=%.2f x8=%.2f x12=%.2f",
          s.prompt_tokens, s.reused_tokens, s.prefill_us / 1000.0, s.generated, s.sample_us / 1000.0,
-         s.decode_us / 1000.0, s.decodes, s.drafted, s.accepted, s.grammar_rejects,
+         s.decode_us / 1000.0, s.decodes, s.drafted, s.accepted, s.forced, s.grammar_rejects,
          s.grammar_full_masks, g_decode_cost.single_us / 1000.0, g_decode_cost.read_token_us / 1000.0,
          decode_multiple(4), decode_multiple(8), decode_multiple(12));
 }
@@ -1769,7 +1993,7 @@ Java_android_llama_cpp_LLamaAndroid_completion_1stats(JNIEnv *env, jobject) {
     const GenerationStats &s = g_generation.stats;
     const jlong values[] = {
             s.prefill_us, s.sample_us, s.decode_us, s.prompt_tokens, s.reused_tokens, s.generated,
-            s.decodes, s.drafted, s.accepted, s.grammar_rejects, s.grammar_full_masks,
+            s.decodes, s.drafted, s.accepted, s.grammar_rejects, s.grammar_full_masks, s.forced,
     };
     const jsize count = sizeof(values) / sizeof(values[0]);
     jlongArray result = env->NewLongArray(count);
