@@ -169,15 +169,28 @@
 
   <h3>Quality-of-life behaviour</h3>
   <ul>
-    <li><strong>Live output.</strong> Commands run with
-        <code>PYTHONUNBUFFERED=1</code>, so app output and pip progress stream
+    <li><strong>Live output and input.</strong> Run app and Run current file
+        run in the IDE's Terminal through <code>IdeTerminalService</code>, so
+        <code>input()</code> works. Other commands run with
+        <code>PYTHONUNBUFFERED=1</code>, so pip and pytest output streams
         into the build panel instead of appearing only at exit.</li>
     <li><strong>Auto-install on a missing import.</strong> If a run fails with
         <code>ModuleNotFoundError</code> or <code>ImportError</code>, the plugin
         notifies the user and runs <code>pip install -r requirements.txt</code>.</li>
-    <li><strong>Clean cancel.</strong> Cancelling a run stops the whole
-        process tree, including a Flask reloader child, so the server releases
-        its port.</li>
+    <li><strong>Ctrl+C at <code>input()</code>.</strong> On Android, Python
+        only wakes from <code>input()</code> on Ctrl+C when the
+        <code>readline</code> module is loaded, and a script doesn't load it. So
+        once Python is installed, the plugin adds
+        <code>python_tools_readline.pth</code> to Python's site-packages. It
+        loads <code>readline</code> whenever a program's input and output are a
+        terminal, so Ctrl+C, and tapping Run again, can stop a program waiting
+        for an answer. Programs with piped input, such as the language server
+        and Run tests, don't load it. The file stays if the plugin is removed;
+        it only adds line editing.</li>
+    <li><strong>Stopping a run.</strong> Ctrl+C in the Terminal stops a run.
+        Tapping a Run button again stops that button's last run first, so a
+        Flask server releases its port before the new one starts. Run current
+        file on the entry point itself uses Run app's run, for the same reason.</li>
   </ul>
 </section>
 
@@ -240,12 +253,14 @@
 
   <h3>Process lifecycle</h3>
   <p>
-    Commands are shell commands (<code>sh -c</code>) run through
-    <code>IdeCommandService</code>. The entry point is launched with
-    <code>exec</code>, so the Python process, not a wrapper shell, is the one
-    the host tracks. To make cancel tear down a Flask reloader's worker child,
-    the plugin ships a small <code>sitecustomize.py</code> on
-    <code>PYTHONPATH</code> that sets the kernel parent-death signal:
+    Run app and Run current file start from <code>onActionStarted</code>:
+    the plugin calls <code>IdeTerminalService.runInTerminal</code> and polls
+    <code>readCommand</code> until the program exits, while the build action
+    itself only prints a line. The other commands are shell commands
+    (<code>sh -c</code>) run through <code>IdeCommandService</code>. So that
+    cancelling one also ends its child processes, the plugin ships a small
+    <code>sitecustomize.py</code> on <code>PYTHONPATH</code> that sets the
+    kernel parent-death signal:
   </p>
   <pre><code># sitecustomize.py (installed into the plugin dir, added to PYTHONPATH)
 import ctypes, signal
@@ -273,7 +288,8 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
       <tr><td><code>IdeTemplateService</code></td><td>Build and register the Flask and Starter templates from assets.</td></tr>
       <tr><td><code>IdeProjectService</code></td><td>Resolve the open project's root for domain detection.</td></tr>
       <tr><td><code>IdeEditorService</code></td><td>Read the focused file for <em>Run current file</em>.</td></tr>
-      <tr><td><code>IdeCommandService</code></td><td>Run shell commands (run, pip, pytest, interpreter install).</td></tr>
+      <tr><td><code>IdeTerminalService</code></td><td>Run <em>Run app</em> and <em>Run current file</em> in the Terminal, poll and stop them.</td></tr>
+      <tr><td><code>IdeCommandService</code></td><td>Run shell commands (pip, pytest, interpreter install).</td></tr>
       <tr><td><code>IdeUIService</code></td><td>Surface notices (install prompts, run failures, stop notices).</td></tr>
     </tbody>
   </table>
@@ -294,7 +310,7 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
         <strong>Python Starter</strong> in the new-project picker.</li>
     <li>Open it. The toolbar swaps to the Python build actions.</li>
     <li>Tap <strong>Run app</strong>. On first run the plugin installs Python
-        if needed, then starts the app; output streams into the build panel.</li>
+        if needed, then starts the app in the Terminal.</li>
   </ol>
 </section>
 
@@ -309,8 +325,10 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
         on the plugin's own project type and leaving other projects untouched.</li>
     <li><strong>On-device interpreter setup.</strong> Installs the runtime when
         it is missing, so the feature works on a fresh device.</li>
-    <li><strong>Reliable process lifecycle.</strong> A self-contained technique
-        for making cancel stop a server that forks a child.</li>
+    <li><strong>Reliable process lifecycle.</strong> Tapping Run again stops the
+        last run before starting the next, so a server frees its port, and
+        Install requirements and Run tests take their child processes down
+        with them when cancelled.</li>
   </ul>
 </section>
 

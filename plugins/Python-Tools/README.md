@@ -13,7 +13,7 @@ Two Python project templates:
 
 It also installs Python on-device the first time it is needed, and provides built-in run, install-dependencies, and test actions for Python projects.
 
-`.py` files get syntax highlighting from a bundled tree-sitter Python grammar, and code completion, diagnostics (pyflakes), and formatting (yapf) from `pylsp`, which runs on the device. Both are contributed through the plugin API's `LanguageExtension`, so the plugin needs Code on the Go 26.41 or later.
+`.py` files get syntax highlighting from a bundled tree-sitter Python grammar, and code completion, diagnostics (pyflakes), and formatting (yapf) from `pylsp`, which runs on the device. Both are contributed through the plugin API's `LanguageExtension`, and Run app and Run current file use its Terminal service, so the plugin needs Code on the Go 26.42 or later.
 
 ## Offline bundle
 

@@ -26,16 +26,24 @@ import com.itsaky.androidide.plugins.services.IdeProjectService
 import com.itsaky.androidide.plugins.services.IdeTemplateService
 import com.itsaky.androidide.plugins.services.IdeTooltipService
 import com.itsaky.androidide.plugins.services.IdeUIService
+import com.itsaky.androidide.plugins.services.IdeTerminalService
+import com.itsaky.androidide.plugins.services.TerminalCommandResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
 
@@ -61,12 +69,25 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var commandService: IdeCommandService? = null
     private var uiService: IdeUIService? = null
     private var tooltipService: IdeTooltipService? = null
+    private var terminalService: IdeTerminalService? = null
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var installJob: Job? = null
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
+
+    /** One Run action's Terminal run: tapping the same action again stops its last run first. */
+    private class TerminalSlot {
+        var job: Job? = null // Read and written only while holding terminalLock.
+        @Volatile var commandId: String? = null
+        val taps = AtomicInteger()
+    }
+
+    // Run app and Run current file keep separate runs, so a script can talk to a server that Run app started.
+    // Run current file on the entry point itself uses Run app's run.
+    private val terminalLock = Mutex()
+    private val terminalSlots = mapOf(ACTION_RUN_APP to TerminalSlot(), ACTION_RUN_CURRENT_FILE to TerminalSlot())
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
@@ -76,6 +97,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         commandService = context.services.get(IdeCommandService::class.java)
         uiService = context.services.get(IdeUIService::class.java)
         tooltipService = context.services.get(IdeTooltipService::class.java)
+        terminalService = try {
+            context.services.get(IdeTerminalService::class.java)
+        } catch (e: LinkageError) {
+            // Code on the Go before 26.42 has no Terminal service: Run then uses Build Output, as before.
+            Log.w(TAG, "IdeTerminalService is not available", e)
+            null
+        }
         Log.i(TAG, "Python Tools initialized")
         return true
     }
@@ -83,7 +111,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     override fun activate(): Boolean {
         installPyHooks()
         registerTemplates()
-        installJob = scope.launch { if (ensurePython()) ensureBundledPackages() }
+        installJob = scope.launch {
+            if (ensurePython()) {
+                ensureInterruptibleInput()
+                ensureBundledPackages()
+            }
+        }
         Log.i(TAG, "Python Tools activated")
         return true
     }
@@ -119,6 +152,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         commandService = null
         uiService = null
         tooltipService = null
+        terminalService = null
     }
 
     // region Build toolbar (Python domain only)
@@ -144,16 +178,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 description = "Run the Python app (app.py, main.py, manage.py, __main__.py, or wsgi.py)",
                 icon = R.drawable.ic_run_server,
                 category = BuildActionCategory.BUILD,
-                command = shell(
-                    "if [ -f app.py ]; then exec python app.py; " +
-                        "elif [ -f main.py ]; then exec python main.py; " +
-                        "elif [ -f manage.py ]; then exec python manage.py runserver; " +
-                        "elif [ -f __main__.py ]; then exec python __main__.py; " +
-                        "elif [ -f wsgi.py ]; then exec python wsgi.py; " +
-                        "else echo 'No Python entry point found " +
-                        "(looked for app.py, main.py, manage.py, __main__.py, wsgi.py)'; exit 1; fi"
-                ),
-                timeoutMs = 1_800_000,
+                command = shell(if (terminalService != null) TERMINAL_HANDOFF else RUN_APP_SCRIPT),
+                timeoutMs = if (terminalService != null) 10_000 else 1_800_000,
             ),
         )
 
@@ -166,8 +192,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     description = "Run ${current.name}",
                     icon = R.drawable.ic_run_python,
                     category = BuildActionCategory.BUILD,
-                    command = shell("exec python \"${current.absolutePath}\""),
-                    timeoutMs = 1_800_000,
+                    command = shell(if (terminalService != null) TERMINAL_HANDOFF else "exec python \"${current.absolutePath}\""),
+                    timeoutMs = if (terminalService != null) 10_000 else 1_800_000,
                 ),
             )
         }
@@ -199,6 +225,33 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     override fun onActionStarted(actionId: String) {
         Log.i(TAG, "Action started: $actionId")
+        if (terminalService == null) return
+        // The host calls this on the main thread, so every file check runs off it, in a coroutine.
+        val root = projectService?.getCurrentProject()?.rootDir
+        when (actionId) {
+            ACTION_RUN_APP -> if (root != null) {
+                runInTerminal(actionId) {
+                    entryPointCommand(root) ?: run {
+                        notify("No entry point found. Add main.py or app.py to the project folder.", long = true)
+                        null
+                    }
+                }
+            }
+            ACTION_RUN_CURRENT_FILE -> editorService?.getCurrentFile()
+                ?.takeIf { it.name.endsWith(".py") }
+                ?.let { file ->
+                    scope.launch {
+                        // The file Run app runs as itself, such as a Flask app.py, shares Run app's run: a
+                        // second copy would fail on the port the first still holds. manage.py does not
+                        // qualify: Run app runs it with runserver, but this runs it bare, with no port.
+                        val entry = root?.let(::entryPointFile)
+                        val slotId =
+                            if (entry != null && entry.name != "manage.py" && sameFile(file, entry)) ACTION_RUN_APP
+                            else actionId
+                        runInTerminal(slotId) { runFileCommand(file, root) }
+                    }
+                }
+        }
     }
 
     override fun onActionCompleted(actionId: String, result: CommandResult) {
@@ -208,9 +261,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Cancelled -> "stopped"
         }
         Log.i(TAG, "Action $actionId $status")
+        // In the Terminal mode the build action only echoes a line; runInTerminal handles the real run.
+        if (terminalService != null && isRunAction(actionId)) return
         when (result) {
             is CommandResult.Failure ->
-                if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
+                if (isRunAction(actionId) && isMissingDependencyOutput(result.stderr + "\n" + result.stdout)) {
                     installRequirements()
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
@@ -226,11 +281,140 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun isRunAction(actionId: String): Boolean =
         actionId == ACTION_RUN_APP || actionId == ACTION_RUN_CURRENT_FILE
 
-    private fun isMissingDependencyFailure(result: CommandResult.Failure): Boolean {
-        val output = result.stderr + "\n" + result.stdout
-        return output.contains("ModuleNotFoundError") ||
-            output.contains("No module named") ||
-            output.contains("ImportError")
+    private fun isMissingDependencyOutput(output: String): Boolean =
+        output.contains("ModuleNotFoundError") ||
+            output.contains("No module named")
+
+    /** What Run app runs in the Terminal: the first entry point found, or null when there is none. */
+    private fun entryPointCommand(root: File): String? = entryPointFile(root)?.let { file ->
+        if (file.name == "manage.py") "python manage.py runserver" else "python ${file.name}"
+    }
+
+    /** The file Run app runs: the first of [ENTRY_POINTS] in [root]. */
+    private fun entryPointFile(root: File): File? = ENTRY_POINTS.map { File(root, it) }.firstOrNull { it.isFile }
+
+    private fun sameFile(a: File, b: File): Boolean = a.absoluteFile.normalize() == b.absoluteFile.normalize()
+
+    /** Runs [file] by its path from [root] when it is inside it, so the echoed line stays short. */
+    private fun runFileCommand(file: File, root: File?): String {
+        val path = if (root != null && file.startsWith(root)) file.relativeTo(root).path else file.absolutePath
+        // Python would read a path that starts with "-" as an option.
+        return "python " + shellWord(if (path.startsWith("-")) "./$path" else path)
+    }
+
+    /** [s] as one shell word: unchanged when it is plainly safe, otherwise in single quotes. */
+    private fun shellWord(s: String): String =
+        if (s.isNotEmpty() && s.all { it.isLetterOrDigit() || it in "_./-" }) s
+        else "'" + s.replace("'", "'\\''") + "'"
+
+    /**
+     * Stops [actionId]'s last run, then runs what [commandFor] returns in the Terminal; null runs nothing.
+     *
+     * Starting the command and storing its id both happen under [terminalLock], in a job that a later
+     * tap never cancels. So the id is never lost, and the next tap can always stop this run and wait
+     * for it to exit before starting its own. Taps that queue on the lock collapse into the newest one.
+     */
+    private fun runInTerminal(actionId: String, commandFor: () -> String?) {
+        val terminal = terminalService ?: return
+        val slot = terminalSlots[actionId] ?: return
+        val tap = slot.taps.incrementAndGet()
+        scope.launch {
+            terminalLock.withLock {
+                // A newer tap of the same action is queued behind this one; let it run instead.
+                if (slot.taps.get() != tap) return@launch
+                val command = commandFor() ?: return@launch
+                // A new run replaces the last one, so a Flask server frees its port first.
+                slot.job?.cancelAndJoin()
+                val previous = slot.commandId
+                if (previous != null) {
+                    val after = try {
+                        terminal.stopCommand(previous)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Keep its id and keep watching it, so the next tap tries again.
+                        Log.w(TAG, "Could not stop $previous", e)
+                        notify("Could not stop the last run. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
+                        slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
+                        return@launch
+                    }
+                    if (after is TerminalCommandResult.Running) {
+                        // It ignored Ctrl+C. Keep its id and keep watching it, so the next tap tries again.
+                        notify("The last run is still going. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
+                        slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
+                        return@launch
+                    }
+                    slot.commandId = null
+                    // It may have ended by itself between polls. If it failed on a missing module, install the
+                    // requirements instead of starting a run that would fail the same way: installRequirements
+                    // says so and asks for another tap when it is done. Starting the run too would race the
+                    // install and could start a second pip install when that run failed.
+                    if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after)) return@launch
+                }
+                val started = try {
+                    // waitMillis = 0 returns as soon as a session takes the command, with its id.
+                    terminal.runInTerminal(command, waitMillis = 0L)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Could not run in the Terminal", e)
+                    notify("Could not open the Terminal.")
+                    return@launch
+                }
+                if (started is TerminalCommandResult.Running) {
+                    slot.commandId = started.commandId
+                    slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId) }
+                } else {
+                    onTerminalRunEnded(started)
+                }
+            }
+        }
+    }
+
+    /**
+     * Polls run [id] until it ends: often at first, when a missing module shows up, then less often, because
+     * each read renders the Terminal transcript. Cancelling this stops only the polling, never the program.
+     */
+    private suspend fun watchTerminalRun(terminal: IdeTerminalService, slot: TerminalSlot, id: String) {
+        var polls = 0
+        var failures = 0
+        while (true) {
+            delay(if (polls++ < TERMINAL_FAST_POLLS) TERMINAL_POLL_MS else TERMINAL_SLOW_POLL_MS)
+            val state = try {
+                terminal.readCommand(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not read $id", e)
+                // Stop watching, but keep the id, so the next tap can still stop the run.
+                if (++failures >= MAX_TERMINAL_READ_FAILURES) return
+                continue
+            }
+            failures = 0
+            if (state is TerminalCommandResult.Running) continue
+            if (slot.commandId == id) slot.commandId = null
+            onTerminalRunEnded(state)
+            return
+        }
+    }
+
+    /** Reacts to a run that has ended. Returns true when it started installing the requirements. */
+    private fun onTerminalRunEnded(state: TerminalCommandResult?): Boolean {
+        when (state) {
+            is TerminalCommandResult.Completed -> {
+                Log.i(TAG, "Terminal run exited with ${state.exitCode}")
+                // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
+                // Terminal couldn't tell, for example because the session closed.
+                if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output)) {
+                    installRequirements()
+                    return true
+                }
+            }
+            is TerminalCommandResult.NotStarted ->
+                notify("Could not start the program in the Terminal: ${state.reason}", long = true)
+            else -> Unit
+        }
+        return false
     }
 
     private fun installRequirements() {
@@ -425,6 +609,27 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return runInstall(cmd, "Python", "pkg install python -y", INSTALL_TIMEOUT_MS) && pythonAvailable(cmd)
     }
 
+    /**
+     * Lets Ctrl+C stop a program waiting in input(). On Android, Python only wakes from input() on Ctrl+C when the
+     * readline module is loaded, and a script doesn't load it. This puts a .pth file in Python's site-packages that
+     * loads readline whenever a program's input and output are a terminal, so Ctrl+C, and tapping Run again, can stop
+     * it. Programs with piped input, such as the language server and Run tests, don't load it.
+     */
+    private suspend fun ensureInterruptibleInput() {
+        val cmd = commandService ?: return
+        val source = File(pluginDir(), READLINE_HOOK)
+        val copied = runCatching { source.writeText(READLINE_HOOK_LINE + "\n") }
+            .onFailure { Log.w(TAG, "Could not write $READLINE_HOOK", it) }
+            .isSuccess &&
+            probe(
+                cmd,
+                "d=\$(python -c 'import site; print(site.getsitepackages()[0])') && " +
+                    "{ cmp -s ${quote(source.absolutePath)} \"\$d/$READLINE_HOOK\" || " +
+                    "cp ${quote(source.absolutePath)} \"\$d/$READLINE_HOOK\"; }",
+            )
+        if (copied) Log.i(TAG, "$READLINE_HOOK is in place") else Log.w(TAG, "Could not install $READLINE_HOOK")
+    }
+
     private suspend fun ensureBundledPackages() {
         val cmd = commandService ?: return
         if (!extractWheelhouse()) {
@@ -526,22 +731,43 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         false
     }
 
-    private fun notify(message: String) {
+    private fun notify(message: String, long: Boolean = false) {
         Log.i(TAG, message)
         val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity() ?: return
         activity.runOnUiThread {
-            Toast.makeText(activity, "Python Tools: $message", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, "Python Tools: $message", if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         }
     }
 
     // endregion
 
     companion object {
+        private val ENTRY_POINTS = listOf("app.py", "main.py", "manage.py", "__main__.py", "wsgi.py")
         private const val TAG = "PythonToolsPlugin"
+        private const val RUN_APP_SCRIPT =
+            "if [ -f app.py ]; then exec python app.py; " +
+                "elif [ -f main.py ]; then exec python main.py; " +
+                "elif [ -f manage.py ]; then exec python manage.py runserver; " +
+                "elif [ -f __main__.py ]; then exec python __main__.py; " +
+                "elif [ -f wsgi.py ]; then exec python wsgi.py; " +
+                "else echo 'No Python entry point found " +
+                "(looked for app.py, main.py, manage.py, __main__.py, wsgi.py)'; exit 1; fi"
+        private const val TERMINAL_HANDOFF =
+            "echo 'Running in the Terminal. Type your answers there. Press Ctrl+C to stop.'"
+        private const val TERMINAL_POLL_MS = 2_000L
+        private const val TERMINAL_FAST_POLLS = 30 // The first minute of a run.
+        private const val TERMINAL_SLOW_POLL_MS = 10_000L
+        private const val MAX_TERMINAL_READ_FAILURES = 5
         private const val LANGUAGE_ID = "python"
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
         private const val LANGUAGE_SERVER_PACKAGE = "python-lsp-server[pyflakes,yapf]"
         private const val PROBE_TIMEOUT_MS = 20_000L
+        private const val READLINE_HOOK = "python_tools_readline.pth"
+
+        // A .pth line that starts with "import" runs at every Python start. Any error is swallowed, so a Python without
+        // readline starts as before.
+        private const val READLINE_HOOK_LINE =
+            """import os; exec("try:\n if os.isatty(0) and os.isatty(1): import readline\nexcept Exception: pass")"""
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
