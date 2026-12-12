@@ -223,12 +223,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action $actionId $status")
         when (result) {
             is CommandResult.Failure -> {
-                val testInstallKey = if (actionId == ACTION_TEST) testCollectionImportFailureKey(result) else null
+                // Captured at the failure so the recovery install runs in this project even if another opens meanwhile.
+                val failedRoot = projectService?.getCurrentProject()?.rootDir
+                val testInstallKey =
+                    if (actionId == ACTION_TEST) testCollectionImportFailureKey(result, failedRoot) else null
                 if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
                     installRequirements()
                 } else if (testInstallKey != null && testInstallsTried.add(testInstallKey)) {
                     // Marked before the install so a second tap can't start another; unmarked if it fails, so it can retry.
-                    installRequirements(actionLabel(actionId)) { testInstallsTried.remove(testInstallKey) }
+                    installRequirements(actionLabel(actionId), failedRoot) { testInstallsTried.remove(testInstallKey) }
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -257,15 +260,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * The caller records the key in [testInstallsTried] and removes it if the install fails, so each module gets at
      * most one successful install and a module that requirements.txt doesn't provide can't make Run tests loop.
      */
-    private fun testCollectionImportFailureKey(result: CommandResult.Failure): String? {
+    private fun testCollectionImportFailureKey(result: CommandResult.Failure, root: File?): String? {
         // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
         // test's captured output can print text that looks like a collection error, so the code decides.
         if (result.exitCode != PYTEST_INTERRUPTED) return null
         val output = result.stdout + "\n" + result.stderr
         val module = collectionErrorSections(output)
             .firstNotNullOfOrNull { COLLECTION_MISSING_MODULE.find(it)?.groupValues?.get(1) } ?: return null
-        val root = projectService?.getCurrentProject()?.rootDir ?: return null
-        if (!File(root, "requirements.txt").isFile) return null
+        if (root == null || !File(root, "requirements.txt").isFile) return null
         return "${root.path}:$module"
     }
 
@@ -280,9 +282,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
      * [onNotInstalled] runs when the install doesn't succeed (not started, failed or cancelled).
      */
-    private fun installRequirements(retryLabel: String = "Run", onNotInstalled: () -> Unit = {}) {
+    private fun installRequirements(
+        retryLabel: String = "Run",
+        failedRoot: File? = null,
+        onNotInstalled: () -> Unit = {},
+    ) {
         val cmd = commandService ?: return onNotInstalled()
-        val root = projectService?.getCurrentProject()?.rootDir ?: return onNotInstalled()
+        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return onNotInstalled()
         if (!File(root, "requirements.txt").exists()) {
             onNotInstalled()
             notify("$retryLabel failed: a dependency is missing and no requirements.txt was found.")
@@ -290,7 +296,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         notify("Missing dependencies — installing from requirements.txt…")
         scope.launch {
-            val result = pipInstallRequirements(cmd)
+            val result = pipInstallRequirements(cmd, failedRoot)
             if (result !is CommandResult.Success) onNotInstalled()
             when (result) {
                 is CommandResult.Success -> notify("Dependencies installed. Tap $retryLabel again.")
@@ -324,10 +330,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    private suspend fun pipInstallRequirements(cmd: IdeCommandService): CommandResult? = try {
+    private suspend fun pipInstallRequirements(cmd: IdeCommandService, root: File? = null): CommandResult? = try {
         pipLock.withLock {
             cmd.executeCommand(
-                shell(requirementsInstallScript()),
+                shell(requirementsInstallScript(root)),
                 timeoutMs = 300_000L,
             ).await()
         }
@@ -571,8 +577,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun quote(path: String): String = "\"" + path + "\""
 
-    private fun requirementsInstallScript(): String =
-        "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
+    private fun requirementsInstallScript(root: File? = null): String =
+        (root?.let { "cd ${quote(it.absolutePath)} && " } ?: "") + "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
 
     private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
         val result = cmd.executeCommand(shell("python --version"), timeoutMs = 20_000L).await()
@@ -593,8 +599,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     companion object {
         private const val PYTEST_INTERRUPTED = 2
-        private val COLLECTION_HEADER = Regex("(?m)^_{2,} ERROR collecting .+ _{2,}$")
-        private val SECTION_END = Regex("(?m)^(?:_{2,} .+ _{2,}|={3,}.*)$")
+        private val COLLECTION_HEADER = Regex("(?m)^_+ ERROR collecting .+ _+$")
+        private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
         private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
         private const val LANGUAGE_ID = "python"
