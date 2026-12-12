@@ -336,7 +336,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 if (command == null) return@launch
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
-                    terminal.runInTerminal(command, waitMillis = 0L)
+                    // The root captured at the tap, so a project switch cannot run it in another project.
+                    terminal.runInTerminal(command, root?.absolutePath, waitMillis = 0L)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
