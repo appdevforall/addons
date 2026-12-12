@@ -81,6 +81,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private class TerminalSlot {
         var job: Job? = null // Read and written only while holding terminalLock.
         @Volatile var commandId: String? = null
+        @Volatile var root: File? = null // The project root the run in commandId started in.
         val taps = AtomicInteger()
     }
 
@@ -230,7 +231,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val root = projectService?.getCurrentProject()?.rootDir
         when (actionId) {
             ACTION_RUN_APP -> if (root != null) {
-                runInTerminal(actionId) {
+                runInTerminal(actionId, root) {
                     entryPointCommand(root) ?: run {
                         notify("No entry point found. Add main.py or app.py to the project folder.", long = true)
                         null
@@ -248,7 +249,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                         val slotId =
                             if (entry != null && entry.name != "manage.py" && sameFile(file, entry)) ACTION_RUN_APP
                             else actionId
-                        runInTerminal(slotId) { runFileCommand(file, root) }
+                        runInTerminal(slotId, root) { runFileCommand(file, root) }
                     }
                 }
         }
@@ -314,7 +315,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * tap never cancels. So the id is never lost, and the next tap can always stop this run and wait
      * for it to exit before starting its own. Taps that queue on the lock collapse into the newest one.
      */
-    private fun runInTerminal(actionId: String, commandFor: () -> String?) {
+    private fun runInTerminal(actionId: String, root: File?, commandFor: () -> String?) {
         val terminal = terminalService ?: return
         val slot = terminalSlots[actionId] ?: return
         val tap = slot.taps.incrementAndGet()
@@ -322,35 +323,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             terminalLock.withLock {
                 // A newer tap of the same action is queued behind this one; let it run instead.
                 if (slot.taps.get() != tap) return@launch
-                val command = commandFor() ?: return@launch
-                // A new run replaces the last one, so a Flask server frees its port first.
-                slot.job?.cancelAndJoin()
-                val previous = slot.commandId
-                if (previous != null) {
-                    val after = try {
-                        terminal.stopCommand(previous)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // Keep its id and keep watching it, so the next tap tries again.
-                        Log.w(TAG, "Could not stop $previous", e)
-                        notify("Could not stop the last run. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
-                        slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
-                        return@launch
-                    }
-                    if (after is TerminalCommandResult.Running) {
-                        // It ignored Ctrl+C. Keep its id and keep watching it, so the next tap tries again.
-                        notify("The last run is still going. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
-                        slot.job = scope.launch { watchTerminalRun(terminal, slot, previous) }
-                        return@launch
-                    }
-                    slot.commandId = null
-                    // It may have ended by itself between polls. If it failed on a missing module, install the
-                    // requirements instead of starting a run that would fail the same way: installRequirements
-                    // says so and asks for another tap when it is done. Starting the run too would race the
-                    // install and could start a second pip install when that run failed.
-                    if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after)) return@launch
-                }
+                val command = commandFor()
+                // Even when there is nothing to run, the last run stops: a server must not outlive the tap.
+                if (!stopPreviousRun(terminal, slot)) return@launch
+                if (command == null) return@launch
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
                     terminal.runInTerminal(command, waitMillis = 0L)
@@ -362,20 +338,58 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     return@launch
                 }
                 if (started is TerminalCommandResult.Running) {
+                    slot.root = root
                     slot.commandId = started.commandId
-                    slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId) }
+                    slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId, root) }
                 } else {
-                    onTerminalRunEnded(started)
+                    onTerminalRunEnded(started, root)
                 }
             }
         }
     }
 
     /**
+     * Stops [slot]'s last run and waits for it to exit. Returns false when the caller must not start another
+     * run: the last one could not be stopped, or it had failed on a missing module and the install began.
+     * Call it holding [terminalLock].
+     */
+    private suspend fun stopPreviousRun(terminal: IdeTerminalService, slot: TerminalSlot): Boolean {
+        // A new run replaces the last one, so a Flask server frees its port first.
+        slot.job?.cancelAndJoin()
+        val previous = slot.commandId
+        if (previous != null) {
+            val after = try {
+                terminal.stopCommand(previous)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Keep its id and keep watching it, so the next tap tries again.
+                Log.w(TAG, "Could not stop $previous", e)
+                notify("Could not stop the last run. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
+                slot.job = scope.launch { watchTerminalRun(terminal, slot, previous, slot.root) }
+                return false
+            }
+            if (after is TerminalCommandResult.Running) {
+                // It ignored Ctrl+C. Keep its id and keep watching it, so the next tap tries again.
+                notify("The last run is still going. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
+                slot.job = scope.launch { watchTerminalRun(terminal, slot, previous, slot.root) }
+                return false
+            }
+            slot.commandId = null
+            // It may have ended by itself between polls. If it failed on a missing module, install the
+            // requirements instead of starting a run that would fail the same way: installRequirements
+            // says so and asks for another tap when it is done. Starting the run too would race the
+            // install and could start a second pip install when that run failed.
+            if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after, slot.root)) return false
+        }
+        return true
+    }
+
+    /**
      * Polls run [id] until it ends: often at first, when a missing module shows up, then less often, because
      * each read renders the Terminal transcript. Cancelling this stops only the polling, never the program.
      */
-    private suspend fun watchTerminalRun(terminal: IdeTerminalService, slot: TerminalSlot, id: String) {
+    private suspend fun watchTerminalRun(terminal: IdeTerminalService, slot: TerminalSlot, id: String, root: File?) {
         var polls = 0
         var failures = 0
         while (true) {
@@ -393,20 +407,20 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             failures = 0
             if (state is TerminalCommandResult.Running) continue
             if (slot.commandId == id) slot.commandId = null
-            onTerminalRunEnded(state)
+            onTerminalRunEnded(state, root)
             return
         }
     }
 
     /** Reacts to a run that has ended. Returns true when it started installing the requirements. */
-    private fun onTerminalRunEnded(state: TerminalCommandResult?): Boolean {
+    private fun onTerminalRunEnded(state: TerminalCommandResult?, root: File?): Boolean {
         when (state) {
             is TerminalCommandResult.Completed -> {
                 Log.i(TAG, "Terminal run exited with ${state.exitCode}")
                 // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
                 // Terminal couldn't tell, for example because the session closed.
                 if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output)) {
-                    installRequirements()
+                    installRequirements(root)
                     return true
                 }
             }
@@ -417,16 +431,17 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return false
     }
 
-    private fun installRequirements() {
+    /** Installs for [projectRoot], the project a run started in; the current project when null. */
+    private fun installRequirements(projectRoot: File? = null) {
         val cmd = commandService ?: return
-        val root = projectService?.getCurrentProject()?.rootDir ?: return
+        val root = projectRoot ?: projectService?.getCurrentProject()?.rootDir ?: return
         if (!File(root, "requirements.txt").exists()) {
             notify("Run failed: a dependency is missing and no requirements.txt was found.")
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
         scope.launch {
-            val result = pipInstallRequirements(cmd) ?: return@launch
+            val result = pipInstallRequirements(cmd, root) ?: return@launch
             when (result) {
                 is CommandResult.Success -> notify("Dependencies installed. Tap Run again.")
                 is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
@@ -459,9 +474,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    private suspend fun pipInstallRequirements(cmd: IdeCommandService): CommandResult? = try {
+    /** Installs requirements.txt from [root] when given, otherwise from the command service's working directory. */
+    private suspend fun pipInstallRequirements(cmd: IdeCommandService, root: File? = null): CommandResult? = try {
         cmd.executeCommand(
-            shell(requirementsInstallScript()),
+            shell(requirementsInstallScript(root)),
             timeoutMs = 300_000L,
         ).await()
     } catch (t: Throwable) {
@@ -721,8 +737,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun quote(path: String): String = "\"" + path + "\""
 
-    private fun requirementsInstallScript(): String =
-        "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
+    private fun requirementsInstallScript(root: File? = null): String =
+        (root?.let { "cd ${shellWord(it.absolutePath)} && " } ?: "") +
+            "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
 
     private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
         val result = cmd.executeCommand(shell("python --version"), timeoutMs = 20_000L).await()
