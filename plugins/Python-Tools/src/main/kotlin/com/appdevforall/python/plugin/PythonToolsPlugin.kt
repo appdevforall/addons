@@ -258,6 +258,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * most one successful install and a module that requirements.txt doesn't provide can't make Run tests loop.
      */
     private fun testCollectionImportFailureKey(result: CommandResult.Failure): String? {
+        // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
+        // test's captured output can print text that looks like a collection error, so the code decides.
+        if (result.exitCode != PYTEST_INTERRUPTED) return null
         val output = result.stdout + "\n" + result.stderr
         val module = collectionErrorSections(output)
             .firstNotNullOfOrNull { COLLECTION_MISSING_MODULE.find(it)?.groupValues?.get(1) } ?: return null
@@ -589,6 +592,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // endregion
 
     companion object {
+        private const val PYTEST_INTERRUPTED = 2
         private val COLLECTION_HEADER = Regex("(?m)^_{2,} ERROR collecting .+ _{2,}$")
         private val SECTION_END = Regex("(?m)^(?:_{2,} .+ _{2,}|={3,}.*)$")
         private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
