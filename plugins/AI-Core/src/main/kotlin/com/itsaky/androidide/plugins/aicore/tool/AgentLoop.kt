@@ -22,6 +22,13 @@ import com.itsaky.androidide.plugins.services.LlmInferenceService.ChatMessage.Ro
  * @param unappliedWriteTurn words the turn sent when a run answers while a file change it attempted
  *   failed and has not been redone. Sent once; if the run still ends with the change outstanding,
  *   however it ends, the user is told it was not made. Null turns the check off.
+ * @param bareCallTurn words the call a natively calling backend's model made, which the provider is
+ *   not sent as a tool_use block, so the model would not otherwise see it made the call. Receives
+ *   the calls the run makes, the terminal tool's left out. A reply that wrote nothing is stored as
+ *   this text; one with prose, as the prose, a blank line, then this text. Either is stored only
+ *   when the batch runs (or is shown a repeat's prompt), never for a run ended before it. A reply
+ *   whose calls are in its own text, as a text-mode backend's are, keeps that text as its turn.
+ *   Null stores only the prose, and nothing for a reply without any.
  */
 class AgentLoop(
     private val formatToolResults: ToolResultsFormatter,
@@ -36,6 +43,7 @@ class AgentLoop(
     private val repeatedAfterSuccessTurn: (suspend () -> String)? = null,
     private val requiredToolTurn: (suspend (String) -> String)? = null,
     private val unappliedWriteTurn: (suspend () -> String)? = null,
+    private val bareCallTurn: (suspend (List<ToolCall>) -> String)? = null,
 ) {
 
     companion object {
@@ -294,9 +302,10 @@ class AgentLoop(
 
             val reply = generate(history.toList())
             val text = reply.text
-            // A native call with no prose beside it leaves nothing to record, and an empty turn is
-            // not harmless: Gemini rejects a content part whose text is empty. The tool results
-            // that follow name the call anyway.
+            // A native call with no prose beside it leaves no text to record, and an empty turn is
+            // not harmless: Gemini rejects a content part whose text is empty. bareCallTurn words a
+            // turn for it below, once the calls the run makes are known.
+            val proseIndex = history.size
             if (reply.historyText.isNotBlank()) {
                 history.add(ChatMessage(Role.ASSISTANT, reply.historyText))
             }
@@ -341,6 +350,24 @@ class AgentLoop(
             val realCalls = (terminalTool?.let { tt ->
                 calls.filterNot { isTerminalToolName(it.name, tt) }
             } ?: calls).map { it.copy(name = canonicalName(it.name)) }
+            // Without the call in its own turn the model never sees it made it: a natively calling
+            // backend is sent no tool_use block, so the results reach it as user text after its own
+            // request, and it asks for the same call again (ADFA-7340). Prose beside a call does not
+            // change that, so the call is worded after it. A text-mode reply's text already holds
+            // its call envelopes, which is how it differs: the loop reads `text`, the turn is
+            // `historyText`, and they differ only when a backend sent calls apart from its prose.
+            // Stored only once the batch will run, so a run ended on the verdict leaves no call
+            // turn without results behind it.
+            val recordCall: suspend () -> Unit = {
+                if (realCalls.isNotEmpty() && bareCallTurn != null) {
+                    val prose = reply.historyText
+                    if (prose.isBlank()) {
+                        history.add(ChatMessage(Role.ASSISTANT, bareCallTurn.invoke(realCalls)))
+                    } else if (reply.text != prose) {
+                        history[proseIndex] = ChatMessage(Role.ASSISTANT, prose + "\n\n" + bareCallTurn.invoke(realCalls))
+                    }
+                }
+            }
             // Only the terminal tool: an answer, which a run owing its required tool may not give yet.
             if (realCalls.isEmpty() && requiredPending) {
                 requiredPending = false
@@ -383,6 +410,8 @@ class AgentLoop(
                         // The answer may be prose, which then ends the run without another prompt.
                         askedToFinish = true
                         events.onRepeatAfterSuccessRetry(turn)
+                        // The call turn first: the prompt below answers the call it shows.
+                        recordCall()
                         history.add(ChatMessage(Role.USER, repeatedAfterSuccessTurn.invoke()))
                         continue
                     }
@@ -396,6 +425,7 @@ class AgentLoop(
                 ToolCallProgressGuard.Verdict.PROCEED -> Unit
             }
 
+            recordCall()
             val results = executeTools(realCalls)
             if (realCalls.any { it.name == requiredTool }) requiredPending = false
             toolsRan = true
