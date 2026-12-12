@@ -32,9 +32,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
@@ -67,6 +70,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
+    private val testInstallsTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Held around every pip install this plugin starts, so two never write the same site-packages at once. */
+    private val pipLock = Mutex()
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
@@ -190,7 +197,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 description = "Run the test suite with pytest",
                 icon = R.drawable.ic_run_tests,
                 category = BuildActionCategory.TEST,
-                command = shell("pip show pytest > /dev/null 2>&1 || pip install pytest -q; python -m pytest -q"),
+                command = shell(
+                    "pip show pytest > /dev/null 2>&1 || pip install pytest -q || " +
+                        "{ echo 'Could not install pytest (see the pip error above). If you are offline, connect to the internet, then tap Run tests again.'; exit 1; }; " +
+                        "python -m pytest -q; rc=\$?; " +
+                        "if [ \$rc -eq 5 ]; then echo 'No tests yet. Add a file named test_<name>.py with functions " +
+                        "named test_<name>, then tap Run tests again.'; exit 0; fi; exit \$rc",
+                ),
                 timeoutMs = 600_000,
             ),
         )
@@ -209,12 +222,17 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         Log.i(TAG, "Action $actionId $status")
         when (result) {
-            is CommandResult.Failure ->
+            is CommandResult.Failure -> {
+                val testInstallKey = if (actionId == ACTION_TEST) testCollectionImportFailureKey(result) else null
                 if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
                     installRequirements()
+                } else if (testInstallKey != null && testInstallsTried.add(testInstallKey)) {
+                    // Marked before the install so a second tap can't start another; unmarked if it fails, so it can retry.
+                    installRequirements(actionLabel(actionId)) { testInstallsTried.remove(testInstallKey) }
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
+            }
             is CommandResult.Cancelled ->
                 if (isRunAction(actionId)) notify("${actionLabel(actionId)} stopped.")
             is CommandResult.Success -> Unit
@@ -233,20 +251,41 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             output.contains("ImportError")
     }
 
-    private fun installRequirements() {
-        val cmd = commandService ?: return
-        val root = projectService?.getCurrentProject()?.rootDir ?: return
+    /**
+     * The once-per-module key when pytest stopped while collecting a test file because a module is missing and the
+     * project has a requirements.txt, or null otherwise. A failing test that only mentions ImportError doesn't count.
+     * The caller records the key in [testInstallsTried] and removes it if the install fails, so each module gets at
+     * most one successful install and a module that requirements.txt doesn't provide can't make Run tests loop.
+     */
+    private fun testCollectionImportFailureKey(result: CommandResult.Failure): String? {
+        val output = result.stdout + "\n" + result.stderr
+        if (!output.contains("ERROR collecting")) return null
+        val module = MISSING_MODULE.find(output)?.groupValues?.get(1) ?: return null
+        val root = projectService?.getCurrentProject()?.rootDir ?: return null
+        if (!File(root, "requirements.txt").isFile) return null
+        return "${root.path}:$module"
+    }
+
+    /**
+     * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
+     * [onNotInstalled] runs when the install doesn't succeed (not started, failed or cancelled).
+     */
+    private fun installRequirements(retryLabel: String = "Run", onNotInstalled: () -> Unit = {}) {
+        val cmd = commandService ?: return onNotInstalled()
+        val root = projectService?.getCurrentProject()?.rootDir ?: return onNotInstalled()
         if (!File(root, "requirements.txt").exists()) {
-            notify("Run failed: a dependency is missing and no requirements.txt was found.")
+            onNotInstalled()
+            notify("$retryLabel failed: a dependency is missing and no requirements.txt was found.")
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
         scope.launch {
-            val result = pipInstallRequirements(cmd) ?: return@launch
+            val result = pipInstallRequirements(cmd)
+            if (result !is CommandResult.Success) onNotInstalled()
             when (result) {
-                is CommandResult.Success -> notify("Dependencies installed. Tap Run again.")
+                is CommandResult.Success -> notify("Dependencies installed. Tap $retryLabel again.")
                 is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
-                is CommandResult.Cancelled -> Unit
+                is CommandResult.Cancelled, null -> Unit
             }
         }
     }
@@ -276,10 +315,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private suspend fun pipInstallRequirements(cmd: IdeCommandService): CommandResult? = try {
-        cmd.executeCommand(
-            shell(requirementsInstallScript()),
-            timeoutMs = 300_000L,
-        ).await()
+        pipLock.withLock {
+            cmd.executeCommand(
+                shell(requirementsInstallScript()),
+                timeoutMs = 300_000L,
+            ).await()
+        }
     } catch (t: Throwable) {
         Log.e(TAG, "Could not start pip", t)
         notify("Could not start dependency install.")
@@ -325,6 +366,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 .thumbnailFromAssets("templates/flask/thumb.png", ctx)
                 .addTextParameter("Port", "PORT", "5000")
                 .addTemplateFromAssets("app.py", "templates/flask/app.py.peb", ctx)
+                .addStaticFromAssets("test_app.py", "templates/flask/test_app.py", ctx)
                 .addTemplateFromAssets("config.py", "templates/flask/config.py.peb", ctx)
                 .addTemplateFromAssets("templates/base.html", "templates/flask/base.html.peb", ctx)
                 .addTemplateFromAssets("templates/index.html", "templates/flask/index.html.peb", ctx)
@@ -342,6 +384,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 .showPackageNameOption()
                 .thumbnailFromAssets("templates/starter/thumb.png", ctx)
                 .addTemplateFromAssets("main.py", "templates/starter/main.py.peb", ctx)
+                .addStaticFromAssets("test_main.py", "templates/starter/test_main.py", ctx)
                 .addTemplateFromAssets("README.md", "templates/starter/README.md.peb", ctx)
                 .addStaticFromAssets("requirements.txt", "templates/starter/requirements.txt", ctx)
                 .addStaticFromAssets(".gitignore", "templates/starter/gitignore", ctx)
@@ -438,13 +481,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
         notify("Installing the Python language server, Flask, and gunicorn. This runs once.")
         val wheelhouse = quote(wheelhouseDir().absolutePath)
-        runInstall(
-            cmd,
-            "the Python language server, Flask, and gunicorn",
-            "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
-                "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
-            INSTALL_TIMEOUT_MS,
-        )
+        pipLock.withLock {
+            runInstall(
+                cmd,
+                "the Python language server, Flask, and gunicorn",
+                "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
+                    "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
+                INSTALL_TIMEOUT_MS,
+            )
+        }
     }
 
     private suspend fun runInstall(
@@ -537,6 +582,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // endregion
 
     companion object {
+        private val MISSING_MODULE = Regex("No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
         private const val LANGUAGE_ID = "python"
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"

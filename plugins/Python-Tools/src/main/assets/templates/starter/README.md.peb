@@ -19,11 +19,16 @@ python main.py
 Or use the **Run app** action in the toolbar. Add dependencies to
 `requirements.txt` and use **Install requirements**.
 
+## Test
+
+Tap **Run tests** in the toolbar, or run `python -m pytest`.
+
 ## Project Structure
 
 ```
 ${{APP_NAME}}/
   main.py            # Application entry point
+  test_main.py       # Tests: tap Run tests
   requirements.txt   # Dependencies
   README.md
 ```
