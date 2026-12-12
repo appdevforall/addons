@@ -345,9 +345,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                         return@launch
                     }
                     slot.commandId = null
-                    // It may have ended by itself between polls. If it failed on a missing module, start the
-                    // requirements install, but still start this tap's run.
-                    if (after is TerminalCommandResult.Completed) onTerminalRunEnded(after)
+                    // It may have ended by itself between polls. If it failed on a missing module, install the
+                    // requirements instead of starting a run that would fail the same way: installRequirements
+                    // says so and asks for another tap when it is done. Starting the run too would race the
+                    // install and could start a second pip install when that run failed.
+                    if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after)) return@launch
                 }
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
