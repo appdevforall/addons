@@ -577,8 +577,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun quote(path: String): String = "\"" + path + "\""
 
+    /** Quotes [s] for sh so that $, ` and " in a project name are taken literally. */
+    private fun singleQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
     private fun requirementsInstallScript(root: File? = null): String =
-        (root?.let { "cd ${quote(it.absolutePath)} && " } ?: "") + "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
+        (root?.let { "cd ${singleQuote(it.absolutePath)} && " } ?: "") + "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
 
     private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
         val result = cmd.executeCommand(shell("python --version"), timeoutMs = 20_000L).await()
