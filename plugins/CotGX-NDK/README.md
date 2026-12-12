@@ -1,6 +1,6 @@
-# cotg ndk: On-Device C++ Compiler for Code on the Go
+# CotGX NDK: On-Device C++ Compiler for Code on the Go
 
-`cotg ndk` is a native C++ build environment that runs on the device. It installs an Android
+`CotGX NDK` is a native C++ build environment that runs on the device. It installs an Android
 NDK, discovers the Clang toolchain and sysroot, provisions missing Android platform libraries,
 configures the active project's `app/src/main/cpp` with CMake, compiles for `arm64-v8a`, and
 writes the resulting `.so` into `app/src/main/jniLibs/arm64-v8a`.
@@ -39,11 +39,11 @@ that hosts a build console.
 ## Architecture
 
 ```
-cotg-ndk/
-├── build.gradle.kts                # Build configuration (plugin API via ../libs)
-├── settings.gradle.kts             # Buildscript classpath (shared ../libs)
+CotGX-NDK/
+├── build.gradle.kts                # Build configuration (plugin API via ../../libs)
+├── settings.gradle.kts             # Buildscript classpath (shared ../../libs)
 ├── proguard-rules.pro              # ProGuard keep rules
-├── cotg-ndk-documentation.html     # Full plugin documentation
+├── cotgx-ndk.html                  # Full plugin documentation
 ├── src/main/
 │   ├── AndroidManifest.xml         # Plugin metadata, permissions, icons
 │   ├── kotlin/com/cotg/cotgndk/
@@ -62,9 +62,9 @@ cotg-ndk/
 
 ### Plugin metadata (AndroidManifest.xml)
 - **plugin.id**: `com.cotg.cotgndk`
-- **plugin.name**: `cotg ndk`
+- **plugin.name**: `CotGX NDK`
 - **plugin.description**: Advanced C++ Compiler and NDK Installer
-- **plugin.author**: App Dev for All
+- **plugin.author**: Aman Khan
 - **plugin.main_class**: `com.cotg.cotgndk.cotgndk`
 - **plugin.permissions**: `filesystem.read`, `filesystem.write`, `project.structure`,
   `system.commands`, `ide.environment.write`
@@ -77,17 +77,25 @@ cotg-ndk/
 
 ## Building the plugin
 
+From `plugins/CotGX-NDK/` in a checkout of this repository:
+
 ```bash
 # Build release plugin
-./gradlew assemblePlugin
+../../gradlew assemblePlugin
 
 # Build debug plugin
-./gradlew assemblePluginDebug
+../../gradlew assemblePluginDebug
+```
+
+From the root of the source archive (`gradlew` and `libs/` sit beside this file there):
+
+```bash
+./gradlew assemblePlugin
 ```
 
 ### Build output
-- Release: `build/plugin/cotgndk.cgp`
-- Debug: `build/plugin/cotgndk-debug.cgp`
+- Release: `build/plugin/cotgx-ndk.cgp`
+- Debug: `build/plugin/cotgx-ndk-debug.cgp`
 
 ### Installation
 1. Import the `.cgp` file through Code on the Go's plugin manager.
@@ -104,7 +112,7 @@ cotg-ndk/
 5. Tap **Compile**. The built `.so` is written to `app/src/main/jniLibs/arm64-v8a/`.
 
 ## Dependencies
-- `plugin-api`: Code on the Go Plugin API (`compileOnly`, shared `../libs/plugin-api.jar`)
+- `plugin-api`: Code on the Go Plugin API (`compileOnly`, shared `../../libs/plugin-api.jar`)
 - `androidx.fragment`, `androidx.appcompat`, `material`: UI
 - `kotlinx-coroutines-core` / `-android`: background build pipeline
 

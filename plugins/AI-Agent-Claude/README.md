@@ -20,7 +20,7 @@ implement `EmbeddingBackend` and `Vector-Search` needs `ai-agent-openai` or
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. This plugin uses the shared wrapper at the repo root:
 
 ```bash
