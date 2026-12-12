@@ -30,6 +30,7 @@ import com.itsaky.androidide.plugins.services.IdeTerminalService
 import com.itsaky.androidide.plugins.services.TerminalCommandResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -73,6 +74,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var installJob: Job? = null
+    // The in-flight requirements install, set only by compareAndSet so two failures cannot start two pips.
+    private val requirementsInstall = AtomicReference<Job?>(null)
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
@@ -323,6 +326,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             terminalLock.withLock {
                 // A newer tap of the same action is queued behind this one; let it run instead.
                 if (slot.taps.get() != tap) return@launch
+                if (requirementsInstall.get()?.isActive == true) {
+                    notify("Still installing dependencies. Tap Run again when it says \"Dependencies installed\".")
+                    return@launch
+                }
                 val command = commandFor()
                 // Even when there is nothing to run, the last run stops: a server must not outlive the tap.
                 if (!stopPreviousRun(terminal, slot)) return@launch
@@ -439,8 +446,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             notify("Run failed: a dependency is missing and no requirements.txt was found.")
             return
         }
-        notify("Missing dependencies — installing from requirements.txt…")
-        scope.launch {
+        if (requirementsInstall.get()?.isActive == true) return // Its notification already asks for a tap.
+        val job = scope.launch(start = CoroutineStart.LAZY) {
             val result = pipInstallRequirements(cmd, root) ?: return@launch
             when (result) {
                 is CommandResult.Success -> notify("Dependencies installed. Tap Run again.")
@@ -448,6 +455,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 is CommandResult.Cancelled -> Unit
             }
         }
+        val previous = requirementsInstall.get()
+        if (previous?.isActive == true || !requirementsInstall.compareAndSet(previous, job)) {
+            job.cancel()
+            return
+        }
+        notify("Missing dependencies — installing from requirements.txt…")
+        job.start()
     }
 
     private fun syncRequirementsOnce() {
