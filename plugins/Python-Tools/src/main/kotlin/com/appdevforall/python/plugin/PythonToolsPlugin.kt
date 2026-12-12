@@ -67,9 +67,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     @Volatile
     private var installJob: Job? = null
 
-    // True once Python itself is installed; the install job may still be adding the bundled packages.
+    // True only while Python itself is being downloaded and installed, that is after the probe found it
+    // missing. It stays false during the probe, so a run failure then is classified as a real failure.
     @Volatile
-    private var pythonReady = false
+    private var pythonInstalling = false
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
@@ -222,7 +223,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action $actionId $status")
         when (result) {
             is CommandResult.Failure -> {
-                if (installJob?.isActive == true && !pythonReady) {
+                if (installJob?.isActive == true && pythonInstalling) {
                     notify("Python is still installing. Try again when it says \"Installed Python\".")
                     return
                 }
@@ -437,16 +438,17 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
         if (pythonAvailable(cmd)) {
             Log.i(TAG, "Python is already installed")
-            pythonReady = true
             return true
         }
 
-        pythonReady = false
-        notify("Python not found. Downloading it once (needs internet: about 100 MB to download, 650 MB of space)…")
-        val ready = runInstall(cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage) &&
-            pythonAvailable(cmd)
-        pythonReady = ready
-        return ready
+        pythonInstalling = true
+        notify("Python not found. Downloading it once (needs internet: about 100 MB to download, 750 MB of free space)…")
+        try {
+            return runInstall(cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage) &&
+                pythonAvailable(cmd)
+        } finally {
+            pythonInstalling = false
+        }
     }
 
     private suspend fun ensureBundledPackages() {
@@ -533,13 +535,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             result.error?.contains("timed out") == true ->
                 "Installing Python took too long and was stopped. Check your connection, then restart Code on the Go."
             has("No space left", "enough free space") || text.contains("No space left on device") ->
-                "Not enough storage to install Python. Free up about 600 MB, then restart Code on the Go."
+                "Not enough storage to install Python. Free up about 750 MB, then restart Code on the Go."
             has("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process") ->
                 "Another install is running. Restart Code on the Go when it finishes."
             // apt reports a missing file as "404  Not Found"; a bare "not found" is the shell's missing command.
             has("Unable to locate package", "404  Not Found", "404 Not Found", "Hash Sum mismatch") ->
                 "Python isn't available from the Code on the Go package server right now. Try again later."
-            has("NOSPLIT", "Clearsigned file isn't valid", "certificate") ->
+            has("NOSPLIT", "Clearsigned file isn't valid",
+                "certificate verif", "server certificate", "SSL certificate") ->
                 "The Wi-Fi may need you to sign in. Sign in with a web browser, then restart Code on the Go."
             has("Could not resolve", "Failed to fetch", "Temporary failure", "Unable to connect") ->
                 "Installing Python needs an internet connection once. Connect, then restart Code on the Go."
@@ -641,7 +644,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "apt-get $APT_OPTS -f install || true\n" +
                 "apt-get $APT_OPTS -o APT::Update::Error-Mode=any update && " +
                 "apt-get $APT_OPTS install python python-pip && " +
-                "apt-get clean\n"
+                "{ apt-get clean || true; }\n"
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"
