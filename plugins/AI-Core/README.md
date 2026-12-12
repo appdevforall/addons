@@ -34,7 +34,7 @@ is entirely optional — with none installed the agent has exactly its own tools
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. No NDK, submodule or CMake — those moved to `ai-agent-local`
 with the native code. This plugin uses the shared wrapper at the repo root:
 

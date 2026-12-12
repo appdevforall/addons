@@ -6,7 +6,7 @@ plugins {
 }
 
 pluginBuilder {
-    pluginName = "cotgndk"
+    pluginName = "cotgx-ndk"
 }
 
 android {
@@ -57,7 +57,7 @@ kotlin {
 }
 
 dependencies {
-    compileOnly(files("../libs/plugin-api.jar"))
+    compileOnly(files("../../libs/plugin-api.jar"))
 
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("com.google.android.material:material:1.10.0")

@@ -50,7 +50,7 @@ HTTPS to Google, Anthropic or your OpenAI-compatible server for **Gemini**,
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. No NDK or native toolchain.
 
 ```bash

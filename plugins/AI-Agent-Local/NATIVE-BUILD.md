@@ -4,7 +4,7 @@ This guide explains how to build the AI assistant plugins. It lives here because
 `ai-agent-local` is the only one with a native build; `ai-core` and
 `ai-agent-gemini` are plain Kotlin plugins that need nothing beyond the SDK.
 
-> **TL;DR** — A normal build needs only the Android SDK + JDK 17. The native
+> **TL;DR** — A normal build needs only the Android SDK + JDK 21. The native
 > llama.cpp library ships **prebuilt** as `plugins/AI-Agent-Local/libs/v8/llama-v8-release.aar`,
 > so you do **not** need the git submodule, the NDK, or CMake to build the
 > plugins. Those are only required when *regenerating* that AAR (see
@@ -14,7 +14,7 @@ This guide explains how to build the AI assistant plugins. It lives here because
 
 ### Required for a normal build
 - **Android Studio** or **Android SDK CLI tools** (API 33+)
-- **JDK 17+**
+- **JDK 21+**
 - **Git**
 
 ### Additionally required only to regenerate the native AAR
