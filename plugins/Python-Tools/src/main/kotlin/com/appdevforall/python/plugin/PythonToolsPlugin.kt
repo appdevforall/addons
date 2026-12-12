@@ -259,12 +259,19 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      */
     private fun testCollectionImportFailureKey(result: CommandResult.Failure): String? {
         val output = result.stdout + "\n" + result.stderr
-        if (!output.contains("ERROR collecting")) return null
-        val module = MISSING_MODULE.find(output)?.groupValues?.get(1) ?: return null
+        val module = collectionErrorSections(output)
+            .firstNotNullOfOrNull { COLLECTION_MISSING_MODULE.find(it)?.groupValues?.get(1) } ?: return null
         val root = projectService?.getCurrentProject()?.rootDir ?: return null
         if (!File(root, "requirements.txt").isFile) return null
         return "${root.path}:$module"
     }
+
+    /** The text of each pytest "ERROR collecting <path>" section, up to the next section header or summary rule. */
+    private fun collectionErrorSections(output: String): List<String> =
+        COLLECTION_HEADER.findAll(output).map { header ->
+            val rest = output.substring(header.range.last + 1)
+            rest.substring(0, SECTION_END.find(rest)?.range?.first ?: rest.length)
+        }.toList()
 
     /**
      * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
@@ -582,7 +589,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // endregion
 
     companion object {
-        private val MISSING_MODULE = Regex("No module named '([^']+)'")
+        private val COLLECTION_HEADER = Regex("(?m)^_{2,} ERROR collecting .+ _{2,}$")
+        private val SECTION_END = Regex("(?m)^(?:_{2,} .+ _{2,}|={3,}.*)$")
+        private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
         private const val LANGUAGE_ID = "python"
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
