@@ -594,8 +594,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun requirementsInstallScript(): String =
         "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
 
+    // pip is checked too: an install stopped after python was set up but before python-pip leaves
+    // python working without pip, and only the install path repairs that.
     private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
-        val result = cmd.executeCommand(shell("python --version"), timeoutMs = 20_000L).await()
+        val result = cmd.executeCommand(shell("python --version && python -m pip --version"), timeoutMs = 20_000L).await()
         result is CommandResult.Success && result.exitCode == 0
     } catch (e: CancellationException) {
         throw e
