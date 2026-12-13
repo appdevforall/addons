@@ -44,7 +44,7 @@
              capability-tag contract (ADFA-6278). Do not lower it. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.42" />
+            android:value="26.51" />
 
         <meta-data
             android:name="plugin.max_ide_version"
