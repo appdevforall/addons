@@ -8,7 +8,7 @@
         <!-- Plugin metadata -->
         <meta-data
             android:name="plugin.id"
-            android:value="com.itsaky.androidide.plugins.aiagentlocal" />
+            android:value="org.appdevforall.codeonthego.plugins.aiagentlocal" />
 
         <meta-data
             android:name="plugin.name"
@@ -58,7 +58,7 @@
 
         <meta-data
             android:name="plugin.main_class"
-            android:value="com.itsaky.androidide.plugins.aiagentlocal.plugin.LocalLlmPlugin" />
+            android:value="org.appdevforall.codeonthego.plugins.aiagentlocal.plugin.LocalLlmPlugin" />
 
         <meta-data
             android:name="plugin.icon_day"

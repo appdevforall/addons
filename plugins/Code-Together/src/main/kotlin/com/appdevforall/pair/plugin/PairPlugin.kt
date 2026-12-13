@@ -1,15 +1,15 @@
 package com.appdevforall.pair.plugin
 
 import com.appdevforall.pair.plugin.ui.main.PairMainFragment
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.EditorTabExtension
-import com.itsaky.androidide.plugins.extensions.EditorTabItem
-import com.itsaky.androidide.plugins.extensions.NavigationItem
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.IdeEditorTabService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabExtension
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabItem
+import org.appdevforall.codeonthego.plugins.extensions.NavigationItem
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.IdeEditorTabService
 
 class PairPlugin : IPlugin, UIExtension, EditorTabExtension, DocumentationExtension {
 

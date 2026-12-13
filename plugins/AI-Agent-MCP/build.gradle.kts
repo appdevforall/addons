@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {
@@ -8,11 +8,11 @@ pluginBuilder {
 }
 
 android {
-    namespace = "com.itsaky.androidide.plugins.aiagentmcp"
+    namespace = "org.appdevforall.codeonthego.plugins.aiagentmcp"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.itsaky.androidide.plugins.aiagentmcp"
+        applicationId = "org.appdevforall.codeonthego.plugins.aiagentmcp"
         minSdk = 33
         targetSdk = 36
         versionCode = 2

@@ -1,12 +1,12 @@
 package org.appdevforall.getaimodels
 
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.TabItem
-import com.itsaky.androidide.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.TabItem
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
 import org.appdevforall.getaimodels.download.ModelDownloader
 import org.appdevforall.getaimodels.download.ModelFileGate
 import org.appdevforall.getaimodels.download.VerifiedModelStore

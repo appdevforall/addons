@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.itsaky.androidide.plugins.aicodesuggestions">
+    package="org.appdevforall.codeonthego.plugins.aicodesuggestions">
 
     <application
         android:label="AI Code Suggestions Plugin"
@@ -9,7 +9,7 @@
         <!-- Plugin metadata -->
         <meta-data
             android:name="plugin.id"
-            android:value="com.itsaky.androidide.plugins.aicodesuggestions" />
+            android:value="org.appdevforall.codeonthego.plugins.aicodesuggestions" />
 
         <meta-data
             android:name="plugin.name"
@@ -47,7 +47,7 @@
 
         <meta-data
             android:name="plugin.main_class"
-            android:value="com.itsaky.androidide.plugins.aicodesuggestions.CodeSuggestionsPlugin" />
+            android:value="org.appdevforall.codeonthego.plugins.aicodesuggestions.CodeSuggestionsPlugin" />
 
         <meta-data
             android:name="plugin.icon_day"

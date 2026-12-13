@@ -27,7 +27,7 @@
 # build first -- not just picking something newer.
 #
 # SCOPE: this walks *every* build.gradle.kts, deliberately broader than the
-# "top-level dir applying com.itsaky.androidide.plugins.build" definition of a
+# "top-level dir applying org.appdevforall.codeonthego.plugins.build" definition of a
 # plugin used by .githooks/pre-push (plugin_dirs()), scripts/build-plugins.sh and
 # CLAUDE.md. Subprojects such as plugins/AI-Agent-Local/llama-api and
 # plugins/AI-Agent-Local/llama-impl compile into a plugin and must agree on the

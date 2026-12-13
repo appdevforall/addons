@@ -4,18 +4,18 @@ import android.os.Handler
 import android.os.Looper
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.base.PluginWindows
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.ShowAsAction
-import com.itsaky.androidide.plugins.extensions.ToolbarAction
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.BuildStatusListener
-import com.itsaky.androidide.plugins.services.IdeBuildService
-import com.itsaky.androidide.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.base.PluginWindows
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.ShowAsAction
+import org.appdevforall.codeonthego.plugins.extensions.ToolbarAction
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.BuildStatusListener
+import org.appdevforall.codeonthego.plugins.services.IdeBuildService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 
 /**
  * Shows an animated toolbar icon while a Gradle build runs, then a short success or failure

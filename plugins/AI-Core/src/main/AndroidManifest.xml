@@ -11,7 +11,7 @@
         <!-- Plugin metadata -->
         <meta-data
             android:name="plugin.id"
-            android:value="com.itsaky.androidide.plugins.aicore" />
+            android:value="org.appdevforall.codeonthego.plugins.aicore" />
 
         <meta-data
             android:name="plugin.name"
@@ -65,7 +65,7 @@
 
         <meta-data
             android:name="plugin.main_class"
-            android:value="com.itsaky.androidide.plugins.aicore.plugin.AiCorePlugin" />
+            android:value="org.appdevforall.codeonthego.plugins.aicore.plugin.AiCorePlugin" />
 
         <meta-data
             android:name="plugin.icon_day"

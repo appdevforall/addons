@@ -11,7 +11,7 @@ import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {

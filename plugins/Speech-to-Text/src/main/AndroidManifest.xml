@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.itsaky.androidide.plugins.stt">
+    package="org.appdevforall.codeonthego.plugins.stt">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -11,7 +11,7 @@
         <!-- Plugin metadata -->
         <meta-data
             android:name="plugin.id"
-            android:value="com.itsaky.androidide.plugins.stt" />
+            android:value="org.appdevforall.codeonthego.plugins.stt" />
 
         <meta-data
             android:name="plugin.name"
@@ -53,7 +53,7 @@
 
         <meta-data
             android:name="plugin.main_class"
-            android:value="com.itsaky.androidide.plugins.stt.SpeechToTextPlugin" />
+            android:value="org.appdevforall.codeonthego.plugins.stt.SpeechToTextPlugin" />
 
         <meta-data
             android:name="plugin.icon_day"
