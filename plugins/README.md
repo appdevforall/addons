@@ -31,7 +31,7 @@ Build every plugin, or the ones you name:
 ```
 
 `build-plugins.sh` lists plugins with `addons discover --kind plugin`, which finds every
-`build.gradle.kts` that applies `com.itsaky.androidide.plugins.build`. With `--ref` or
+`build.gradle.kts` that applies `org.appdevforall.codeonthego.plugins.build`. With `--ref` or
 `--local` it first calls `scripts/update-libs.sh`, which clones CoGo into `.cache/CodeOnTheGo/`
 on first run, rebuilds both jars and copies them into `libs/`. `update-libs.sh` builds no
 addon by itself. Templates have their own script, `scripts/build-templates.sh`, and never need
@@ -50,7 +50,7 @@ root is harmless leftover; each plugin needs its own.
   `BuildStatusListener`, `IdeBuildService`, etc.). Each plugin uses it as `compileOnly`
   (provided by the IDE at runtime) AND as `buildscript classpath` so the Gradle plugin can
   resolve symbols at configuration time.
-- **`gradle-plugin.jar`** — the Gradle plugin with id `com.itsaky.androidide.plugins.build`,
+- **`gradle-plugin.jar`** — the Gradle plugin with id `org.appdevforall.codeonthego.plugins.build`,
   applied by every plugin. It's the output of CoGo's `plugin-api/plugin-builder/` module
   (separate from CoGo's `gradle-plugin/` module, which is unrelated despite the name). It
   packages the compiled Android library into a `.cgp`.
@@ -87,7 +87,7 @@ addons**.
 ## Credentials: use the host's `KeystoreSecretStore`, never your own crypto
 
 A plugin that stores a credential encrypts it with
-`com.itsaky.androidide.plugins.security.KeystoreSecretStore` from `plugin-api.jar`
+`org.appdevforall.codeonthego.plugins.security.KeystoreSecretStore` from `plugin-api.jar`
 (**26.36+** — set `plugin.min_ide_version` accordingly). It is `compileOnly` like the rest of
 the API, so there is one implementation in the IDE's process rather than a copy compiled into
 each `.cgp`. Do not re-implement AES/GCM in a plugin; three AI plugins each grew a copy that
@@ -128,7 +128,7 @@ and say so in a comment.
 A plugin is an Android *application* module (despite installing as a library) with:
 
 1. **`build.gradle.kts`** applies `com.android.application` and
-   `com.itsaky.androidide.plugins.build`. It must **not** apply
+   `org.appdevforall.codeonthego.plugins.build`. It must **not** apply
    `org.jetbrains.kotlin.android` — AGP 9 compiles Kotlin itself and refuses that plugin
    ("already on the classpath with an unknown version"); the Kotlin version is pinned on the
    buildscript classpath in `settings.gradle.kts` instead, which is where AGP 9 takes its
@@ -141,7 +141,7 @@ A plugin is an Android *application* module (despite installing as a library) wi
    `${pluginVersion}`), `plugin.description`, `plugin.author`, `plugin.main_class`,
    `plugin.min_ide_version`, and optional `plugin.permissions`. Optionally
    `plugin.vcs_revision` / `plugin.build_timestamp` — see **Build provenance** below.
-4. **Main class** implements `com.itsaky.androidide.plugins.IPlugin`. Lifecycle:
+4. **Main class** implements `org.appdevforall.codeonthego.plugins.IPlugin`. Lifecycle:
    `initialize(PluginContext) → activate() → deactivate() → dispose()`. Services are obtained
    via `context.services.get(SomeService::class.java)` (e.g. `IdeBuildService` for build
    hooks). Android `Context` is `context.androidContext`.
@@ -233,7 +233,7 @@ install from the gallery.
 ## In-app help wiring (tooltips + Tier 3, `DocumentationExtension`)
 
 Every plugin with UI implements
-`com.itsaky.androidide.plugins.extensions.DocumentationExtension`. This wiring is fixed and
+`org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension`. This wiring is fixed and
 foundational — get **all** of it right or the tooltip renders the literal string **`n/a`** at
 runtime. The build stays green and the manifest looks fine, so **only device long-press
 testing catches a mistake** (this bit us once). All symbols are in `plugin-api.jar`.
@@ -261,7 +261,7 @@ testing catches a mistake** (this bit us once). All symbols are in `plugin-api.j
    false (`true` targets the host's shared docs tree, not your bundle).
 
 Debug a mismatch against the on-device store (`adb root` first):
-`sqlite3 /data/data/com.itsaky.androidide/databases/documentation.db "SELECT c.category,
+`sqlite3 /data/data/org.appdevforall.codeonthego/databases/documentation.db "SELECT c.category,
 t.tag, substr(t.summary,1,40) FROM Tooltips t JOIN TooltipCategories c ON c.id=t.categoryId
 WHERE c.category LIKE 'plugin_%'"`. If the row is present but the tooltip still shows `n/a`,
 the bug is the **lookup** (step 1 or 3), not registration. (The unused `ide_tooltip_table` is
