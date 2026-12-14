@@ -38,7 +38,7 @@
         <!-- Supported IDE range: current stable release plus the preceding one. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.29" />
+            android:value="26.51" />
 
         <meta-data
             android:name="plugin.max_ide_version"

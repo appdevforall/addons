@@ -1,11 +1,11 @@
 package org.appdevforall.composepreview
 
 import android.content.Context
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
 import java.io.File
 
 /**
- * Plugin-local replacement for the host `com.itsaky.androidide.utils.Environment`.
+ * Plugin-local replacement for the host `org.appdevforall.codeonthego.utils.Environment`.
  *
  * Keeps the renderer independent of host-internal classes: the plugin runs inside the
  * host process, so [Context.getFilesDir] is the host data dir (`/data/data/<host>/files`)

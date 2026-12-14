@@ -5,11 +5,11 @@ import com.appdevforall.pair.plugin.data.DeviceSettingsStore
 import com.appdevforall.pair.plugin.data.PairDiscoveryService
 import com.appdevforall.pair.plugin.data.SessionHistoryStore
 import com.appdevforall.pair.plugin.domain.EditBroker
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import java.io.File
 
 object PairServiceLocator {
