@@ -223,8 +223,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action $actionId $status")
         when (result) {
             is CommandResult.Failure -> {
-                if (installJob?.isActive == true && pythonInstalling) {
-                    notify("Python is still installing. Try again when it says \"Installed Python\".")
+                // Only a run that failed because python is missing: "still installing" would hide a real
+                // error such as no entry point or a failing script.
+                if (installJob?.isActive == true && pythonInstalling &&
+                    InstallDiagnostics.isMissingInterpreter(result.exitCode, result.stderr, result.stdout)
+                ) {
+                    notify(InstallDiagnostics.Messages.STILL_INSTALLING)
                     return
                 }
                 if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
