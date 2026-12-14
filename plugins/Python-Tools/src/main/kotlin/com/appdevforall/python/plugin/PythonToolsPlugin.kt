@@ -441,23 +441,24 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return true
         }
 
-        pythonInstalling = !probe(cmd, "python --version")
-        notify("Python not found. Downloading it once (needs internet: about 100 MB to download, 750 MB of free space)…")
+        // python works but pip does not: install only pip, so apt does not touch a working Python.
+        val pipOnly = probe(cmd, "python --version")
+        pythonInstalling = !pipOnly
+        val label = if (pipOnly) "pip" else "Python"
+        notify(if (pipOnly) InstallDiagnostics.Messages.PIP_MISSING else InstallDiagnostics.Messages.DOWNLOADING)
         try {
             // "Installed Python." waits for the check, so a failed check is not announced as a success.
             val installed = runInstall(
-                cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage,
+                cmd, label, if (pipOnly) PIP_INSTALL_SCRIPT else PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS,
+                ::pythonInstallFailureMessage,
                 announceSuccess = false,
             )
             if (!installed) return false
             if (!pythonAvailable(cmd)) {
-                notify(
-                    "Python installed, but pip isn't working. Restart Code on the Go, or disable and enable " +
-                        "Python Tools in the Plugin Manager, to try again.",
-                )
+                notify(InstallDiagnostics.Messages.PIP_NOT_WORKING)
                 return false
             }
-            notify("Installed Python.")
+            notify(InstallDiagnostics.Messages.installed(label))
             return true
         } finally {
             pythonInstalling = false
@@ -491,7 +492,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         label: String,
         script: String,
         timeoutMs: Long,
-        failureMessage: ((CommandResult.Failure) -> String)? = null,
+        failureMessage: ((String, CommandResult.Failure) -> String)? = null,
         announceSuccess: Boolean = true,
     ): Boolean {
         val execution = try {
@@ -521,7 +522,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 Log.e(TAG, "$label install failed: $detail")
                 Log.e(TAG, "$label install stderr: ${result.stderr.takeLast(4000)}")
                 notify(
-                    failureMessage?.invoke(result)
+                    failureMessage?.invoke(label, result)
                         ?: "Failed to install $label: ${detail.lineSequence().lastOrNull { it.isNotBlank() } ?: detail}",
                 )
                 false
@@ -533,37 +534,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    private fun pythonInstallFailureMessage(result: CommandResult.Failure): String {
-        val text = listOfNotNull(result.error, result.stderr, result.stdout).joinToString("\n")
-        // Match only apt and dpkg error lines: stdout also names packages such as ca-certificates.
-        val errors = listOfNotNull(
-            result.error,
-            result.stderr,
-            result.stdout.lineSequence().filter { line ->
-                val l = line.trimStart()
-                APT_ERROR_PREFIXES.any { l.startsWith(it) }
-            }.joinToString("\n"),
-        ).joinToString("\n")
-        fun has(vararg needles: String) = needles.any { errors.contains(it, ignoreCase = true) }
-        return when {
-            result.error?.contains("timed out") == true ->
-                "Installing Python took too long and was stopped. Check your connection, then restart Code on the Go."
-            has("No space left", "enough free space") || text.contains("No space left on device") ->
-                "Not enough storage to install Python. Free up about 750 MB, then restart Code on the Go."
-            has("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process") ->
-                "Another install is running. Restart Code on the Go when it finishes."
-            // apt reports a missing file as "404  Not Found"; a bare "not found" is the shell's missing command.
-            has("Unable to locate package", "404  Not Found", "404 Not Found", "Hash Sum mismatch") ->
-                "Python isn't available from the Code on the Go package server right now. Try again later."
-            has("NOSPLIT", "Clearsigned file isn't valid",
-                "certificate verif", "server certificate", "SSL certificate") ->
-                "The Wi-Fi may need you to sign in. Sign in with a web browser, then restart Code on the Go."
-            has("Could not resolve", "Failed to fetch", "Temporary failure", "Unable to connect") ->
-                "Installing Python needs an internet connection once. Connect, then restart Code on the Go."
-            else -> "Failed to install Python: " +
-                (text.lineSequence().lastOrNull { it.isNotBlank() } ?: "exit ${result.exitCode}")
-        }
-    }
+    private fun pythonInstallFailureMessage(label: String, result: CommandResult.Failure): String =
+        InstallDiagnostics.pythonInstallFailureMessage(label, result.error, result.stderr, result.stdout, result.exitCode)
 
     private suspend fun probe(cmd: IdeCommandService, script: String): Boolean = try {
         val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
@@ -639,7 +611,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val PYTHON_INSTALL_TIMEOUT_MS = 60 * 60_000L
         private const val APT_OPTS =
             "-q -y -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-        private val APT_ERROR_PREFIXES = listOf("E:", "W:", "Err:", "dpkg: error")
 
         // POSIX sh. The two repair steps never stop the chain; update and install decide the outcome.
         // A stopped install kills only its shell, so first wait (up to 60 x 5 s) for any apt or dpkg
@@ -647,7 +618,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
         // stdin is the IDE's pipe, which never closes, so a config-file prompt would wait forever: read
         // from /dev/null, and have dpkg keep the existing config files, as APT_OPTS does for apt-get.
-        private const val PYTHON_INSTALL_SCRIPT =
+        private const val INSTALL_SCRIPT_PREAMBLE =
             "export DEBIAN_FRONTEND=noninteractive\n" +
                 "exec </dev/null\n" +
                 "w=0\n" +
@@ -668,10 +639,18 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "  esac\n" +
                 "done\n" +
                 "printf '%s\\n' \"\$out\"\n" +
-                "apt-get $APT_OPTS -f install || true\n" +
-                "apt-get $APT_OPTS -o APT::Update::Error-Mode=any update && " +
-                "apt-get $APT_OPTS install python python-pip && " +
-                "{ apt-get clean || true; }\n"
+                "apt-get $APT_OPTS -f install || true\n"
+
+        private fun installScript(packages: String) = INSTALL_SCRIPT_PREAMBLE +
+            "apt-get $APT_OPTS -o APT::Update::Error-Mode=any update && " +
+            "apt-get $APT_OPTS install $packages && " +
+            "{ apt-get clean || true; }\n"
+
+        private val PYTHON_INSTALL_SCRIPT = installScript("python python-pip")
+
+        // pip only: --no-upgrade keeps apt from moving a working Python to a new minor version,
+        // which would drop the student's site-packages.
+        private val PIP_INSTALL_SCRIPT = installScript("--no-upgrade python-pip")
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"

@@ -9,7 +9,7 @@ import com.appdevforall.python.plugin.InstallDiagnostics as D
 class InstallDiagnosticsTest {
 
     private fun failure(stderr: String = "", stdout: String = "", error: String? = null) =
-        D.pythonInstallFailureMessage(error, stderr, stdout, 100)
+        D.pythonInstallFailureMessage("Python", error, stderr, stdout, 100)
 
     // Item 11/38: the real error line, not apt's progress.
     @Test fun errorLinePrefersStderrELine() {

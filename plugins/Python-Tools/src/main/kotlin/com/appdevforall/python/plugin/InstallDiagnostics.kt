@@ -38,7 +38,7 @@ internal object InstallDiagnostics {
     fun shorten(text: String, max: Int): String =
         if (text.length <= max) text else text.take(max - 1).trimEnd() + "…"
 
-    fun pythonInstallFailureMessage(error: String?, stderr: String, stdout: String, exitCode: Int): String {
+    fun pythonInstallFailureMessage(label: String, error: String?, stderr: String, stdout: String, exitCode: Int): String {
         // Match only apt and dpkg error lines from stdout: it also names packages such as ca-certificates.
         val errors = listOfNotNull(
             error,
@@ -69,7 +69,7 @@ internal object InstallDiagnostics {
             // Any other fetch failure (503, connection reset) is the server or the connection, not "no network".
             has("Failed to fetch") -> Messages.FETCH_FAILED
             else -> Messages.installFailed(
-                "Python",
+                label,
                 errorLine(error, stderr, stdout) ?: "exit $exitCode",
             )
         }
