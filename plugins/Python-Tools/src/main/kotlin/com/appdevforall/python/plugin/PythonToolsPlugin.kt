@@ -45,6 +45,7 @@ import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
 
@@ -85,13 +86,19 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         var job: Job? = null // Read and written only while holding terminalLock.
         @Volatile var commandId: String? = null
         @Volatile var root: File? = null // The project root the run in commandId started in.
+        var file: File? = null // The file the run in commandId runs, if any. Read and written only while holding terminalLock.
         val taps = AtomicInteger()
     }
+
+    /** What a Run tap starts: the [command], and the [file] it runs, so another slot running that file stops first. */
+    private class RunTarget(val command: String, val file: File?)
 
     // Run app and Run current file keep separate runs, so a script can talk to a server that Run app started.
     // Run current file on the entry point itself uses Run app's run.
     private val terminalLock = Mutex()
     private val terminalSlots = mapOf(ACTION_RUN_APP to TerminalSlot(), ACTION_RUN_CURRENT_FILE to TerminalSlot())
+    // Run current file taps in the order the student made them, counted on the main thread before any file check.
+    private val currentFileTaps = AtomicLong()
 
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
@@ -233,28 +240,42 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // The host calls this on the main thread, so every file check runs off it, in a coroutine.
         val root = projectService?.getCurrentProject()?.rootDir
         when (actionId) {
-            ACTION_RUN_APP -> if (root != null) {
+            // The build action already said the program runs in the Terminal, so say why nothing does.
+            ACTION_RUN_APP -> if (root == null) {
+                notify("Open a project first.")
+            } else {
                 runInTerminal(actionId, root) {
-                    entryPointCommand(root) ?: run {
+                    val entry = entryPointFile(root) ?: run {
                         notify("No entry point found. Add main.py or app.py to the project folder.", long = true)
-                        null
+                        return@runInTerminal null
+                    }
+                    // Run app runs manage.py as runserver, a different program from manage.py run bare.
+                    RunTarget(entryPointCommand(entry), entry.takeIf { it.name != "manage.py" })
+                }
+            }
+            ACTION_RUN_CURRENT_FILE -> {
+                val file = editorService?.getCurrentFile()?.takeIf { it.name.endsWith(".py") }
+                if (file == null) {
+                    notify("Open a .py file first.")
+                    return
+                }
+                val tap = currentFileTaps.incrementAndGet()
+                scope.launch {
+                    // The file Run app runs as itself, such as a Flask app.py, shares Run app's run: a
+                    // second copy would fail on the port the first still holds. manage.py does not
+                    // qualify: Run app runs it with runserver, but this runs it bare, with no port.
+                    val entry = root?.let(::entryPointFile)
+                    val slotId =
+                        if (entry != null && entry.name != "manage.py" && sameFile(file, entry)) ACTION_RUN_APP
+                        else actionId
+                    // These lookups can finish out of order, so an older tap could replace a newer tap's file.
+                    // Checking and queueing under one lock keeps an older tap from queueing after a newer one.
+                    synchronized(currentFileTaps) {
+                        if (currentFileTaps.get() != tap) return@launch
+                        runInTerminal(slotId, root) { RunTarget(runFileCommand(file, root), file) }
                     }
                 }
             }
-            ACTION_RUN_CURRENT_FILE -> editorService?.getCurrentFile()
-                ?.takeIf { it.name.endsWith(".py") }
-                ?.let { file ->
-                    scope.launch {
-                        // The file Run app runs as itself, such as a Flask app.py, shares Run app's run: a
-                        // second copy would fail on the port the first still holds. manage.py does not
-                        // qualify: Run app runs it with runserver, but this runs it bare, with no port.
-                        val entry = root?.let(::entryPointFile)
-                        val slotId =
-                            if (entry != null && entry.name != "manage.py" && sameFile(file, entry)) ACTION_RUN_APP
-                            else actionId
-                        runInTerminal(slotId, root) { runFileCommand(file, root) }
-                    }
-                }
         }
     }
 
@@ -269,7 +290,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (terminalService != null && isRunAction(actionId)) return
         when (result) {
             is CommandResult.Failure ->
-                if (isRunAction(actionId) && isMissingDependencyOutput(result.stderr + "\n" + result.stdout)) {
+                if (isRunAction(actionId) &&
+                    isMissingDependencyOutput(result.stderr + "\n" + result.stdout, projectService?.getCurrentProject()?.rootDir)
+                ) {
                     installRequirements()
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
@@ -285,14 +308,37 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun isRunAction(actionId: String): Boolean =
         actionId == ACTION_RUN_APP || actionId == ACTION_RUN_CURRENT_FILE
 
-    private fun isMissingDependencyOutput(output: String): Boolean =
+    private fun isMissingDependencyOutput(output: String, root: File?): Boolean =
         output.contains("ModuleNotFoundError") ||
-            output.contains("No module named")
+            output.contains("No module named") ||
+            isRequiredPackageImportError(output, root)
 
-    /** What Run app runs in the Terminal: the first entry point found, or null when there is none. */
-    private fun entryPointCommand(root: File): String? = entryPointFile(root)?.let { file ->
-        if (file.name == "manage.py") "python manage.py runserver" else "python ${file.name}"
+    /**
+     * True for "cannot import name 'X' from 'pkg'" when pkg is listed in [root]'s requirements.txt: installing
+     * may bring the version of pkg that has X. Any other such ImportError, for example from the student's own
+     * module, is a code error that an install cannot fix.
+     */
+    private fun isRequiredPackageImportError(output: String, root: File?): Boolean {
+        if (root == null) return false
+        val modules = CANNOT_IMPORT_NAME.findAll(output)
+            .map { normalizePackageName(it.groupValues[1].substringBefore('.')) }
+            .toSet()
+        if (modules.isEmpty()) return false
+        val lines = runCatching { File(root, "requirements.txt").readLines() }.getOrNull() ?: return false
+        return lines.any { line ->
+            val requirement = line.substringBefore('#').trim()
+            // Lines such as "-r other.txt" and "--find-links" are options, not packages.
+            !requirement.startsWith("-") &&
+                normalizePackageName(requirement.takeWhile { it.isLetterOrDigit() || it in "-_." }) in modules
+        }
     }
+
+    // pip treats case, "-" and "_" in a package name as the same.
+    private fun normalizePackageName(name: String): String = name.lowercase().replace('-', '_')
+
+    /** What Run app runs in the Terminal for its entry point [file]. */
+    private fun entryPointCommand(file: File): String =
+        if (file.name == "manage.py") "python manage.py runserver" else "python ${file.name}"
 
     /** The file Run app runs: the first of [ENTRY_POINTS] in [root]. */
     private fun entryPointFile(root: File): File? = ENTRY_POINTS.map { File(root, it) }.firstOrNull { it.isFile }
@@ -318,7 +364,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * tap never cancels. So the id is never lost, and the next tap can always stop this run and wait
      * for it to exit before starting its own. Taps that queue on the lock collapse into the newest one.
      */
-    private fun runInTerminal(actionId: String, root: File?, commandFor: () -> String?) {
+    private fun runInTerminal(actionId: String, root: File?, commandFor: () -> RunTarget?) {
         val terminal = terminalService ?: return
         val slot = terminalSlots[actionId] ?: return
         val tap = slot.taps.incrementAndGet()
@@ -330,14 +376,24 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     notify("Still installing dependencies. Tap Run again when it says \"Dependencies installed\".")
                     return@launch
                 }
-                val command = commandFor()
+                val target = commandFor()
                 // Even when there is nothing to run, the last run stops: a server must not outlive the tap.
                 if (!stopPreviousRun(terminal, slot)) return@launch
-                if (command == null) return@launch
+                if (target == null) return@launch
+                // The other slot may still run this file, from before the entry point changed, for example when
+                // app.py was added after main.py ran as the entry point. A second copy could clash on a port.
+                val file = target.file
+                if (file != null) {
+                    for (other in terminalSlots.values) {
+                        val otherFile = other.file
+                        if (other === slot || other.commandId == null || otherFile == null || !sameFile(otherFile, file)) continue
+                        if (!stopPreviousRun(terminal, other)) return@launch
+                    }
+                }
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
                     // The root captured at the tap, so a project switch cannot run it in another project.
-                    terminal.runInTerminal(command, root?.absolutePath, waitMillis = 0L)
+                    terminal.runInTerminal(target.command, root?.absolutePath, waitMillis = 0L)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -347,6 +403,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 }
                 if (started is TerminalCommandResult.Running) {
                     slot.root = root
+                    slot.file = file
                     slot.commandId = started.commandId
                     slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId, root) }
                 } else {
@@ -427,7 +484,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 Log.i(TAG, "Terminal run exited with ${state.exitCode}")
                 // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
                 // Terminal couldn't tell, for example because the session closed.
-                if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output)) {
+                if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output, root)) {
                     installRequirements(root)
                     return true
                 }
@@ -775,6 +832,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     companion object {
         private val ENTRY_POINTS = listOf("app.py", "main.py", "manage.py", "__main__.py", "wsgi.py")
+        // Python 3's message for a name missing from an importable module; group 1 is the module.
+        private val CANNOT_IMPORT_NAME = Regex("""cannot import name '[^']+' from '([^']+)'""")
         private const val TAG = "PythonToolsPlugin"
         private const val RUN_APP_SCRIPT =
             "if [ -f app.py ]; then exec python app.py; " +
