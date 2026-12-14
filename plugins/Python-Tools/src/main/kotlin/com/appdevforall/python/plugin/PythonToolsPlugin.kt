@@ -512,8 +512,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             execution.cancel()
             throw e
         } catch (t: Throwable) {
+            // The command did start; it is the wait for its result that failed.
             Log.e(TAG, "The $label install did not finish", t)
-            notify("Could not start the $label install.")
+            notify(InstallDiagnostics.Messages.didNotFinish(label))
             return false
         }
         return when (result) {
