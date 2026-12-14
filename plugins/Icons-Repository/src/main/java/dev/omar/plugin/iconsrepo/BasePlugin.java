@@ -6,22 +6,22 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import com.itsaky.androidide.plugins.IPlugin;
-import com.itsaky.androidide.plugins.PluginContext;
-import com.itsaky.androidide.plugins.PluginLogger;
-import com.itsaky.androidide.plugins.ServiceRegistry;
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper;
-import com.itsaky.androidide.plugins.extensions.ContextMenuContext;
-import com.itsaky.androidide.plugins.extensions.EditorTabExtension;
-import com.itsaky.androidide.plugins.extensions.EditorTabItem;
-import com.itsaky.androidide.plugins.extensions.FabAction;
-import com.itsaky.androidide.plugins.extensions.MenuItem;
-import com.itsaky.androidide.plugins.extensions.NavigationItem;
-import com.itsaky.androidide.plugins.extensions.TabItem;
-import com.itsaky.androidide.plugins.extensions.ToolbarAction;
-import com.itsaky.androidide.plugins.extensions.UIExtension;
+import org.appdevforall.codeonthego.plugins.IPlugin;
+import org.appdevforall.codeonthego.plugins.PluginContext;
+import org.appdevforall.codeonthego.plugins.PluginLogger;
+import org.appdevforall.codeonthego.plugins.ServiceRegistry;
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper;
+import org.appdevforall.codeonthego.plugins.extensions.ContextMenuContext;
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabExtension;
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabItem;
+import org.appdevforall.codeonthego.plugins.extensions.FabAction;
+import org.appdevforall.codeonthego.plugins.extensions.MenuItem;
+import org.appdevforall.codeonthego.plugins.extensions.NavigationItem;
+import org.appdevforall.codeonthego.plugins.extensions.TabItem;
+import org.appdevforall.codeonthego.plugins.extensions.ToolbarAction;
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension;
 
-import com.itsaky.androidide.plugins.services.IdeProjectService;
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService;
 
 import java.util.Collections;
 import java.util.List;

@@ -23,7 +23,7 @@ import com.google.android.material.textfield.TextInputLayout;
 import com.skydoves.colorpickerview.ColorPickerDialog;
 import com.skydoves.colorpickerview.listeners.ColorEnvelopeListener;
 
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper;
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper;
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorPlugin;
 import org.appdevforall.codeonthego.layouteditor.ProjectFile;
 import org.appdevforall.codeonthego.layouteditor.R;
