@@ -527,7 +527,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 Log.e(TAG, "$label install stderr: ${result.stderr.takeLast(4000)}")
                 notify(
                     failureMessage?.invoke(label, result)
-                        ?: "Failed to install $label: ${detail.lineSequence().lastOrNull { it.isNotBlank() } ?: detail}",
+                        ?: InstallDiagnostics.Messages.installFailed(
+                            label,
+                            InstallDiagnostics.errorLine(result.error, result.stderr, result.stdout) ?: detail,
+                        ),
                 )
                 false
             }
@@ -622,6 +625,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
         // stdin is the IDE's pipe, which never closes, so a config-file prompt would wait forever: read
         // from /dev/null, and have dpkg keep the existing config files, as APT_OPTS does for apt-get.
+        // The dpkg repair output goes to stderr, so a failure there reaches the failure text with apt's own.
         private const val INSTALL_SCRIPT_PREAMBLE =
             "export DEBIAN_FRONTEND=noninteractive\n" +
                 "exec </dev/null\n" +
@@ -642,7 +646,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "    *) break;;\n" +
                 "  esac\n" +
                 "done\n" +
-                "printf '%s\\n' \"\$out\"\n" +
+                "printf '%s\\n' \"\$out\" >&2\n" +
                 "apt-get $APT_OPTS -f install || true\n"
 
         private fun installScript(packages: String) = INSTALL_SCRIPT_PREAMBLE +
