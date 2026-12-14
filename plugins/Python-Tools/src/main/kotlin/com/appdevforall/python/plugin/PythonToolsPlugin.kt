@@ -472,7 +472,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private suspend fun ensureBundledPackages() {
         val cmd = commandService ?: return
         if (!extractWheelhouse()) {
-            notify("Could not unpack the bundled Python packages.")
+            notify(InstallDiagnostics.Messages.BUNDLED_UNPACK_FAILED)
             return
         }
         if (probe(cmd, "command -v $LANGUAGE_SERVER_COMMAND >/dev/null && python -c 'import flask, gunicorn'")) {
@@ -480,11 +480,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return
         }
 
-        notify("Installing the Python language server, Flask, and gunicorn. This runs once.")
+        notify(InstallDiagnostics.Messages.BUNDLED_INSTALLING)
         val wheelhouse = quote(wheelhouseDir().absolutePath)
         runInstall(
             cmd,
-            "the Python language server, Flask, and gunicorn",
+            "Python packages",
             "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
                 "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
             INSTALL_TIMEOUT_MS,
@@ -503,7 +503,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             cmd.executeCommand(shell(script), timeoutMs = timeoutMs)
         } catch (t: Throwable) {
             Log.e(TAG, "Could not start the $label install", t)
-            notify("Could not start the $label install.")
+            notify(InstallDiagnostics.Messages.couldNotStart(label))
             return false
         }
         val result = try {
@@ -519,7 +519,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         return when (result) {
             is CommandResult.Success -> {
-                if (announceSuccess) notify("Installed $label.")
+                if (announceSuccess) notify(InstallDiagnostics.Messages.installed(label))
                 true
             }
             is CommandResult.Failure -> {
