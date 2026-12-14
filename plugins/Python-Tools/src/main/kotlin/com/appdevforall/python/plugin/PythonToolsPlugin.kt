@@ -651,7 +651,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                         } else {
                             notify(notFoundMessage(missingModule))
                         }
-                    is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
+                    is CommandResult.Failure -> {
+                        Log.e(TAG, "Recovery install failed (exit ${result.exitCode}): ${result.error} ${result.stderr.take(2000)}")
+                        notify(TestRecovery.installFailureMessage(result.exitCode, result.error, result.stderr, retryLabel))
+                    }
                     is CommandResult.Cancelled, null -> Unit
                 }
             } finally {

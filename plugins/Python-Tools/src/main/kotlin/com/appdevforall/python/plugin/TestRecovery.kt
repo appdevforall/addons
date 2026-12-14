@@ -16,6 +16,19 @@ internal object TestRecovery {
     private val MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
     private val REQUIREMENT_NAME = Regex("^[A-Za-z0-9][A-Za-z0-9._-]*")
 
+    private val OFFLINE_SIGNS = listOf(
+        "Failed to establish a new connection",
+        "Temporary failure in name resolution",
+        "Network is unreachable",
+        "Connection refused",
+        "Connection timed out",
+        "Connection aborted",
+        "NewConnectionError",
+        "ReadTimeoutError",
+        "Name or service not known",
+        "ProxyError",
+    )
+
     fun isPlainModuleName(module: String): Boolean = MODULE_NAME.matches(module)
 
     /** The first collection error in pytest [output] that names a missing module, or null. */
@@ -50,6 +63,21 @@ internal object TestRecovery {
             ?.toSet() ?: emptySet()
 
     private fun normalize(name: String): String = name.lowercase().replace('_', '-').replace('.', '-')
+
+    /** What to tell the student when the recovery install failed. */
+    fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String): String {
+        val text = (error.orEmpty() + "\n" + stderr)
+        val detail = text.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() && !it.startsWith("WARNING") }
+            ?.removePrefix("ERROR:")?.trim()?.take(90)
+        val offline = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
+        return when {
+            offline -> "Dependency install failed. It needs an internet connection. Connect, then tap $retryLabel again."
+            text.contains("No matching distribution found") ->
+                "Dependency install failed: ${detail ?: "no matching package"}. Check the package names in requirements.txt."
+            detail != null -> "Dependency install failed: $detail"
+            else -> "Dependency install failed (exit $exitCode)."
+        }
+    }
 
     /** Tells the student the missing module is their own file, so no install is started. */
     fun ownModuleMessage(module: String): String {

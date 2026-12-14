@@ -62,4 +62,31 @@ class TestRecoveryTest {
         assertFalse(TestRecovery.isOwnModule(root, "sympy", "test_sympy.py", "# math\nSymPy==1.12\n"))
         assertFalse(TestRecovery.isOwnModule(root, "my_pkg", "test_my_pkg.py", "my-pkg>=1\n"))
     }
+
+    @Test
+    fun failureShowsLastPipErrorLine() {
+        val msg = TestRecovery.installFailureMessage(1, null, "Collecting x\nERROR: Could not open requirements file", "Run tests")
+        assertEquals("Dependency install failed: Could not open requirements file", msg)
+    }
+
+    @Test
+    fun offlineFailureGetsAnOfflineHint() {
+        val stderr = "WARNING: Retrying (Retry(total=4)) after connection broken by 'NewConnectionError(Failed to establish a new connection)'\n" +
+            "ERROR: No matching distribution found for sympy"
+        val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
+        assertTrue(msg, msg.contains("internet connection"))
+        assertTrue(msg, msg.contains("tap Run tests again"))
+    }
+
+    @Test
+    fun unknownPackageSaysToCheckRequirements() {
+        val msg = TestRecovery.installFailureMessage(1, null, "ERROR: No matching distribution found for sympyy", "Run tests")
+        assertTrue(msg, msg.contains("requirements.txt"))
+        assertFalse(msg, msg.contains("internet"))
+    }
+
+    @Test
+    fun emptyOutputFallsBackToExitCode() {
+        assertEquals("Dependency install failed (exit 7).", TestRecovery.installFailureMessage(7, null, "", "Run tests"))
+    }
 }
