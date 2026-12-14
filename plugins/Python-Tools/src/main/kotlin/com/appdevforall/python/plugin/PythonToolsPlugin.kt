@@ -266,8 +266,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     "pip show pytest > /dev/null 2>&1 || pip install pytest -q || " +
                         "{ echo 'Could not install pytest (see the pip error above). If you are offline, connect to the internet, then tap Run tests again.'; exit 1; }; " +
                         "python -m pytest -q; rc=\$?; " +
-                        "if [ \$rc -eq 5 ]; then echo 'No tests yet. Add a file named test_<name>.py with functions " +
-                        "named test_<name>, then tap Run tests again.'; exit 0; fi; exit \$rc",
+                        // pytest exits 5 when it collected no tests: either there is no test file, or the file has no test functions.
+                        "if [ \$rc -eq 5 ]; then " +
+                        "if [ -n \"\$(find . -name .venv -prune -o \\( -name 'test_*.py' -o -name '*_test.py' \\) -print | head -n 1)\" ]; then " +
+                        "echo 'pytest found no tests to run. Name each test function test_<name>, and check that " +
+                        "pytest.ini does not skip them, then tap Run tests again.'; " +
+                        "else echo 'No tests yet. Add a file named test_<name>.py with functions " +
+                        "named test_<name>, then tap Run tests again.'; fi; exit 0; fi; exit \$rc",
                 ),
                 timeoutMs = 600_000,
             ),
