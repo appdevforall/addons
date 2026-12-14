@@ -3,7 +3,7 @@ package dev.omar.plugin.iconsrepo.domain;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.itsaky.androidide.plugins.extensions.IProject;
+import org.appdevforall.codeonthego.plugins.extensions.IProject;
 
 import dev.omar.plugin.iconsrepo.data.importer.AppPathResolver;
 import dev.omar.plugin.iconsrepo.data.importer.AssetIconSource;
