@@ -465,6 +465,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         pythonInstalling = !pipOnly
         val label = if (pipOnly) "pip" else "Python"
         notify(if (pipOnly) InstallDiagnostics.Messages.PIP_MISSING else InstallDiagnostics.Messages.DOWNLOADING)
+        // The script itself waits for another apt or dpkg, up to 5 minutes; say so, or it looks hung.
+        if (probe(cmd, APT_BUSY_CHECK)) notify(InstallDiagnostics.Messages.WAITING_FOR_APT)
         try {
             // "Installed Python." waits for the check, so a failed check is not announced as a success.
             val installed = runInstall(
@@ -632,6 +634,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val PROBE_TIMEOUT_MS = 20_000L
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
         private const val PYTHON_INSTALL_TIMEOUT_MS = 60 * 60_000L
+        // Succeeds while an apt or dpkg process runs. Found by name in /proc since pgrep may be missing.
+        private const val APT_BUSY_CHECK = "cat /proc/[0-9]*/comm 2>/dev/null | grep -qxE 'apt|apt-get|dpkg'"
         private const val APT_OPTS =
             "-q -y -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 
@@ -648,7 +652,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             "export DEBIAN_FRONTEND=noninteractive\n" +
                 "exec </dev/null\n" +
                 "w=0\n" +
-                "while cat /proc/[0-9]*/comm 2>/dev/null | grep -qxE 'apt|apt-get|dpkg'; do\n" +
+                "while $APT_BUSY_CHECK; do\n" +
                 "  w=\$((w+1))\n" +
                 "  if [ \"\$w\" -gt 60 ]; then break; fi\n" +
                 "  sleep 5\n" +
