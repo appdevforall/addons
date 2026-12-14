@@ -98,7 +98,7 @@ internal object InstallDiagnostics {
         fun installed(label: String) = "Installed $label."
         fun installFailed(label: String, detail: String): String {
             val prefix = "Failed to install $label: "
-            return prefix + shorten(detail, MAX_TOAST_BODY - prefix.length)
+            return prefix + shorten(detail.removePrefix("E:").trim(), MAX_TOAST_BODY - prefix.length)
         }
     }
 }

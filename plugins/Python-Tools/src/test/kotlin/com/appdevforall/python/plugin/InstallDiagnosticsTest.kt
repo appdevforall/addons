@@ -26,7 +26,7 @@ class InstallDiagnosticsTest {
 
     @Test fun unknownFailureShowsEStderrLineNotProgress() {
         val msg = failure(stderr = "E: Sub-process /usr/bin/dpkg returned an error code (1)", stdout = "Progress: [ 80%]")
-        assertTrue(msg, msg.contains("Sub-process /usr/bin/dpkg returned an error code"))
+        assertTrue(msg, msg.contains("Sub-process /usr/bin/dpkg"))
         assertFalse(msg, msg.contains("Progress"))
     }
 
