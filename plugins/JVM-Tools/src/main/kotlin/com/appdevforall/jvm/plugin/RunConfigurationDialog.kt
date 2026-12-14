@@ -13,7 +13,7 @@ import com.google.android.material.radiobutton.MaterialRadioButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.textview.MaterialTextView
-import com.itsaky.androidide.plugins.base.PluginWindows
+import org.appdevforall.codeonthego.plugins.base.PluginWindows
 
 internal object RunConfigurationDialog {
 

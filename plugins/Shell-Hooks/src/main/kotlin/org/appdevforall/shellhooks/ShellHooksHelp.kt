@@ -1,7 +1,7 @@
 package org.appdevforall.shellhooks
 
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 
 /**
  * The plugin's in-IDE help. Every tag here is attached to a UI element; each entry's button opens

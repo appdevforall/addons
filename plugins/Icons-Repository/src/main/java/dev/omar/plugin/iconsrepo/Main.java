@@ -3,12 +3,12 @@ package dev.omar.plugin.iconsrepo;
 
 import androidx.annotation.NonNull;
 
-import com.itsaky.androidide.plugins.PluginContext;
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension;
-import com.itsaky.androidide.plugins.extensions.EditorTabItem;
-import com.itsaky.androidide.plugins.extensions.NavigationItem;
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry;
-import com.itsaky.androidide.plugins.services.IdeEditorTabService;
+import org.appdevforall.codeonthego.plugins.PluginContext;
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension;
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabItem;
+import org.appdevforall.codeonthego.plugins.extensions.NavigationItem;
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry;
+import org.appdevforall.codeonthego.plugins.services.IdeEditorTabService;
 
 import dev.omar.plugin.iconsrepo.data.repository.IconRepository;
 import dev.omar.plugin.iconsrepo.help.IconsRepositoryHelp;
