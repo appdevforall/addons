@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {
@@ -8,15 +8,15 @@ pluginBuilder {
 }
 
 android {
-    namespace = "com.itsaky.androidide.plugins.aicore"
+    namespace = "org.appdevforall.codeonthego.plugins.aicore"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.itsaky.androidide.plugins.aicore"
+        applicationId = "org.appdevforall.codeonthego.plugins.aicore"
         minSdk = 33
         targetSdk = 36
-        versionCode = 9
-        versionName = "3.5.0"
+        versionCode = 13
+        versionName = "4.0.0"
     }
 
     buildFeatures {

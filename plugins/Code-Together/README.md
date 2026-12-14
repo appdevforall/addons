@@ -42,9 +42,9 @@ plugins/Code-Together/
 ## Dependencies from `libs/`
 
 - `../../libs/plugin-api.jar` — the plugin API surface (`IPlugin`, extensions, `Ide*Service`); `compileOnly`, provided by the IDE at runtime.
-- `../../libs/gradle-plugin.jar` — the `com.itsaky.androidide.plugins.build` Gradle plugin that packages the `.cgp`.
+- `../../libs/gradle-plugin.jar` — the `org.appdevforall.codeonthego.plugins.build` Gradle plugin that packages the `.cgp`.
 - `../../libs/eventbus-events.jar` — the editor and file `*Event` types Code Together subscribes to on the EventBus.
-- `libs/shared.jar` — `com.itsaky.androidide.models.Range`, the type of `DocumentChangeEvent.changeRange` that Code Together reads.
+- `libs/shared.jar` — `org.appdevforall.codeonthego.models.Range`, the type of `DocumentChangeEvent.changeRange` that Code Together reads. Rebuild it with `./gradlew :shared:jar` in CodeOnTheGo and copy `shared/build/libs/shared.jar`.
 
 Jetpack Compose is linked `compileOnly` (host-provided), not bundled.
 

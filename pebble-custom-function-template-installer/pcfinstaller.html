@@ -72,7 +72,7 @@
 
 <h2 id="technical-architecture">Technical architecture</h2>
 <p>
-    PCFInstaller is a standard Code on the Go plugin module built with the <code>com.itsaky.androidide.plugins.build</code> Gradle plugin. The output of <code>./gradlew assemblePlugin</code> is <code>pcfinstaller.cgp</code>, the bundle consumed by the IDE's Plugin Manager.
+    PCFInstaller is a standard Code on the Go plugin module built with the <code>org.appdevforall.codeonthego.plugins.build</code> Gradle plugin. The output of <code>./gradlew assemblePlugin</code> is <code>pcfinstaller.cgp</code>, the bundle consumed by the IDE's Plugin Manager.
 </p>
 <p>
     At runtime the main class <code>com.example.pcfinstaller.PCFInstaller</code> implements <code>IPlugin</code> and uses three IDE services obtained from <code>PluginContext.services</code>:

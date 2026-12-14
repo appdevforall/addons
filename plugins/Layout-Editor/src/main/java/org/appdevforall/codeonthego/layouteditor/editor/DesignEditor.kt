@@ -28,8 +28,8 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.utils.handleLongClicksAndDrag
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.utils.handleLongClicksAndDrag
 import java.lang.ref.WeakReference
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorDocs
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorPlugin

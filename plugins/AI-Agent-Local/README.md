@@ -11,7 +11,7 @@ ARM device (`arm64-v8a`).
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. A normal build needs **no NDK, submodule, or CMake** — the native
 library is committed prebuilt. This plugin uses the shared wrapper at the repo
 root:
@@ -83,13 +83,13 @@ the prompt for requests that open and close every section and logs any failure, 
 
 The engine and the YAML plumbing (`PromptTemplateEngine`, `PromptConfigLoader`,
 `PromptConfigStore`, `PromptConfigObject`, ...) are the IDE's, in `plugin-api.jar`'s
-`com.itsaky.androidide.plugins.ai.prompt`, shared with ai-core and the other backends.
+`org.appdevforall.codeonthego.plugins.ai.prompt`, shared with ai-core and the other backends.
 Only `LocalPromptConfig`, its mapping in `LocalPromptConfigParser`, and `sharedPromptConfig` are this plugin's own.
 
 ## Key classes
 
 Every source file sits in a package named for its layer; nothing is loose at the
-root of `com/itsaky/androidide/plugins/aiagentlocal/`.
+root of `org/appdevforall/codeonthego/plugins/aiagentlocal/`.
 
 - `plugin/LocalLlmPlugin.kt` — plugin entry point; registers the backend with ai-core
 - `backend/LocalLlmBackend.kt` — on-device GGUF inference over the llama.cpp AAR

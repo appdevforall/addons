@@ -3,9 +3,9 @@ package com.appdevforall.pair.plugin.domain
 import com.appdevforall.pair.plugin.data.EditOp
 import com.appdevforall.pair.plugin.data.ProtocolMessage
 import com.appdevforall.pair.plugin.util.PairLog
-import com.itsaky.androidide.plugins.PluginLogger
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.SelectionRange
+import org.appdevforall.codeonthego.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.SelectionRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,7 +49,7 @@ class EditApplier(
         val file = File(pathMapper.toLocal(wirePath))
         if (file.exists()) return file
         logger.warn("PairPlugin: remote edit for unavailable file '$wirePath' — flagging out of sync")
-        flagOutOfSync(wirePath)
+        flagOutOfSync(null)
         return null
     }
 
