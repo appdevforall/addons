@@ -58,7 +58,7 @@ public class Utils {
     } else if (value.startsWith("@android:color/")) {
       Object color = getAndroidColor(android.R.color.class.getName(), value.substring(15));
       if (color != null) {
-        return (Integer) color;
+        return Resources.getSystem().getColor((Integer) color, null);
       }
     } else {
       return useLightTheme
