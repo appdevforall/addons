@@ -71,6 +71,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // false during the probe, and while an install repairs only pip, so a run failure then is reported.
     @Volatile
     private var pythonInstalling = false
+
+    // True from the start of an install until ensurePython succeeds. A sync that waited for the install
+    // does not run pip if it is still true, because pip cannot work without Python.
+    @Volatile
+    private var pythonSetupFailed = false
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
@@ -95,7 +100,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         previous?.cancel()
         installJob = scope.launch {
             previous?.join()
-            if (ensurePython()) ensureBundledPackages()
+            pythonSetupFailed = true
+            if (ensurePython()) {
+                pythonSetupFailed = false
+                ensureBundledPackages()
+            }
         }
         Log.i(TAG, "Python Tools activated")
         return true
@@ -280,6 +289,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (requirementsSyncedRoot.getAndSet(path) == path) return
         scope.launch {
             installJob?.join()
+            if (pythonSetupFailed) {
+                // The failure was already shown. Let the next toolbar refresh try again once Python works.
+                Log.i(TAG, "Skipping the requirements sync: Python is not set up")
+                requirementsSyncedRoot.compareAndSet(path, null)
+                return@launch
+            }
             if (!File(root, "requirements.txt").exists()) return@launch
             val result = pipInstallRequirements(cmd) ?: return@launch
             when (result) {
