@@ -94,6 +94,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
+    /** When each action label last passed (System.nanoTime), so an install that ends after a passing run stays quiet. */
+    private val lastSuccessAt = ConcurrentHashMap<String, Long>()
+
     private enum class TestInstall { INSTALLING, DONE }
 
     /**
@@ -349,6 +352,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val failedRoot = startedRoots.remove(actionId) ?: projectService?.getCurrentProject()?.rootDir
         // In the Terminal mode the build action only echoes a line; runInTerminal handles the real run.
         if (terminalService != null && isRunAction(actionId)) return
+        // After that return: in the Terminal mode, a run action's echo passing says nothing about the program.
+        if (result is CommandResult.Success) lastSuccessAt[actionLabel(actionId)] = System.nanoTime()
         when (result) {
             is CommandResult.Failure -> {
                 // Only a run that failed because python is missing: "still installing" would hide a real
@@ -663,6 +668,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             notify(stillInstallingMessage(retryLabel))
             return
         }
+        val startedAt = System.nanoTime()
         // A LAZY job cancelled before start() never runs its body, so onFinished runs once either way.
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var installed = false
@@ -671,7 +677,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     is CommandResult.Success ->
                         if (missingModule == null || moduleInstalled(cmd, root, missingModule) != false) {
                             installed = true
-                            notify("Dependencies installed. Tap $retryLabel again.")
+                            // A tap that passed while pip was unpacking needs no "tap again".
+                            val passedMeanwhile = lastSuccessAt[retryLabel]?.let { it - startedAt > 0 } ?: false
+                            if (!passedMeanwhile) notify("Dependencies installed. Tap $retryLabel again.")
                         } else {
                             notify(notListedMessage(missingModule, retryLabel))
                         }
