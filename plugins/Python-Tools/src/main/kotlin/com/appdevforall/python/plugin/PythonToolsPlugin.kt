@@ -72,7 +72,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
     private val testInstallsTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
-    /** Held around every pip install this plugin starts, so two never write the same site-packages at once. */
+    /**
+     * Held around the requirements.txt installs and the bundled-package install this plugin starts, so two never
+     * write the same site-packages at once. The `pip install pytest` in the Run tests build action and the Install
+     * requirements build action run through the IDE's build-action runner, outside this lock (tracked as ADFA-7637).
+     */
     private val pipLock = Mutex()
 
     override fun initialize(context: PluginContext): Boolean {
@@ -225,13 +229,17 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Failure -> {
                 // Captured at the failure so the recovery install runs in this project even if another opens meanwhile.
                 val failedRoot = projectService?.getCurrentProject()?.rootDir
-                val testInstallKey =
-                    if (actionId == ACTION_TEST) testCollectionImportFailureKey(result, failedRoot) else null
+                val testFailure =
+                    if (actionId == ACTION_TEST) testCollectionImportFailure(result, failedRoot) else null
                 if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
                     installRequirements()
-                } else if (testInstallKey != null && testInstallsTried.add(testInstallKey)) {
+                } else if (testFailure != null && testInstallsTried.add(testFailure.key)) {
                     // Marked before the install so a second tap can't start another; unmarked if it fails, so it can retry.
-                    installRequirements(actionLabel(actionId), failedRoot) { testInstallsTried.remove(testInstallKey) }
+                    installRequirements(actionLabel(actionId), failedRoot, testFailure.module) {
+                        testInstallsTried.remove(testFailure.key)
+                    }
+                } else if (testFailure != null) {
+                    notify(notListedMessage(testFailure.module, actionLabel(actionId)))
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -255,12 +263,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     /**
-     * The once-per-module key when pytest stopped while collecting a test file because a module is missing and the
-     * project has a requirements.txt, or null otherwise. A failing test that only mentions ImportError doesn't count.
+     * The missing module and its once-per-module key when pytest stopped while collecting a test file because a module
+     * is missing and the project has a requirements.txt, or null otherwise. A failing test that only mentions ImportError doesn't count.
      * The caller records the key in [testInstallsTried] and removes it if the install fails, so each module gets at
      * most one successful install and a module that requirements.txt doesn't provide can't make Run tests loop.
      */
-    private fun testCollectionImportFailureKey(result: CommandResult.Failure, root: File?): String? {
+    private fun testCollectionImportFailure(result: CommandResult.Failure, root: File?): TestImportFailure? {
         // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
         // test's captured output can print text that looks like a collection error, so the code decides.
         if (result.exitCode != PYTEST_INTERRUPTED) return null
@@ -268,8 +276,18 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val module = collectionErrorSections(output)
             .firstNotNullOfOrNull { COLLECTION_MISSING_MODULE.find(it)?.groupValues?.get(1) } ?: return null
         if (root == null || !File(root, "requirements.txt").isFile) return null
-        return "${root.path}:$module"
+        return TestImportFailure(module, "${root.path}:$module")
     }
+
+    private class TestImportFailure(val module: String, val key: String)
+
+    private fun notListedMessage(module: String, retryLabel: String): String =
+        "$module isn't in requirements.txt. Add it, then tap $retryLabel again."
+
+    /** True when `import <module>` works in [root]. A name that isn't a plain dotted identifier is never put in a command. */
+    private suspend fun moduleImports(cmd: IdeCommandService, root: File, module: String): Boolean =
+        MODULE_NAME.matches(module) &&
+            probe(cmd, "cd ${singleQuote(root.absolutePath)} && python -c 'import $module'")
 
     /** The text of each pytest "ERROR collecting <path>" section, up to the next section header or summary rule. */
     private fun collectionErrorSections(output: String): List<String> =
@@ -280,11 +298,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     /**
      * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
-     * [onNotInstalled] runs when the install doesn't succeed (not started, failed or cancelled).
+     * [missingModule], when known, is checked after a successful install: pip can succeed without installing it when
+     * requirements.txt doesn't list it. [onNotInstalled] runs when the module isn't installed afterwards (not
+     * started, failed, cancelled, or still not importable).
      */
     private fun installRequirements(
         retryLabel: String = "Run",
         failedRoot: File? = null,
+        missingModule: String? = null,
         onNotInstalled: () -> Unit = {},
     ) {
         val cmd = commandService ?: return onNotInstalled()
@@ -296,10 +317,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         notify("Missing dependencies — installing from requirements.txt…")
         scope.launch {
-            val result = pipInstallRequirements(cmd, failedRoot)
+            val result = pipInstallRequirements(cmd, root)
             if (result !is CommandResult.Success) onNotInstalled()
             when (result) {
-                is CommandResult.Success -> notify("Dependencies installed. Tap $retryLabel again.")
+                is CommandResult.Success ->
+                    if (missingModule == null || moduleImports(cmd, root, missingModule)) {
+                        notify("Dependencies installed. Tap $retryLabel again.")
+                    } else {
+                        onNotInstalled()
+                        notify(notListedMessage(missingModule, retryLabel))
+                    }
                 is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
                 is CommandResult.Cancelled, null -> Unit
             }
@@ -603,6 +630,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     companion object {
         private const val PYTEST_INTERRUPTED = 2
+        private val MODULE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")
         private val COLLECTION_HEADER = Regex("(?m)^_+ ERROR collecting .+ _+$")
         private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
         private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")

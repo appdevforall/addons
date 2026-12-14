@@ -64,7 +64,8 @@ internal object PythonToolsDocumentation {
                 connection. When the project has no tests yet, it says so instead of failing. If
                 pytest cannot even load a test file because a module is missing, and the project has a
                 <code>requirements.txt</code>, the dependencies are installed for you (once per module)
-                and you are asked to tap Run tests again. For any other missing-module problem, tap
+                and you are asked to tap Run tests again. If the missing module is not in
+                <code>requirements.txt</code>, you are told to add it. For any other missing-module problem, tap
                 <b>Install requirements</b>.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
             """.trimIndent(),
