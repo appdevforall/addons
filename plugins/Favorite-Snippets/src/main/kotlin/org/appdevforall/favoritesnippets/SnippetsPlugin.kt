@@ -2,17 +2,17 @@ package org.appdevforall.favoritesnippets
 
 import android.util.Log
 import org.appdevforall.favoritesnippets.ui.SnippetManagerFragment
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.EditorTabExtension
-import com.itsaky.androidide.plugins.extensions.EditorTabItem
-import com.itsaky.androidide.plugins.extensions.NavigationItem
-import com.itsaky.androidide.plugins.extensions.SnippetContribution
-import com.itsaky.androidide.plugins.extensions.SnippetExtension
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.IdeEditorTabService
-import com.itsaky.androidide.plugins.services.IdeProjectService
-import com.itsaky.androidide.plugins.services.IdeSnippetService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabExtension
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabItem
+import org.appdevforall.codeonthego.plugins.extensions.NavigationItem
+import org.appdevforall.codeonthego.plugins.extensions.SnippetContribution
+import org.appdevforall.codeonthego.plugins.extensions.SnippetExtension
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.IdeEditorTabService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.IdeSnippetService
 import java.io.File
 
 class SnippetsPlugin : IPlugin, SnippetExtension, EditorTabExtension, UIExtension {

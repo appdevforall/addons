@@ -17,11 +17,11 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.button.MaterialButton
 import com.cotg.cotgndk.R
 import com.cotg.cotgndk.cotgndk
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeArchiveService
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
-import com.itsaky.androidide.plugins.services.IdeProjectService
-import com.itsaky.androidide.plugins.services.ArchiveFormat
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.ArchiveFormat
 import kotlinx.coroutines.*
 import java.io.File
 import java.io.BufferedReader
@@ -268,7 +268,7 @@ class cotgndkFragment : Fragment() {
                         CMAKE_BIN="${'$'}CUSTOM_CMAKE"
                         chmod +x "${'$'}CMAKE_BIN" 2>/dev/null
                     else
-                        CMAKE_BIN=${'$'}(command -v cmake 2>/dev/null || echo "/data/data/com.itsaky.androidide/files/usr/bin/cmake")
+                        CMAKE_BIN=${'$'}(command -v cmake 2>/dev/null || echo "/data/data/org.appdevforall.codeonthego/files/usr/bin/cmake")
                     fi
                     
                     CUSTOM_MAKE=${'$'}(find "${'$'}NDK_DIR" -name "make" | grep "bin/make${'$'}" | head -n 1)
@@ -276,7 +276,7 @@ class cotgndkFragment : Fragment() {
                         MAKE_BIN="${'$'}CUSTOM_MAKE"
                         chmod +x "${'$'}MAKE_BIN" 2>/dev/null
                     else
-                        MAKE_BIN=${'$'}(command -v make 2>/dev/null || echo "/data/data/com.itsaky.androidide/files/usr/bin/make")
+                        MAKE_BIN=${'$'}(command -v make 2>/dev/null || echo "/data/data/org.appdevforall.codeonthego/files/usr/bin/make")
                     fi
 
                     echo "[8/8] Running CMake configuration..."

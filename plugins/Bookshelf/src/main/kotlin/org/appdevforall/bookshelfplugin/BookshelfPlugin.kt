@@ -3,10 +3,10 @@ package org.appdevforall.bookshelfplugin
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 
 class BookshelfPlugin : IPlugin, DocumentationExtension {
 

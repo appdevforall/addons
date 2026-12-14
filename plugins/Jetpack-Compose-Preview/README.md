@@ -25,7 +25,7 @@ The `.cgp` lands in `build/plugin/`. Install it from inside Code on the Go via t
 ## Dependencies from `libs/`
 
 - `../libs/plugin-api.jar` — the plugin API surface (compile-only; provided by the IDE at runtime).
-- `../libs/gradle-plugin.jar` — the `com.itsaky.androidide.plugins.build` Gradle plugin that packages the `.cgp`.
+- `../libs/gradle-plugin.jar` — the `org.appdevforall.codeonthego.plugins.build` Gradle plugin that packages the `.cgp`.
 
 Unlike most example plugins, this one **bundles Jetpack Compose itself** (`compose-bom` as `implementation`) into the `.cgp` and ships the on-device compile toolchain under `assets/`.
 

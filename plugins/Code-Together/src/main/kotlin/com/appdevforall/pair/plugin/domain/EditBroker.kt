@@ -7,11 +7,11 @@ import com.appdevforall.pair.plugin.data.SessionRole
 import com.appdevforall.pair.plugin.data.SessionState
 import com.appdevforall.pair.plugin.util.NetUtil
 import com.appdevforall.pair.plugin.util.PairLog
-import com.itsaky.androidide.plugins.PluginLogger
-import com.itsaky.androidide.plugins.services.FileChangeListener
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.services.FileChangeListener
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

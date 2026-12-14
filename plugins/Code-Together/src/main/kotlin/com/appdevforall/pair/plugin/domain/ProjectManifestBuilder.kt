@@ -1,8 +1,8 @@
 package com.appdevforall.pair.plugin.domain
 
 import com.appdevforall.pair.plugin.data.ManifestEntry
-import com.itsaky.androidide.plugins.PluginLogger
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import java.io.File
 import java.io.FileInputStream
 import java.security.MessageDigest

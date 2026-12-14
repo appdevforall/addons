@@ -273,7 +273,7 @@ code: a new key needs `AgentPromptConfig` and its parser, and a new name needs
 ## Key classes
 
 Every source file sits in a package named for its layer; nothing is loose at the
-root of `com/itsaky/androidide/plugins/aicore/`.
+root of `org/appdevforall/codeonthego/plugins/aicore/`.
 
 - `plugin/AiCorePlugin.kt` — plugin entry point; publishes the router, contributes
   the Agent tab and settings screen, and adopts a pre-merge install's data

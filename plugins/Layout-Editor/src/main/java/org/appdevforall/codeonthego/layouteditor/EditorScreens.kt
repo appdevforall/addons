@@ -1,7 +1,7 @@
 package org.appdevforall.codeonthego.layouteditor
 
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 
 /**
  * Opens one of the layout editor's sub-screens full-screen via the host's PluginScreenActivity
