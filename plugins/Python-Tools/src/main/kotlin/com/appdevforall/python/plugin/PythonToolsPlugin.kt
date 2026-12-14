@@ -37,7 +37,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -94,16 +96,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
-    /** When each action last passed in each project (System.nanoTime, key from [successKey]), so an install that ends after a passing run stays quiet. */
-    private val lastSuccessAt = ConcurrentHashMap<String, Long>()
-
-    private val testInstalls = TestRecovery.InstallTracker()
-
-    /**
-     * The project each running action started in, by action id; read and removed when the action ends. Two overlapping
-     * runs of the same action share one entry (the later start wins); the host runs one at a time, so that is accepted.
-     */
-    private val startedRoots = ConcurrentHashMap<String, File>()
+    private val testImport = TestImportRecovery(
+        tracker = TestRecovery.InstallTracker(),
+        probe = { root, module -> commandService?.let { moduleInstalled(it, root, module) } },
+        install = { root -> installOutcome(root) },
+        notify = ::notify,
+        // ATOMIC: the body starts even if the scope is cancelled first, so the install's finish always runs.
+        launch = { block -> scope.launch(start = CoroutineStart.ATOMIC) { block() } },
+    )
 
     /**
      * Held around the requirements.txt installs and the bundled-package install this plugin starts, so two never
@@ -287,7 +287,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action started: $actionId")
         // The project the run belongs to, taken now: the student can open another project before it ends.
         val root = projectService?.getCurrentProject()?.rootDir
-        if (root != null) startedRoots[actionId] = root else startedRoots.remove(actionId)
+        testImport.started(actionId, root)
         if (terminalService == null) return
         // The host calls this on the main thread, so every file check runs off it, in a coroutine.
         when (actionId) {
@@ -339,13 +339,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, "Action $actionId $status")
         // The project the run started in, so the recovery install runs there even if another project opened meanwhile.
         // Taken before the Terminal-mode return below, so a run action's entry never stays behind.
-        val failedRoot = startedRoots.remove(actionId) ?: projectService?.getCurrentProject()?.rootDir
+        val failedRoot = testImport.ended(actionId, projectService?.getCurrentProject()?.rootDir)
         // In the Terminal mode the build action only echoes a line; runInTerminal handles the real run.
         if (terminalService != null && isRunAction(actionId)) return
         // After that return: in the Terminal mode, a run action's echo passing says nothing about the program.
-        if (result is CommandResult.Success && failedRoot != null) {
-            lastSuccessAt[successKey(actionLabel(actionId), failedRoot)] = System.nanoTime()
-        }
+        if (result is CommandResult.Success && failedRoot != null) testImport.passed(actionLabel(actionId), failedRoot)
         when (result) {
             is CommandResult.Failure -> {
                 // Only a run that failed because python is missing: "still installing" would hide a real
@@ -364,8 +362,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     isMissingDependencyOutput(result.stderr + "\n" + result.stdout, failedRoot)
                 ) {
                     installRequirements(actionLabel(actionId), failedRoot)
-                } else if (testFailure != null && failedRoot != null && recoverTestImport(testFailure, failedRoot, actionLabel(actionId))) {
-                    // Handled: an install started, or the student was told what to check.
+                } else if (testFailure != null && failedRoot != null) {
+                    testImport.recover(testFailure, failedRoot, actionLabel(actionId))
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -377,8 +375,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private fun actionLabel(actionId: String): String = ACTION_LABELS[actionId] ?: actionId
-
-    private fun successKey(label: String, root: File): String = "$label|${root.path}"
 
     private fun isRunAction(actionId: String): Boolean =
         actionId == ACTION_RUN_APP || actionId == ACTION_RUN_CURRENT_FILE
@@ -563,7 +559,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
                 // Terminal couldn't tell, for example because the session closed.
                 if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output, root)) {
-                    installRequirements(failedRoot = root)
+                    installRequirements("Run", root)
                     return true
                 }
             }
@@ -592,36 +588,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         "Still installing dependencies. Tap $retryLabel again when it says \"Dependencies installed\"."
 
     /**
-     * Acts on a missing module found while collecting tests in [root]; false when there is nothing to say beyond "failed".
-     * Only the module itself being in the project (a file or package there) skips the install: pip names and import
-     * names differ (yaml and PyYAML), so the test file's name is used only to choose the message afterwards.
-     * One install runs per project and module; the key is released when the module still isn't installed, and an
-     * installed key is tried again once requirements.txt changes. A tap during the install is told to wait.
-     */
-    private fun recoverTestImport(error: CollectionImportError, root: File, label: String): Boolean {
-        TestRecovery.ownPath(root, error.module)?.let {
-            notify(TestRecovery.ownFileMessage(error.module, it))
-            return true
-        }
-        val requirements = File(root, "requirements.txt")
-        if (!requirements.isFile) {
-            if (!TestRecovery.nameMatchesTest(error.module, error.testPath)) return false
-            notify(TestRecovery.stillMissingMessage(error.module, error.testPath, label))
-            return true
-        }
-        val key = "${root.path}:${error.module}"
-        val stamp = TestRecovery.requirementsStamp(requirements)
-        when (testInstalls.claim(key, stamp)) {
-            TestRecovery.Claim.CLAIMED ->
-                installRequirements(label, root, error) { installed -> testInstalls.finish(key, stamp, installed) }
-            TestRecovery.Claim.INSTALLING ->
-                notify("Still installing from requirements.txt. Tap $label again when it finishes.")
-            TestRecovery.Claim.INSTALLED -> notify(TestRecovery.installedButFailingMessage(error.module))
-        }
-        return true
-    }
-
-    /**
      * Whether [module] is installed in [root]'s Python: true or false when the check settled it, null when it timed out
      * or failed some other way (so a slow or broken import is never reported as "not installed"). The check looks the
      * package up without importing it. A name that isn't a plain dotted identifier is never put in a command.
@@ -643,68 +609,32 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     /**
-     * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
-     * [missing], when known, is checked after a successful install: pip can succeed without installing it when
-     * requirements.txt doesn't list it. [onFinished] runs exactly once, last, whatever the outcome, with true only when
-     * the install succeeded and the module is now installed (false when not started, failed, cancelled, or not provided).
+     * Installs requirements.txt after a Run failed on a missing package, in [failedRoot] (the current project when
+     * unknown); [retryLabel] names the button to tap again. A tap while an install runs is told to wait.
      */
-    private fun installRequirements(
-        retryLabel: String = "Run",
-        failedRoot: File? = null,
-        missing: CollectionImportError? = null,
-        onFinished: (installed: Boolean) -> Unit = {},
-    ) {
-        val cmd = commandService ?: return onFinished(false)
-        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return onFinished(false)
-        if (!File(root, "requirements.txt").exists()) {
-            onFinished(false)
-            notify("$retryLabel failed: a package is missing and no requirements.txt.")
-            return
-        }
-        if (requirementsInstall.get()?.job?.isActive == true) {
-            onFinished(false)
-            notify(stillInstallingMessage(retryLabel))
-            return
-        }
-        val startedAt = System.nanoTime()
-        // onFinished runs exactly once: from the body's finally, or from the completion handler below when the job
-        // is cancelled before its body starts (the guard below lost, or the scope ended), so a key is never left installing.
-        val finished = AtomicBoolean(false)
-        val finish = { installed: Boolean -> if (finished.compareAndSet(false, true)) onFinished(installed) }
-        val job = scope.launch(start = CoroutineStart.LAZY) {
-            var installed = false
-            try {
-                when (val result = pipInstallRequirements(cmd, root)) {
-                    is CommandResult.Success -> {
-                        val found = if (missing == null) true else moduleInstalled(cmd, root, missing.module)
-                        if (found == false && missing != null) {
-                            notify(TestRecovery.stillMissingMessage(missing.module, missing.testPath, retryLabel))
-                        } else {
-                            // An unsettled check (null) is not recorded as installed, so a later tap can try again.
-                            installed = found == true
-                            // A tap that passed while pip was unpacking needs no "tap again".
-                            val passedMeanwhile = lastSuccessAt[successKey(retryLabel, root)]?.let { it - startedAt > 0 } ?: false
-                            if (!passedMeanwhile) notify("Dependencies installed. Tap $retryLabel again.")
-                        }
-                    }
-                    is CommandResult.Failure -> {
-                        Log.e(TAG, "Recovery install failed (exit ${result.exitCode}): ${result.error} ${result.stderr.take(2000)}")
-                        notify(TestRecovery.installFailureMessage(result.exitCode, result.error, result.stderr, retryLabel))
-                    }
-                    is CommandResult.Cancelled, null -> Unit
-                }
-            } finally {
-                finish(installed)
+    private fun installRequirements(retryLabel: String, failedRoot: File?) {
+        if (commandService == null) return
+        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return
+        if (requirementsInstall.get()?.job?.isActive == true) return notify(stillInstallingMessage(retryLabel))
+        testImport.installRequirements(root, retryLabel)
+    }
+
+    /**
+     * Runs the requirements.txt install for [TestImportRecovery] and reports how it ended. It is recorded as the
+     * running install for [root], so a Terminal run in that project and another Run install wait for it; pipLock
+     * keeps two installs from writing site-packages at once.
+     */
+    private suspend fun installOutcome(root: File): InstallOutcome {
+        val cmd = commandService ?: return InstallOutcome.Cancelled
+        requirementsInstall.set(RequirementsInstall(root, currentCoroutineContext().job))
+        return when (val result = pipInstallRequirements(cmd, root)) {
+            is CommandResult.Success -> InstallOutcome.Success
+            is CommandResult.Failure -> {
+                Log.e(TAG, "Recovery install failed (exit ${result.exitCode}): ${result.error} ${result.stderr.take(2000)}")
+                InstallOutcome.Failure(result.exitCode, result.error, result.stderr)
             }
+            is CommandResult.Cancelled, null -> InstallOutcome.Cancelled
         }
-        job.invokeOnCompletion { finish(false) }
-        val previous = requirementsInstall.get()
-        if (previous?.job?.isActive == true || !requirementsInstall.compareAndSet(previous, RequirementsInstall(root, job))) {
-            job.cancel()
-            return
-        }
-        notify("Missing dependencies — installing from requirements.txt…")
-        job.start()
     }
 
     private fun syncRequirementsOnce() {

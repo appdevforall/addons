@@ -41,17 +41,52 @@ internal object TestRecovery {
             MISSING_MODULE.find(section)?.let { CollectionImportError(it.groupValues[1], header.groupValues[1]) }
         }
 
+    /** Where a missing module stands against the student's project, found the way Python looks for it. */
+    sealed class Resolution {
+        /** The whole dotted path exists ([path] is a file, or a folder ending in `/`). The import still fails, so the problem is inside it. */
+        class Own(val path: String) : Resolution()
+
+        /** The first parts exist in the project, but [path] (the next part) doesn't. */
+        class MissingPart(val path: String) : Resolution()
+
+        /** The module is only under `src/`, where plain pytest can't see it. */
+        class InSrc(val top: String) : Resolution()
+
+        /** Nothing in the project matches, so it may be a pip package. */
+        object NotInProject : Resolution()
+    }
+
     /**
-     * The path of the student's own module when the project itself provides [module]: `<name>.py` or a `<name>` folder
-     * holding `__init__.py`, in the project folder or its `src` folder (as a path relative to [root]). Null when
-     * the project doesn't provide it, which includes a renamed file that no longer exists. Only the top-level name
-     * is looked at.
+     * Walks the dotted [module] from the project folder: each part is a folder (with or without `__init__.py`, so a
+     * namespace folder counts) or, for the last part or a plain module, `<part>.py`. If the project folder has no match
+     * but `src/` does, the answer is [Resolution.InSrc].
      */
-    fun ownPath(root: File, module: String): String? {
-        val top = module.substringBefore('.')
-        for ((dir, prefix) in listOf(root to "", File(root, "src") to "src/")) {
-            if (File(dir, "$top.py").isFile) return "$prefix$top.py"
-            if (File(dir, "$top/__init__.py").isFile) return "$prefix$top/"
+    fun resolve(root: File, module: String): Resolution {
+        val parts = module.split('.')
+        val atRoot = walk(root, "", parts)
+        if (atRoot != null) return atRoot
+        if (walk(File(root, "src"), "src/", parts) != null) return Resolution.InSrc(parts.first())
+        return Resolution.NotInProject
+    }
+
+    private fun walk(base: File, prefix: String, parts: List<String>): Resolution? {
+        var dir = base
+        var rel = prefix
+        for ((i, part) in parts.withIndex()) {
+            val folder = File(dir, part)
+            val file = File(dir, "$part.py")
+            val last = i == parts.lastIndex
+            when {
+                last && file.isFile -> return Resolution.Own("$rel$part.py")
+                last && folder.isDirectory -> return Resolution.Own("$rel$part/")
+                !last && folder.isDirectory -> {
+                    dir = folder
+                    rel = "$rel$part/"
+                }
+                !last && file.isFile -> return Resolution.Own("$rel$part.py")
+                i == 0 -> return null
+                else -> return Resolution.MissingPart("$rel$part.py")
+            }
         }
         return null
     }
@@ -73,9 +108,17 @@ internal object TestRecovery {
         }
     }
 
-    /** The message when the project has the module's file but Python still can't import it. */
+    /** The message when the module's whole path exists in the project but Python still can't import it. */
     fun ownFileMessage(module: String, path: String): String =
-        "Can't import ${module.substringBefore('.')}, though $path exists. Check that file for the error shown above."
+        "Can't import $module: $path exists, but the error is inside it. See the message above."
+
+    fun missingPartMessage(module: String, path: String): String = "Can't import $module: $path is missing."
+
+    fun inSrcMessage(top: String): String =
+        "Can't import $top: it is in src/, where tests can't see it. Move it into the project folder."
+
+    fun noRequirementsMessage(module: String): String =
+        "Can't import ${module.substringBefore('.')}. Add it to requirements.txt, then tap Run tests again."
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =
@@ -84,7 +127,8 @@ internal object TestRecovery {
     /** Shell that prints why pytest found nothing to run (exit code 5). Skips the folders pytest skips. */
     fun noTestsShell(): String =
         "if [ -n \"\$(find . -type d \\( -name venv -o -name .venv -o -name build -o -name dist " +
-            "-o -name node_modules -o -name '.?*' \\) -prune -o -type f " +
+            "-o -name node_modules -o -name '*.egg' -o -name CVS -o -name '.?*' " +
+            "-o -exec sh -c 'test -e \"\$1/pyvenv.cfg\"' _ {} \\; \\) -prune -o -type f " +
             "\\( -name 'test_*.py' -o -name '*_test.py' \\) -print | head -n 1)\" ]; then " +
             "echo 'pytest found no tests to run. Start each test function name with test_, then tap Run tests again. " +
             "If they already do, a pytest setting may be hiding them.'; " +
@@ -117,8 +161,13 @@ internal object TestRecovery {
         }
     }
 
-    /** A cheap change marker for requirements.txt; empty when there is none. */
-    fun requirementsStamp(file: File): String = if (file.isFile) "${file.lastModified()}:${file.length()}" else ""
+    /** A content hash of requirements.txt, so an edit that keeps the size and time still counts; empty when there is none. */
+    fun requirementsStamp(file: File): String =
+        if (file.isFile) {
+            java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        } else {
+            ""
+        }
 
     /** Shell command that exits 0 when [module]'s top-level package is installed and [PROBE_NOT_FOUND] when it is not. Never imports it. */
     fun moduleCheckScript(root: File, module: String, singleQuote: (String) -> String): String {
