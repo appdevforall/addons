@@ -620,7 +620,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val APT_OPTS =
             "-q -y -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
 
-        // POSIX sh. The two repair steps never stop the chain; update and install decide the outcome.
+        // POSIX sh. The two repair steps never stop the chain; -f install has --no-remove so that mending
+        // broken dependencies never removes the student's other packages (it stops instead, and the
+        // install step reports); update and install decide the outcome.
         // A stopped install kills only its shell, so first wait (up to 60 x 5 s) for any apt or dpkg
         // it left running, found by name in /proc since pgrep may be missing; then the lock retries report.
         // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
@@ -648,7 +650,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "  esac\n" +
                 "done\n" +
                 "printf '%s\\n' \"\$out\" >&2\n" +
-                "apt-get $APT_OPTS -f install || true\n"
+                "apt-get $APT_OPTS --no-remove -f install || true\n"
 
         // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
         // that is down or a repo the student added, gave a warning. A real outage still fails the install
