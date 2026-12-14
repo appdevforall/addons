@@ -94,12 +94,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
-    /** When each action label last passed (System.nanoTime), so an install that ends after a passing run stays quiet. */
+    /** When each action last passed in each project (System.nanoTime, key from [successKey]), so an install that ends after a passing run stays quiet. */
     private val lastSuccessAt = ConcurrentHashMap<String, Long>()
 
     private val testInstalls = TestRecovery.InstallTracker()
 
-    /** The project each running action started in, by action id; read when the action ends. */
+    /**
+     * The project each running action started in, by action id; read and removed when the action ends. Two overlapping
+     * runs of the same action share one entry (the later start wins); the host runs one at a time, so that is accepted.
+     */
     private val startedRoots = ConcurrentHashMap<String, File>()
 
     /**
@@ -340,7 +343,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // In the Terminal mode the build action only echoes a line; runInTerminal handles the real run.
         if (terminalService != null && isRunAction(actionId)) return
         // After that return: in the Terminal mode, a run action's echo passing says nothing about the program.
-        if (result is CommandResult.Success) lastSuccessAt[actionLabel(actionId)] = System.nanoTime()
+        if (result is CommandResult.Success && failedRoot != null) {
+            lastSuccessAt[successKey(actionLabel(actionId), failedRoot)] = System.nanoTime()
+        }
         when (result) {
             is CommandResult.Failure -> {
                 // Only a run that failed because python is missing: "still installing" would hide a real
@@ -358,7 +363,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 if (isRunAction(actionId) &&
                     isMissingDependencyOutput(result.stderr + "\n" + result.stdout, failedRoot)
                 ) {
-                    installRequirements(failedRoot = failedRoot)
+                    installRequirements(actionLabel(actionId), failedRoot)
                 } else if (testFailure != null && failedRoot != null && recoverTestImport(testFailure, failedRoot, actionLabel(actionId))) {
                     // Handled: an install started, or the student was told what to check.
                 } else {
@@ -372,6 +377,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private fun actionLabel(actionId: String): String = ACTION_LABELS[actionId] ?: actionId
+
+    private fun successKey(label: String, root: File): String = "$label|${root.path}"
 
     private fun isRunAction(actionId: String): Boolean =
         actionId == ACTION_RUN_APP || actionId == ACTION_RUN_CURRENT_FILE
@@ -628,6 +635,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 succeeded = result is CommandResult.Success && result.exitCode == 0,
                 exitCode = (result as? CommandResult.Failure)?.exitCode,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (t: Throwable) {
             null
         }
@@ -658,7 +667,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return
         }
         val startedAt = System.nanoTime()
-        // A LAZY job cancelled before start() never runs its body, so onFinished runs once either way.
+        // onFinished runs exactly once: from the body's finally, or from the completion handler below when the job
+        // is cancelled before its body starts (the guard below lost, or the scope ended), so a key is never left installing.
+        val finished = AtomicBoolean(false)
+        val finish = { installed: Boolean -> if (finished.compareAndSet(false, true)) onFinished(installed) }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             var installed = false
             try {
@@ -671,7 +683,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                             // An unsettled check (null) is not recorded as installed, so a later tap can try again.
                             installed = found == true
                             // A tap that passed while pip was unpacking needs no "tap again".
-                            val passedMeanwhile = lastSuccessAt[retryLabel]?.let { it - startedAt > 0 } ?: false
+                            val passedMeanwhile = lastSuccessAt[successKey(retryLabel, root)]?.let { it - startedAt > 0 } ?: false
                             if (!passedMeanwhile) notify("Dependencies installed. Tap $retryLabel again.")
                         }
                     }
@@ -682,13 +694,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     is CommandResult.Cancelled, null -> Unit
                 }
             } finally {
-                onFinished(installed)
+                finish(installed)
             }
         }
+        job.invokeOnCompletion { finish(false) }
         val previous = requirementsInstall.get()
         if (previous?.job?.isActive == true || !requirementsInstall.compareAndSet(previous, RequirementsInstall(root, job))) {
             job.cancel()
-            onFinished(false)
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
