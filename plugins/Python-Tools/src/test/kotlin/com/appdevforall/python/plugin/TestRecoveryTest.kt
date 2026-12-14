@@ -37,30 +37,113 @@ class TestRecoveryTest {
     }
 
     @Test
-    fun existingFileOrFolderIsOwn() {
+    fun fileOrPackageInTheProjectIsOwn() {
         val root = tmp.newFolder()
         File(root, "helpers.py").writeText("")
         File(root, "pkg").mkdir()
+        File(root, "pkg/__init__.py").writeText("")
         File(root, "src").mkdir()
         File(root, "src/lib.py").writeText("")
-        assertTrue(TestRecovery.isOwnModule(root, "helpers", "test_x.py", null))
-        assertTrue(TestRecovery.isOwnModule(root, "pkg.sub", "test_x.py", null))
-        assertTrue(TestRecovery.isOwnModule(root, "lib", "test_x.py", null))
-        assertFalse(TestRecovery.isOwnModule(root, "sympy", "test_x.py", null))
+        assertEquals("helpers.py", TestRecovery.ownPath(root, "helpers"))
+        assertEquals("pkg/", TestRecovery.ownPath(root, "pkg.sub"))
+        assertEquals("src/lib.py", TestRecovery.ownPath(root, "lib"))
     }
 
     @Test
-    fun renamedMainIsOwnWhenTestIsNamedForIt() {
+    fun aFolderWithoutInitIsNotOwn() {
         val root = tmp.newFolder()
-        assertTrue(TestRecovery.isOwnModule(root, "main", "test_main.py", "flask\n"))
-        assertTrue(TestRecovery.isOwnModule(root, "main", "tests/main_test.py", null))
+        File(root, "pkg").mkdir()
+        assertNull(TestRecovery.ownPath(root, "pkg"))
     }
 
     @Test
-    fun listedPackageIsNotOwnEvenWhenTestIsNamedForIt() {
+    fun aMissingFileIsNotOwnSoTheInstallStillRuns() {
         val root = tmp.newFolder()
-        assertFalse(TestRecovery.isOwnModule(root, "sympy", "test_sympy.py", "# math\nSymPy==1.12\n"))
-        assertFalse(TestRecovery.isOwnModule(root, "my_pkg", "test_my_pkg.py", "my-pkg>=1\n"))
+        // A renamed main.py, and pip packages whose import name differs from their pip name: none is decided by name.
+        for (module in listOf("main", "yaml", "sklearn", "PIL", "cv2", "bs4", "dotenv", "dateutil")) {
+            assertNull(module, TestRecovery.ownPath(root, module))
+        }
+    }
+
+    @Test
+    fun ownFileMessageNamesThePathThatExists() {
+        val msg = TestRecovery.ownFileMessage("main", "src/main.py")
+        assertTrue(msg, msg.contains("src/main.py"))
+        assertFalse(msg, msg.contains("project folder"))
+    }
+
+    @Test
+    fun renamedMainGetsBothCausesAfterTheInstall() {
+        val msg = TestRecovery.stillMissingMessage("main", "test_main.py", "Run tests")
+        assertEquals("Can't import main. If main is your own file, check its name; if it's a package, add it to requirements.txt.", msg)
+    }
+
+    @Test
+    fun testRequestsWithoutTheRequirementIsNotOnlyYourOwnFile() {
+        val msg = TestRecovery.stillMissingMessage("requests", "tests/test_requests.py", "Run tests")
+        assertTrue(msg, msg.contains("if it's a package, add it to requirements.txt"))
+    }
+
+    @Test
+    fun otherTestNamesKeepTheNotListedMessage() {
+        assertEquals(
+            "requirements.txt doesn't install sympy. Add the package that provides it, then tap Run tests again.",
+            TestRecovery.stillMissingMessage("sympy", "test_x.py", "Run tests"),
+        )
+    }
+
+    @Test
+    fun installTrackerRunsOneInstallPerKey() {
+        val t = TestRecovery.InstallTracker()
+        assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "1"))
+        assertEquals(TestRecovery.Claim.INSTALLING, t.claim("k", "1"))
+        t.finish("k", "1", installed = true)
+        assertEquals(TestRecovery.Claim.INSTALLED, t.claim("k", "1"))
+    }
+
+    @Test
+    fun installedKeyRetriesWhenRequirementsChange() {
+        val t = TestRecovery.InstallTracker()
+        t.claim("k", "1")
+        t.finish("k", "1", installed = true)
+        assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "2"))
+        assertEquals(TestRecovery.Claim.INSTALLING, t.claim("k", "2"))
+    }
+
+    @Test
+    fun notInstalledReleasesTheKey() {
+        val t = TestRecovery.InstallTracker()
+        t.claim("k", "1")
+        t.finish("k", "1", installed = false)
+        assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "1"))
+    }
+
+    @Test
+    fun requirementsStampChangesWithTheFile() {
+        val f = tmp.newFile("requirements.txt")
+        f.writeText("a\n")
+        val before = TestRecovery.requirementsStamp(f)
+        f.writeText("a\nb\n")
+        assertFalse(before == TestRecovery.requirementsStamp(f))
+        assertEquals("", TestRecovery.requirementsStamp(File(tmp.root, "none.txt")))
+    }
+
+    private fun noTestsOutput(root: File): String {
+        val p = ProcessBuilder("sh", "-c", TestRecovery.noTestsShell()).directory(root).redirectErrorStream(true).start()
+        return p.inputStream.bufferedReader().readText().also { p.waitFor() }
+    }
+
+    @Test
+    fun noTestsMessageIgnoresTestFilesInFoldersPytestSkips() {
+        val root = tmp.newFolder()
+        for (dir in listOf("venv", ".venv", "build", "dist", "node_modules", ".git/x")) {
+            File(root, dir).mkdirs()
+            File(root, "$dir/test_lib.py").writeText("")
+        }
+        assertTrue(noTestsOutput(root).startsWith("No tests yet."))
+        File(root, "tests").mkdir()
+        File(root, "tests/test_app.py").writeText("")
+        assertTrue(noTestsOutput(root).startsWith("pytest found no tests to run."))
     }
 
     @Test
