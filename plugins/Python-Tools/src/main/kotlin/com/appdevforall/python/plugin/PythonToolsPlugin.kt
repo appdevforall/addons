@@ -97,6 +97,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private val testInstallsTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val testInstallsRunning: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** The project each running action started in, by action id; read when the action ends. */
+    private val startedRoots = ConcurrentHashMap<String, File>()
+
     /**
      * Held around the requirements.txt installs and the bundled-package install this plugin starts, so two never
      * write the same site-packages at once. The `pip install pytest` in the Run tests build action and the Install
@@ -282,9 +285,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     override fun onActionStarted(actionId: String) {
         Log.i(TAG, "Action started: $actionId")
+        // The project the run belongs to, taken now: the student can open another project before it ends.
+        val root = projectService?.getCurrentProject()?.rootDir
+        if (root != null) startedRoots[actionId] = root else startedRoots.remove(actionId)
         if (terminalService == null) return
         // The host calls this on the main thread, so every file check runs off it, in a coroutine.
-        val root = projectService?.getCurrentProject()?.rootDir
         when (actionId) {
             // The build action already said the program runs in the Terminal, so say why nothing does.
             ACTION_RUN_APP -> if (root == null) {
@@ -332,6 +337,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Cancelled -> "stopped"
         }
         Log.i(TAG, "Action $actionId $status")
+        // The project the run started in, so the recovery install runs there even if another project opened meanwhile.
+        // Taken before the Terminal-mode return below, so a run action's entry never stays behind.
+        val failedRoot = startedRoots.remove(actionId) ?: projectService?.getCurrentProject()?.rootDir
         // In the Terminal mode the build action only echoes a line; runInTerminal handles the real run.
         if (terminalService != null && isRunAction(actionId)) return
         when (result) {
@@ -346,14 +354,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     notify(InstallDiagnostics.Messages.STILL_INSTALLING)
                     return
                 }
-                // Captured at the failure so the recovery install runs in this project even if another opens meanwhile.
-                val failedRoot = projectService?.getCurrentProject()?.rootDir
                 val testFailure =
                     if (actionId == ACTION_TEST) testCollectionImportFailure(result, failedRoot) else null
                 if (isRunAction(actionId) &&
-                    isMissingDependencyOutput(result.stderr + "\n" + result.stdout, projectService?.getCurrentProject()?.rootDir)
+                    isMissingDependencyOutput(result.stderr + "\n" + result.stdout, failedRoot)
                 ) {
-                    installRequirements()
+                    installRequirements(failedRoot = failedRoot)
                 } else if (testFailure?.ownModule == true) {
                     notify(TestRecovery.ownModuleMessage(testFailure.module))
                 } else if (testFailure != null && testInstallsTried.add(testFailure.key)) {
