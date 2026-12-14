@@ -146,6 +146,16 @@
     through <code>IdeUIService.openPluginScreen()</code>.
   </p>
 
+  <h3>Drawable preview</h3>
+  <p>
+    Opening a PNG, JPEG, WebP, GIF or BMP file from the file tree shows it in the
+    <strong>Drawable Preview</strong> editor tab instead of another app. While a vector
+    drawable XML file is open, a <strong>Preview Drawable</strong> toolbar action draws
+    it in the same tab, including edits that are not saved yet. The tab shows the
+    file on a transparency checkerboard with pinch zoom, and its name and size
+    (pixels for an image, dp for a vector).
+  </p>
+
   <h3>Editor surfaces</h3>
   <table>
     <thead>
@@ -202,6 +212,7 @@
                 <li>editor/dialogs/: one typed dialog per attribute format</li>
                 <li>editor/callers/, editor/initializer/: apply values to real <code>View</code> instances; track applied and available attributes</li>
                 <li><strong>ResourceManagerFragment.kt</strong> plus resource adapters: colors, strings, drawables, fonts</li>
+                <li>drawablepreview/: the Drawable Preview tab, the rules for which files it shows, and the request it shows</li>
                 <li><strong>LayoutEditorDocs.kt</strong>, <strong>PluginDialogContext.kt</strong>: tooltip helper and the dialog context wrapper</li>
               </ul>
             </li>
@@ -218,10 +229,11 @@
       <tr><th>Class</th><th>Role</th><th>Key interfaces</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>LayoutEditorPlugin</code></td><td>Entry point. Contributes the toolbar action and its enable rule, the long-press tooltips, and the build-status listener.</td><td><code>IPlugin</code>, <code>UIExtension</code>, <code>DocumentationExtension</code>, <code>BuildStatusListener</code></td></tr>
+      <tr><td><code>LayoutEditorPlugin</code></td><td>Entry point. Contributes the toolbar actions and their enable rules, the long-press tooltips, the build-status listener, and the Drawable Preview tab.</td><td><code>IPlugin</code>, <code>UIExtension</code>, <code>DocumentationExtension</code>, <code>BuildStatusListener</code>, <code>FileOpenExtension</code>, <code>EditorTabExtension</code></td></tr>
       <tr><td><code>LayoutEditorFragment</code></td><td>The full-screen editor screen: canvas, palette, component tree, toolbar, and navigation drawer.</td><td>extends <code>Fragment</code></td></tr>
       <tr><td><code>DesignEditor</code></td><td>The drag-and-drop canvas. Inflates the layout, adds and removes views, and routes selection to the attribute editors.</td><td>None</td></tr>
       <tr><td><code>ResourceManagerFragment</code></td><td>Browses and edits the project's colors, strings, drawables, and fonts.</td><td>extends <code>Fragment</code></td></tr>
+      <tr><td><code>DrawablePreviewFragment</code></td><td>The Drawable Preview editor tab: one image or vector on a checkerboard, with pinch zoom, its name and size.</td><td>extends <code>Fragment</code></td></tr>
       <tr><td>Attribute dialogs (<code>editor/dialogs</code>)</td><td>Typed editors, one per attribute format (color, dimension, enum, flag, and so on).</td><td>None</td></tr>
       <tr><td><code>LayoutEditorDocs</code> / <code>PluginDialogContext</code></td><td>Serve long-press tooltips, and wrap the plugin context so dialogs have a valid window token.</td><td>None</td></tr>
     </tbody>
@@ -275,7 +287,7 @@
 <section id="integration">
   <h2>4. Integration Points</h2>
   <p>
-    Layout Editor implements four extension interfaces and consumes five host
+    Layout Editor implements six extension interfaces and consumes six host
     services, all through <code>plugin-api</code>.
   </p>
 
@@ -297,6 +309,11 @@
     <code>getHiddenToolbarActionIds()</code> is needed, because the host's built-in
     action was removed when the editor became a plugin.
   </p>
+  <p>
+    It also contributes the Preview Drawable action, whose
+    <code>isVisibleProvider</code> shows it only while the open file is XML with a
+    <code>&lt;vector&gt;</code> root element.
+  </p>
 
   <h3>4.3 Host services consumed</h3>
   <table>
@@ -304,7 +321,8 @@
       <tr><th>Service</th><th>Used for</th></tr>
     </thead>
     <tbody>
-      <tr><td><code>IdeEditorService</code></td><td>Read the current file to decide whether the action is enabled and which layout to open.</td></tr>
+      <tr><td><code>IdeEditorService</code></td><td>Read the current file to decide whether the actions are enabled, which layout to open, and which vector XML to preview.</td></tr>
+      <tr><td><code>IdeEditorTabService</code></td><td>Open and select the Drawable Preview tab.</td></tr>
       <tr><td><code>IdeProjectService</code></td><td>Resolve the current project and its resource directories for the Resource Manager.</td></tr>
       <tr><td><code>IdeBuildService</code></td><td>Subscribe to build status so a failed sync disables the action.</td></tr>
       <tr><td><code>IdeUIService</code></td><td><code>openPluginScreen()</code>: present the editor and its sub-screens full-screen.</td></tr>
@@ -330,7 +348,23 @@
     documentation pages.
   </p>
 
-  <h3>4.6 Permissions</h3>
+  <h3>4.6 Image files (<code>FileOpenExtension</code>)</h3>
+  <p>
+    <code>canHandleFileOpen()</code> claims PNG, JPEG, WebP, GIF and BMP files by
+    extension, and <code>handleFileOpen()</code> shows them in the Drawable Preview
+    tab. Hosts that hand images to another app before asking plugins never call it,
+    so on those hosts images still open the way they did.
+  </p>
+
+  <h3>4.7 Drawable Preview tab (<code>EditorTabExtension</code>)</h3>
+  <p>
+    <code>getMainEditorTabs()</code> declares one closeable, non-persistent tab. The
+    file to show travels through <code>DrawablePreviewState</code>, a process-level
+    holder the tab's fragment observes, because a plugin tab is created from a
+    factory with no arguments. Closing the tab clears it.
+  </p>
+
+  <h3>4.8 Permissions</h3>
   <pre><code>&lt;meta-data android:name="plugin.permissions"
            android:value="filesystem.read,filesystem.write,project.structure" /&gt;</code></pre>
   <p>
