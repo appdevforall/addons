@@ -645,8 +645,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // A stopped install kills only its shell, so first wait (up to 60 x 5 s) for any apt or dpkg
         // it left running, found by name in /proc since pgrep may be missing; then the lock retries report.
         // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
+        // stdin is the IDE's pipe, which never closes, so a config-file prompt would wait forever: read
+        // from /dev/null, and have dpkg keep the existing config files, as APT_OPTS does for apt-get.
         private const val PYTHON_INSTALL_SCRIPT =
             "export DEBIAN_FRONTEND=noninteractive\n" +
+                "exec </dev/null\n" +
                 "w=0\n" +
                 "while cat /proc/[0-9]*/comm 2>/dev/null | grep -qxE 'apt|apt-get|dpkg'; do\n" +
                 "  w=\$((w+1))\n" +
@@ -655,7 +658,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "done\n" +
                 "n=0\n" +
                 "while :; do\n" +
-                "  out=\$(dpkg --configure -a 2>&1) && break\n" +
+                "  out=\$(dpkg --force-confdef --force-confold --configure -a 2>&1) && break\n" +
                 "  case \"\$out\" in\n" +
                 "    *\"locked by another process\"*|*\"Could not get lock\"*)\n" +
                 "      n=\$((n+1))\n" +
