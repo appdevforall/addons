@@ -12,6 +12,7 @@ import org.appdevforall.codeonthego.plugins.aicore.backends.SelectedBackend
 import org.appdevforall.codeonthego.plugins.aicore.logging.AgentTrace
 import org.appdevforall.codeonthego.plugins.aicore.logging.LOG_PREFIX
 import org.appdevforall.codeonthego.plugins.aicore.managers.ChatStorageManager
+import org.appdevforall.codeonthego.plugins.aicore.managers.CustomInstructionsStore
 import org.appdevforall.codeonthego.plugins.aicore.managers.ProjectKey
 import org.appdevforall.codeonthego.plugins.aicore.models.AgentState
 import org.appdevforall.codeonthego.plugins.aicore.models.ChatMessage
@@ -253,7 +254,7 @@ class ChatViewModel(
         config = sharedPromptConfig,
         ideContext = IdeContextReader(getContext),
         backend = backendPrompts,
-        session = { SessionContext.current() },
+        session = ::currentSession,
         terminalTool = RESPOND_TOOL,
         toolCallSyntax = TOOL_CALL_SYNTAX,
     )
@@ -1419,14 +1420,15 @@ class ChatViewModel(
         val started = System.currentTimeMillis()
         val response = try {
             val prompts = sharedPromptConfig.config()
+            val session = currentSession()
             val config = LlmInferenceService.LlmConfig(currentBackendId).apply {
                 temperature = AnswerReview.TEMPERATURE
                 maxTokens = replyTokenCap()
-                systemPrompt = AnswerReview.systemPrompt(prompts, SessionContext.current().currentTime)
+                systemPrompt = AnswerReview.systemPrompt(prompts, session)
             }
             withTimeoutOrNull(AnswerReview.TIMEOUT_MS) {
                 llmService.generateCompletion(
-                    AnswerReview.prompt(prompts, request, evidence, draft.displayText),
+                    AnswerReview.prompt(prompts, request, session.customInstructions, evidence, draft.displayText),
                     config,
                 ).await()
             }
@@ -2072,6 +2074,17 @@ class ChatViewModel(
      */
     private fun logDebug(message: String) {
         getContext()?.logger?.debug("$TAG: $message")
+    }
+
+    /**
+     * Reads the run's own facts now: the clock, and the custom instructions as last saved in AI
+     * Settings, so an edit there applies from the next message on.
+     */
+    private fun currentSession(): SessionContext {
+        val instructions = getContext()
+            ?.let { CustomInstructionsStore.forPrompt(CustomInstructionsStore.preferences(it)) }
+            .orEmpty()
+        return SessionContext.current().copy(customInstructions = instructions)
     }
 
     /**

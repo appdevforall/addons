@@ -1,5 +1,6 @@
 package org.appdevforall.codeonthego.plugins.aicore.viewmodel
 
+import org.appdevforall.codeonthego.plugins.aicore.prompt.SessionContext
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.shippedConfig
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.shippedWith
 import org.junit.Assert.assertEquals
@@ -26,15 +27,33 @@ class AnswerReviewTest {
 
     @Test
     fun givenTheShippedConfig_whenBuildingTheSystemPrompt_thenItCarriesTheDateAndTheEndMarker() {
-        val prompt = AnswerReview.systemPrompt(shippedConfig, "Tuesday, 29 September 2026, 10:00 (UTC, UTC+00:00)")
+        val prompt = AnswerReview.systemPrompt(shippedConfig, SESSION)
 
         assertTrue(prompt.contains("Today is Tuesday, 29 September 2026"))
         assertTrue(prompt.endsWith("a line holding only ${AnswerReview.END_MARKER}."))
     }
 
     @Test
+    fun givenCustomInstructions_whenBuildingTheReview_thenTheCorrectedAnswerIsHeldToThem() {
+        // The review rewrites the answer the user reads, so it must not undo how they asked to be answered.
+        val typed = "Explain things simply.\nReply in {{LANGUAGE}}"
+        val prompt = AnswerReview.systemPrompt(shippedConfig, SESSION.copy(customInstructions = typed))
+        val turn = AnswerReview.prompt(shippedConfig, "q", typed, "", draft)
+
+        assertTrue(prompt.contains("INSTRUCTIONS"))
+        assertTrue(prompt.endsWith("a line holding only ${AnswerReview.END_MARKER}."))
+        assertTrue(turn.contains("REQUEST:\nq\n\nINSTRUCTIONS:\n$typed\n\nEVIDENCE:"))
+    }
+
+    @Test
+    fun givenNoCustomInstructions_whenBuildingTheReview_thenNoneAreMentioned() {
+        assertFalse(AnswerReview.systemPrompt(shippedConfig, SESSION).contains("INSTRUCTIONS"))
+        assertFalse(AnswerReview.prompt(shippedConfig, "q", "", "", draft).contains("INSTRUCTIONS"))
+    }
+
+    @Test
     fun givenEvidence_whenBuildingTheTurn_thenRequestEvidenceAndDraftAreSentVerbatim() {
-        val turn = AnswerReview.prompt(shippedConfig, "Review {{this}}", "✓ web_search(query=q)\nKtor 3.6.0", draft)
+        val turn = AnswerReview.prompt(shippedConfig, "Review {{this}}", "", "✓ web_search(query=q)\nKtor 3.6.0", draft)
 
         assertEquals(
             "REQUEST:\nReview {{this}}\n\nEVIDENCE:\n✓ web_search(query=q)\nKtor 3.6.0\n\nDRAFT:\n$draft",
@@ -44,7 +63,7 @@ class AnswerReviewTest {
 
     @Test
     fun givenNoEvidence_whenBuildingTheTurn_thenTheReviewIsToldNothingWasChecked() {
-        val turn = AnswerReview.prompt(shippedConfig, "q", "  ", draft)
+        val turn = AnswerReview.prompt(shippedConfig, "q", "", "  ", draft)
 
         assertTrue(turn.contains("EVIDENCE:\nNone. No tool ran"))
     }
@@ -72,5 +91,9 @@ class AnswerReviewTest {
         val config = shippedWith("layout.yml") { it.replace("{{DRAFT}}", "{{DRAFTT}}") }
 
         assertEquals(listOf("layout.yml: layout.answer_review: unknown name {{DRAFTT}}"), AnswerReview.problems(config))
+    }
+
+    private companion object {
+        val SESSION = SessionContext("Tuesday, 29 September 2026, 10:00 (UTC, UTC+00:00)")
     }
 }

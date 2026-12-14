@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.Spinner
@@ -14,11 +15,13 @@ import android.widget.TextView
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
+import com.google.android.material.textfield.TextInputLayout
 import org.appdevforall.codeonthego.plugins.aicore.plugin.AiCorePlugin
 import org.appdevforall.codeonthego.plugins.aicore.R
 import org.appdevforall.codeonthego.plugins.aicore.backends.BackendFragmentFactory
 import org.appdevforall.codeonthego.plugins.aicore.backends.BackendOption
 import org.appdevforall.codeonthego.plugins.aicore.backends.BackendRegistry
+import org.appdevforall.codeonthego.plugins.aicore.managers.CustomInstructionsStore
 import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 
@@ -29,7 +32,8 @@ import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
  *
  * Deliberately knows no backend. It offers whichever backends registered themselves with AI Core
  * and mounts, below the selector, the settings pane the selected backend contributes — so adding a
- * provider means shipping a `.cgp`, not editing this screen.
+ * provider means shipping a `.cgp`, not editing this screen. Below the pane are the custom
+ * instructions, which every chat carries whichever backend runs it.
  */
 class AiSettingsFragment : Fragment() {
 
@@ -37,6 +41,9 @@ class AiSettingsFragment : Fragment() {
     private lateinit var backButton: ImageButton
     private lateinit var backendSpinner: Spinner
     private lateinit var backendPlaceholder: TextView
+    private lateinit var customInstructionsLabel: TextView
+    private lateinit var customInstructionsBox: TextInputLayout
+    private lateinit var customInstructionsInput: EditText
     private var tooltipService: IdeTooltipService? = null
 
     /**
@@ -126,6 +133,7 @@ class AiSettingsFragment : Fragment() {
         initializeViews(view)
         setupToolbar()
         setupBackendSelector(restoring = savedInstanceState != null)
+        setupCustomInstructions(view)
     }
 
     private fun initializeViews(view: View) {
@@ -135,6 +143,9 @@ class AiSettingsFragment : Fragment() {
         // The pane container itself is addressed by id only; its children belong to the child
         // FragmentManager, so nothing here holds a reference that could touch them.
         backendPlaceholder = view.findViewById(R.id.backend_placeholder)
+        customInstructionsLabel = view.findViewById(R.id.custom_instructions_label)
+        customInstructionsBox = view.findViewById(R.id.custom_instructions_box)
+        customInstructionsInput = view.findViewById(R.id.custom_instructions_input)
     }
 
     /**
@@ -153,9 +164,11 @@ class AiSettingsFragment : Fragment() {
     /**
      * Stores the shown backend as the selection if the user configured it here without ever
      * touching the selector; otherwise the screen names a backend nothing else sees as chosen.
+     * Stores the custom instructions too, so the next message carries them.
      */
     override fun onPause() {
         BackendRegistry.adoptIfConfigured(shownBackendId)
+        CustomInstructionsStore.save(agentSettings(), customInstructionsInput.text.toString())
         super.onPause()
     }
 
@@ -199,6 +212,27 @@ class AiSettingsFragment : Fragment() {
         val window = activity?.window ?: return null
         return WindowInsetsControllerCompat(window, window.decorView)
     }
+
+    /**
+     * Fills the custom instructions field with what was saved. Text the framework restores after a
+     * recreation lands later and wins, and onPause has saved it by then anyway.
+     *
+     * The helper line and the counter are set here rather than as `app:` attributes in the layout:
+     * the TextInputLayout is the host's class and reads those by the host's attribute ids.
+     */
+    private fun setupCustomInstructions(view: View) {
+        val res = view.resources
+        customInstructionsBox.helperText = res.getString(R.string.helper_custom_instructions)
+        customInstructionsBox.isCounterEnabled = true
+        customInstructionsBox.counterMaxLength = res.getInteger(R.integer.custom_instructions_max_length)
+        customInstructionsInput.setText(CustomInstructionsStore.typed(agentSettings()))
+        // On the label: a long-press on the field itself is its paste menu.
+        wireTooltip(customInstructionsLabel, AiCorePlugin.TOOLTIP_TAG_SETTINGS_CUSTOM_INSTRUCTIONS)
+    }
+
+    /** The Agent's settings file; this screen only exists while AI Core is active. */
+    private fun agentSettings() =
+        CustomInstructionsStore.preferences(checkNotNull(AiCorePlugin.getContext()) { "AI Core is not active" })
 
     private fun setupToolbar() {
         backButton.setOnClickListener {

@@ -64,6 +64,7 @@ object AgentPromptConfigParser : PromptConfigParser<AgentPromptConfig> {
                         currentTime = text("current_time"),
                         webSearch = text("web_search"),
                         webAccess = text("web_access"),
+                        customInstructions = text("custom_instructions"),
                     )
                 },
                 agentLoop = obj("agent_loop").read {
