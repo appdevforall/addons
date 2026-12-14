@@ -71,12 +71,12 @@ fail, names them. They run on a computer's Java, not on Android:
   `processDebugResources` with `Syntax error: word unexpected (expecting ")")`. CodeOnTheGo
   supplies its own `aapt2` to builds it starts, but not to a terminal, so pass it to Gradle:
 
-      sh ./gradlew testDebugUnitTest -Pandroid.aapt2FromMavenOverride=/data/data/com.itsaky.androidide/files/home/android-sdk/build-tools/36.0.0/aapt2
+      sh ./gradlew testDebugUnitTest -Pandroid.aapt2FromMavenOverride=/data/data/org.appdevforall.codeonthego/files/home/android-sdk/build-tools/36.0.0/aapt2
 
   That's where CodeOnTheGo keeps it, with build tools 36.0.0. If a different version of
   CodeOnTheGo keeps it elsewhere, find it with
 
-      find /data/data/com.itsaky.androidide/files -name aapt2 -type f 2>/dev/null | grep -v transforms
+      find /data/data/org.appdevforall.codeonthego/files -name aapt2 -type f 2>/dev/null | grep -v transforms
 
   and check a copy with `<path> version`, which should print `Android Asset Packaging Tool (aapt) 2.…`.
 

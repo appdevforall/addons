@@ -2,13 +2,13 @@ package com.appdevforall.pair.plugin.domain
 
 import com.appdevforall.pair.plugin.data.EditOp
 import com.appdevforall.pair.plugin.data.ProtocolMessage
-import com.itsaky.androidide.eventbus.events.editor.ChangeType
-import com.itsaky.androidide.eventbus.events.editor.DocumentChangeEvent
-import com.itsaky.androidide.eventbus.events.editor.DocumentCloseEvent
-import com.itsaky.androidide.eventbus.events.editor.DocumentOpenEvent
-import com.itsaky.androidide.eventbus.events.editor.DocumentSelectedEvent
+import org.appdevforall.codeonthego.eventbus.events.editor.ChangeType
+import org.appdevforall.codeonthego.eventbus.events.editor.DocumentChangeEvent
+import org.appdevforall.codeonthego.eventbus.events.editor.DocumentCloseEvent
+import org.appdevforall.codeonthego.eventbus.events.editor.DocumentOpenEvent
+import org.appdevforall.codeonthego.eventbus.events.editor.DocumentSelectedEvent
 import com.appdevforall.pair.plugin.util.PairLog
-import com.itsaky.androidide.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
 import org.greenrobot.eventbus.EventBus
 import org.greenrobot.eventbus.Subscribe
 import org.greenrobot.eventbus.ThreadMode
