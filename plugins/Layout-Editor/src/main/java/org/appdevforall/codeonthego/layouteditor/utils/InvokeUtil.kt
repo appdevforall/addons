@@ -63,9 +63,12 @@ object InvokeUtil {
   }
 
   @JvmStatic
-  fun getSuperClassName(clazz: String): String? {
+  fun getSuperClassName(clazz: String): String? = loadClass(clazz)?.superclass?.name
+
+  @JvmStatic
+  fun loadClass(clazz: String): Class<*>? {
     return try {
-      Class.forName(clazz).superclass.name
+      Class.forName(clazz)
     } catch (e: ClassNotFoundException) {
       null
     }

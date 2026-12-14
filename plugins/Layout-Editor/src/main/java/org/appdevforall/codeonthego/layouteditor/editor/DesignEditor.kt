@@ -647,7 +647,7 @@ class DesignEditor : LinearLayout {
 
 		view.handleLongClicksAndDrag(
 			onLongPress = { view ->
-				view.javaClass.superclass?.name?.let { LayoutEditorDocs.showWidget(view, it) }
+				LayoutEditorDocs.showWidget(view, view.javaClass)
 			},
 			onDrop = { child, x, y ->
 				positionAtDrop(child, x, y, viewAttributeMap)
@@ -757,7 +757,7 @@ class DesignEditor : LinearLayout {
 		}
 
 		binding.viewLayout.setOnLongClickListener {
-			target.javaClass.superclass?.name?.let { name -> LayoutEditorDocs.showWidget(it, name) }
+			LayoutEditorDocs.showWidget(it, target.javaClass)
 			true
 		}
 
