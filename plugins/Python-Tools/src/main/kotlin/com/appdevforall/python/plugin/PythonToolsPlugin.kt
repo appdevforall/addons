@@ -71,6 +71,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
     private val testInstallsTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val testInstallsRunning: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /**
      * Held around the requirements.txt installs and the bundled-package install this plugin starts, so two never
@@ -234,12 +235,19 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 if (isRunAction(actionId) && isMissingDependencyFailure(result)) {
                     installRequirements()
                 } else if (testFailure != null && testInstallsTried.add(testFailure.key)) {
-                    // Marked before the install so a second tap can't start another; unmarked if it fails, so it can retry.
-                    installRequirements(actionLabel(actionId), failedRoot, testFailure.module) {
+                    // Marked before the install so a second tap can't start another; unmarked if the module still
+                    // isn't installed afterwards, so a later tap retries (after the user edits requirements.txt).
+                    testInstallsRunning.add(testFailure.key)
+                    installRequirements(
+                        actionLabel(actionId),
+                        failedRoot,
+                        testFailure.module,
+                        onDone = { testInstallsRunning.remove(testFailure.key) },
+                    ) {
                         testInstallsTried.remove(testFailure.key)
                     }
-                } else if (testFailure != null) {
-                    notify(notListedMessage(testFailure.module, actionLabel(actionId)))
+                } else if (testFailure != null && testFailure.key in testInstallsRunning) {
+                    notify("Still installing from requirements.txt. Tap ${actionLabel(actionId)} again when it finishes.")
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -265,8 +273,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     /**
      * The missing module and its once-per-module key when pytest stopped while collecting a test file because a module
      * is missing and the project has a requirements.txt, or null otherwise. A failing test that only mentions ImportError doesn't count.
-     * The caller records the key in [testInstallsTried] and removes it if the install fails, so each module gets at
-     * most one successful install and a module that requirements.txt doesn't provide can't make Run tests loop.
+     * The caller records the key in [testInstallsTried] and removes it when the module still isn't installed after the
+     * install (not started, failed, or not provided by requirements.txt), so each module gets at most one successful
+     * install and a later tap retries only a module that is still missing. A tap during the install is told to wait.
      */
     private fun testCollectionImportFailure(result: CommandResult.Failure, root: File?): TestImportFailure? {
         // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
@@ -282,7 +291,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private class TestImportFailure(val module: String, val key: String)
 
     private fun notListedMessage(module: String, retryLabel: String): String =
-        "$module isn't in requirements.txt. Add it, then tap $retryLabel again."
+        "requirements.txt doesn't install $module. Add the package that provides it, then tap $retryLabel again."
 
     /** True when `import <module>` works in [root]. A name that isn't a plain dotted identifier is never put in a command. */
     private suspend fun moduleImports(cmd: IdeCommandService, root: File, module: String): Boolean =
@@ -300,35 +309,42 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
      * [missingModule], when known, is checked after a successful install: pip can succeed without installing it when
      * requirements.txt doesn't list it. [onNotInstalled] runs when the module isn't installed afterwards (not
-     * started, failed, cancelled, or still not importable).
+     * started, failed, cancelled, or still not importable). [onDone] runs last, whatever the outcome.
      */
     private fun installRequirements(
         retryLabel: String = "Run",
         failedRoot: File? = null,
         missingModule: String? = null,
+        onDone: () -> Unit = {},
         onNotInstalled: () -> Unit = {},
     ) {
-        val cmd = commandService ?: return onNotInstalled()
-        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return onNotInstalled()
+        val cmd = commandService ?: return onNotInstalled().also { onDone() }
+        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir
+            ?: return onNotInstalled().also { onDone() }
         if (!File(root, "requirements.txt").exists()) {
             onNotInstalled()
+            onDone()
             notify("$retryLabel failed: a dependency is missing and no requirements.txt was found.")
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
         scope.launch {
-            val result = pipInstallRequirements(cmd, root)
-            if (result !is CommandResult.Success) onNotInstalled()
-            when (result) {
-                is CommandResult.Success ->
-                    if (missingModule == null || moduleImports(cmd, root, missingModule)) {
-                        notify("Dependencies installed. Tap $retryLabel again.")
-                    } else {
-                        onNotInstalled()
-                        notify(notListedMessage(missingModule, retryLabel))
-                    }
-                is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
-                is CommandResult.Cancelled, null -> Unit
+            try {
+                val result = pipInstallRequirements(cmd, root)
+                if (result !is CommandResult.Success) onNotInstalled()
+                when (result) {
+                    is CommandResult.Success ->
+                        if (missingModule == null || moduleImports(cmd, root, missingModule)) {
+                            notify("Dependencies installed. Tap $retryLabel again.")
+                        } else {
+                            onNotInstalled()
+                            notify(notListedMessage(missingModule, retryLabel))
+                        }
+                    is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
+                    is CommandResult.Cancelled, null -> Unit
+                }
+            } finally {
+                onDone()
             }
         }
     }
