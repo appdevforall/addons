@@ -2,9 +2,9 @@ package com.appdevforall.pair.plugin.domain
 
 import com.appdevforall.pair.plugin.data.FileChunkCodec
 import com.appdevforall.pair.plugin.data.ProtocolMessage
-import com.itsaky.androidide.eventbus.events.file.FileCreationEvent
-import com.itsaky.androidide.plugins.PluginLogger
-import com.itsaky.androidide.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.eventbus.events.file.FileCreationEvent
+import org.appdevforall.codeonthego.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

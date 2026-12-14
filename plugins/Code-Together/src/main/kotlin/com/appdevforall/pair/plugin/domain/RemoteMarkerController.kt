@@ -1,6 +1,6 @@
 package com.appdevforall.pair.plugin.domain
 
-import com.itsaky.androidide.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
