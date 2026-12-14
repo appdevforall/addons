@@ -65,14 +65,14 @@ internal object PythonToolsDocumentation {
                 installed yet it is fetched with pip before the tests start, which needs an internet
                 connection. When the project has no tests yet, it says so instead of failing, and when a test
                 file has no test functions it says that. If pytest cannot even load a test file because a module is
-                missing, Run tests first checks whether it is your own file (for example a renamed
-                <code>main.py</code>); if so it says so and installs nothing. Otherwise, when the project has a
-                <code>requirements.txt</code>, the dependencies are installed for you (once per module)
-                and you are asked to tap Run tests again. If the install fails, the message says why, and
-                that you need an internet connection when that is the cause. If the missing module is not in
-                <code>requirements.txt</code>, you are told to add the package that provides it. If you tap Run tests
-                while the install is still running, you are asked to wait. For any other missing-module problem, tap
-                <b>Install requirements</b>.</p>
+                missing, Run tests first checks whether the project has it (a <code>.py</code> file or a package
+                folder); if so it names that file and installs nothing. Otherwise, when the project has a
+                <code>requirements.txt</code>, the dependencies are installed for you (once per module, and again
+                after you edit it) and you are asked to tap Run tests again. If the install fails, the message says
+                why, and that you need an internet connection when that is the cause. If the module is still missing,
+                you are told to add the package that provides it, or to check the file's name when the test file is
+                named for it. If you tap Run tests while the install is still running, you are asked to wait. For
+                any other missing-module problem, tap <b>Install requirements</b>.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
             """.trimIndent(),
             buttons = buttons("run-tests"),

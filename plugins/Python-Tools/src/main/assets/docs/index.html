@@ -94,13 +94,16 @@ takes longer than later ones. pytest runs the functions whose names start with <
 in files named <code>test_*.py</code>. When the project has no tests yet, Run tests says so
 instead of failing; when there is a test file but pytest found no test functions in it, it says that
 instead. If pytest cannot even load a test file because a module is missing, Run tests first checks
-whether the module is your own file (for example <code>main.py</code> after you renamed it). If so it says
-so and installs nothing. Otherwise, when the project has a <code>requirements.txt</code>, the
-dependencies are installed for you (once per module) and you are asked to tap Run tests again. If
-the install fails, the message gives pip's error, and says you need an internet connection when that
-is the cause. If the missing module is not in <code>requirements.txt</code>, you are told to add the
-package that provides it. If you tap Run tests while the install is still running, you are asked to
-wait. For any other missing-module problem, tap <b>Install requirements</b>.</p>
+whether the project itself has it (a <code>.py</code> file, or a folder with <code>__init__.py</code>, in the
+project folder or <code>src</code>). If so it names that file and installs nothing, because the problem is
+in or around that file. Otherwise, when the project has a <code>requirements.txt</code>, the dependencies are
+installed for you (once per module, and again after you edit <code>requirements.txt</code>) and you are asked to
+tap Run tests again. If the install fails, the message gives pip's error, and says you need an internet
+connection when that is the cause. If the module is still missing afterwards, you are told to add the package that
+provides it; when the test file is named for the module (for example <code>test_main.py</code> after you renamed
+<code>main.py</code>), the message also suggests checking your own file's name. If you tap Run tests while the
+install is still running, you are asked to wait. For any other missing-module problem, tap
+<b>Install requirements</b>.</p>
 
 <h2>The project templates</h2>
 <p>Both templates appear on the New Project screen beside the built-in ones:</p>
