@@ -27,7 +27,7 @@
 
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.48" />
+            android:value="26.49" />
 
         <meta-data
             android:name="plugin.permissions"
