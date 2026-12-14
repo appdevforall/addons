@@ -314,7 +314,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         scope.launch {
             installJob?.join()
             if (!File(root, "requirements.txt").exists()) return@launch
-            val result = pipInstallRequirements(cmd) ?: return@launch
+            // Pass the root: the install can wait on pipLock, and the current project may change meanwhile.
+            val result = pipInstallRequirements(cmd, root) ?: return@launch
             when (result) {
                 is CommandResult.Success ->
                     if (result.stdout.contains("Successfully installed")) notify("Project dependencies installed.")
