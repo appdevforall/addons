@@ -349,9 +349,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     isMissingDependencyOutput(result.stderr + "\n" + result.stdout, projectService?.getCurrentProject()?.rootDir)
                 ) {
                     installRequirements()
-                } else if (testFailure != null && testFailure.module !in OWN_MODULES && testInstallsTried.add(testFailure.key)) {
-                    // Marked before the install so a second tap can't start another; unmarked if the install
-                    // didn't finish, so a later tap retries. Editing requirements.txt changes the key, which also retries.
+                } else if (testFailure?.ownModule == true) {
+                    notify(TestRecovery.ownModuleMessage(testFailure.module))
+                } else if (testFailure != null && testInstallsTried.add(testFailure.key)) {
+                    // Marked before the install so a second tap can't start another; unmarked if the module still
+                    // isn't installed afterwards, so a later tap retries (after the user edits requirements.txt).
                     testInstallsRunning.add(testFailure.key)
                     installRequirements(
                         actionLabel(actionId),
@@ -584,15 +586,18 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
         // test's captured output can print text that looks like a collection error, so the code decides.
         if (result.exitCode != PYTEST_INTERRUPTED) return null
-        val output = result.stdout + "\n" + result.stderr
-        val module = collectionErrorSections(output)
-            .firstNotNullOfOrNull { COLLECTION_MISSING_MODULE.find(it)?.groupValues?.get(1) } ?: return null
-        val requirements = File(root ?: return null, "requirements.txt")
-        if (!requirements.isFile) return null
-        return TestImportFailure(module, "${root.path}:$module:${requirements.lastModified()}")
+        val error = TestRecovery.collectionImportError(result.stdout + "\n" + result.stderr) ?: return null
+        if (root == null) return null
+        val requirements = File(root, "requirements.txt").takeIf { it.isFile }
+        // The student's own file (a renamed main.py) is not a pip package: installing can't provide it.
+        if (TestRecovery.isOwnModule(root, error.module, error.testPath, requirements?.readText())) {
+            return TestImportFailure(error.module, "${root.path}:${error.module}", ownModule = true)
+        }
+        if (requirements == null) return null
+        return TestImportFailure(error.module, "${root.path}:${error.module}")
     }
 
-    private class TestImportFailure(val module: String, val key: String)
+    private class TestImportFailure(val module: String, val key: String, val ownModule: Boolean = false)
 
     private fun stillInstallingMessage(retryLabel: String): String =
         "Still installing dependencies. Tap $retryLabel again when it says \"Dependencies installed\"."
@@ -604,15 +609,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     /** True when `import <module>` works in [root]. A name that isn't a plain dotted identifier is never put in a command. */
     private suspend fun moduleImports(cmd: IdeCommandService, root: File, module: String): Boolean =
-        MODULE_NAME.matches(module) &&
+        TestRecovery.isPlainModuleName(module) &&
             probe(cmd, "cd ${singleQuote(root.absolutePath)} && python -c 'import $module'")
-
-    /** The text of each pytest "ERROR collecting <path>" section, up to the next section header or summary rule. */
-    private fun collectionErrorSections(output: String): List<String> =
-        COLLECTION_HEADER.findAll(output).map { header ->
-            val rest = output.substring(header.range.last + 1)
-            rest.substring(0, SECTION_END.find(rest)?.range?.first ?: rest.length)
-        }.toList()
 
     /**
      * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
@@ -1112,12 +1110,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // Python 3's message for a name missing from an importable module; group 1 is the module.
         private val CANNOT_IMPORT_NAME = Regex("""cannot import name '[^']+' from '([^']+)'""")
         private const val PYTEST_INTERRUPTED = 2
-        // What the templates' sample tests import: the student's own files, which pip can't supply.
-        private val OWN_MODULES = setOf("main", "app")
-        private val MODULE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")
-        private val COLLECTION_HEADER = Regex("(?m)^_+ ERROR collecting .+ _+$")
-        private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
-        private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
 
         // Static, so it lasts for the IDE launch even if the plugin is activated again.
