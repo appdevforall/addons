@@ -67,8 +67,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     @Volatile
     private var installJob: Job? = null
 
-    // True only while Python itself is being downloaded and installed, that is after the probe found it
-    // missing. It stays false during the probe, so a run failure then is classified as a real failure.
+    // True only while Python is being installed because the probe found python itself missing. It stays
+    // false during the probe, and while an install repairs only pip, so a run failure then is reported.
     @Volatile
     private var pythonInstalling = false
     private var toolbarContainer: WeakReference<ViewGroup>? = null
@@ -441,11 +441,24 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return true
         }
 
-        pythonInstalling = true
+        pythonInstalling = !probe(cmd, "python --version")
         notify("Python not found. Downloading it once (needs internet: about 100 MB to download, 750 MB of free space)…")
         try {
-            return runInstall(cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage) &&
-                pythonAvailable(cmd)
+            // "Installed Python." waits for the check, so a failed check is not announced as a success.
+            val installed = runInstall(
+                cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage,
+                announceSuccess = false,
+            )
+            if (!installed) return false
+            if (!pythonAvailable(cmd)) {
+                notify(
+                    "Python installed, but pip isn't working. Restart Code on the Go, or disable and enable " +
+                        "Python Tools in the Plugin Manager, to try again.",
+                )
+                return false
+            }
+            notify("Installed Python.")
+            return true
         } finally {
             pythonInstalling = false
         }
@@ -479,6 +492,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         script: String,
         timeoutMs: Long,
         failureMessage: ((CommandResult.Failure) -> String)? = null,
+        announceSuccess: Boolean = true,
     ): Boolean {
         val execution = try {
             cmd.executeCommand(shell(script), timeoutMs = timeoutMs)
@@ -499,7 +513,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         return when (result) {
             is CommandResult.Success -> {
-                notify("Installed $label.")
+                if (announceSuccess) notify("Installed $label.")
                 true
             }
             is CommandResult.Failure -> {
@@ -628,9 +642,17 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private val APT_ERROR_PREFIXES = listOf("E:", "W:", "Err:", "dpkg: error")
 
         // POSIX sh. The two repair steps never stop the chain; update and install decide the outcome.
+        // A stopped install kills only its shell, so first wait (up to 60 x 5 s) for any apt or dpkg
+        // it left running, found by name in /proc since pgrep may be missing; then the lock retries report.
         // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
         private const val PYTHON_INSTALL_SCRIPT =
             "export DEBIAN_FRONTEND=noninteractive\n" +
+                "w=0\n" +
+                "while cat /proc/[0-9]*/comm 2>/dev/null | grep -qxE 'apt|apt-get|dpkg'; do\n" +
+                "  w=\$((w+1))\n" +
+                "  if [ \"\$w\" -gt 60 ]; then break; fi\n" +
+                "  sleep 5\n" +
+                "done\n" +
                 "n=0\n" +
                 "while :; do\n" +
                 "  out=\$(dpkg --configure -a 2>&1) && break\n" +
