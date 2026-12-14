@@ -1,9 +1,9 @@
 package org.appdevforall.shellhooks
 
-import com.itsaky.androidide.plugins.services.FileSaveListener
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeProjectService
-import com.itsaky.androidide.plugins.services.ProjectLifecycleListener
+import org.appdevforall.codeonthego.plugins.services.FileSaveListener
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.ProjectLifecycleListener
 import org.appdevforall.shellhooks.engine.HookEvent
 import java.io.File
 

@@ -92,7 +92,7 @@ needs `GeminiPromptConfig` and its parser; a new name needs `GeminiPromptVariabl
 
 The engine and the YAML plumbing (`PromptTemplateEngine`, `PromptConfigLoader`,
 `PromptConfigStore`, `PromptConfigObject`, ...) are the IDE's, in `plugin-api.jar`'s
-`com.itsaky.androidide.plugins.ai.prompt`, shared with ai-core and the other backends.
+`org.appdevforall.codeonthego.plugins.ai.prompt`, shared with ai-core and the other backends.
 Only `GeminiPromptConfig`, its mapping in `GeminiPromptConfigParser`, and `sharedPromptConfig` are this plugin's own.
 
 ## Rate limits and busy servers
@@ -108,7 +108,7 @@ retry never repeats text or a tool call. Embeddings are not retried.
 ## Key classes
 
 Every source file sits in a package named for its layer; nothing is loose at the
-root of `com/itsaky/androidide/plugins/aiagentgemini/`.
+root of `org/appdevforall/codeonthego/plugins/aiagentgemini/`.
 
 - `plugin/GeminiPlugin.kt` — plugin entry point; registers the backend with ai-core
 - `backend/GeminiBackend.kt` — the REST transport, streaming (SSE), embeddings and model catalog

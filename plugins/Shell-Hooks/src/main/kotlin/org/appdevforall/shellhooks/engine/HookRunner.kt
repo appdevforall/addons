@@ -1,9 +1,9 @@
 package org.appdevforall.shellhooks.engine
 
-import com.itsaky.androidide.plugins.extensions.CommandOutput
-import com.itsaky.androidide.plugins.extensions.CommandResult
-import com.itsaky.androidide.plugins.extensions.CommandSpec
-import com.itsaky.androidide.plugins.services.IdeCommandService
+import org.appdevforall.codeonthego.plugins.extensions.CommandOutput
+import org.appdevforall.codeonthego.plugins.extensions.CommandResult
+import org.appdevforall.codeonthego.plugins.extensions.CommandSpec
+import org.appdevforall.codeonthego.plugins.services.IdeCommandService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

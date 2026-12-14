@@ -1,7 +1,7 @@
 package org.appdevforall.shellhooks.engine
 
-import com.itsaky.androidide.plugins.extensions.CommandResult
-import com.itsaky.androidide.plugins.extensions.CommandSpec
+import org.appdevforall.codeonthego.plugins.extensions.CommandResult
+import org.appdevforall.codeonthego.plugins.extensions.CommandSpec
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation

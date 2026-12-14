@@ -3,7 +3,7 @@ from pathlib import Path
 
 from addons import check
 
-PREDICATE = "com.itsaky.androidide.plugins.build"
+PREDICATE = "org.appdevforall.codeonthego.plugins.build"
 # check_names reads the slug rule from the published catalog contract, so a
 # fixture root needs the real one. Same approach as test_catalog.
 CATALOG_SCHEMA = Path(__file__).parents[3] / "site" / "catalog.schema.json"
