@@ -3,19 +3,19 @@ package org.appdevforall.codeonthego.layouteditor
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.ShowAsAction
-import com.itsaky.androidide.plugins.extensions.ToolbarAction
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.BuildStatusListener
-import com.itsaky.androidide.plugins.services.IdeBuildService
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.ShowAsAction
+import org.appdevforall.codeonthego.plugins.extensions.ToolbarAction
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.BuildStatusListener
+import org.appdevforall.codeonthego.plugins.services.IdeBuildService
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import org.appdevforall.codeonthego.layouteditor.editor.convert.ConvertImportedXml
 import org.appdevforall.codeonthego.layouteditor.tools.ValidationResult
 import org.appdevforall.codeonthego.layouteditor.tools.XmlLayoutParser
@@ -176,8 +176,10 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
             tag = LayoutEditorDocs.TAG_HELP,
             summary = "<b>Help</b><br>Open the Layout Editor documentation.",
             detail = "Everything in the editor is documented — long-press any control, palette item, or " +
-                "attribute for its tooltip. Tap <i>Learn more</i> for the IDE's plugin documentation.",
-            buttons = docButtons(),
+                "attribute for its tooltip. Tap <i>Learn more</i> for the Layout Editor guide.",
+            buttons = listOf(
+                PluginTooltipButton(description = "Learn more", uri = "i/layout-editor.html", order = 0, directPath = true),
+            ),
         ),
         PluginTooltipEntry(
             tag = LayoutEditorDocs.TAG_VIEW_TYPE,
