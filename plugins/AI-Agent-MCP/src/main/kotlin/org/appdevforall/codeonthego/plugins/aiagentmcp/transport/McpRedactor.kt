@@ -1,6 +1,6 @@
 package org.appdevforall.codeonthego.plugins.aiagentmcp.transport
 
-import com.itsaky.androidide.plugins.aiagentmcp.errors.runCatchingRecoverable
+import org.appdevforall.codeonthego.plugins.aiagentmcp.errors.runCatchingRecoverable
 import java.net.URLDecoder
 
 /**

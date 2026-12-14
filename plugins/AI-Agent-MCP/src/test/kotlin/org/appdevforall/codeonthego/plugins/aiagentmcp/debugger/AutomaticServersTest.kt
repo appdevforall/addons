@@ -1,8 +1,8 @@
-package com.itsaky.androidide.plugins.aiagentmcp.debugger
+package org.appdevforall.codeonthego.plugins.aiagentmcp.debugger
 
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpTool
-import com.itsaky.androidide.plugins.aiagentmcp.tools.McpServerHealth
-import com.itsaky.androidide.plugins.aiagentmcp.tools.McpToolCatalog
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpTool
+import org.appdevforall.codeonthego.plugins.aiagentmcp.tools.McpServerHealth
+import org.appdevforall.codeonthego.plugins.aiagentmcp.tools.McpToolCatalog
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger

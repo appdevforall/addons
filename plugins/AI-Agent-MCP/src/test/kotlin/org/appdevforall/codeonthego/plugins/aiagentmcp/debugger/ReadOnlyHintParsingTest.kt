@@ -1,9 +1,9 @@
-package com.itsaky.androidide.plugins.aiagentmcp.debugger
+package org.appdevforall.codeonthego.plugins.aiagentmcp.debugger
 
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpSession
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpTool
-import com.itsaky.androidide.plugins.aiagentmcp.transport.McpExchangeListener
-import com.itsaky.androidide.plugins.aiagentmcp.transport.McpHttpClient
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpSession
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpTool
+import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpExchangeListener
+import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpHttpClient
 import java.net.HttpURLConnection
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,7 +39,7 @@ class ReadOnlyHintParsingTest {
                 return Response(reply.toString(), null)
             }
         }
-        return McpSession("http://127.0.0.1:1/mcp", { com.itsaky.androidide.plugins.aiagentmcp.client.McpCredentials("", emptyMap()) }, http)
+        return McpSession("http://127.0.0.1:1/mcp", { org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpCredentials("", emptyMap()) }, http)
             .listTools().single()
     }
 

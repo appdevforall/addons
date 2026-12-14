@@ -1,14 +1,14 @@
-package com.itsaky.androidide.plugins.aiagentmcp.debugger
+package org.appdevforall.codeonthego.plugins.aiagentmcp.debugger
 
 import android.util.Log
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpConnections
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpTool
-import com.itsaky.androidide.plugins.aiagentmcp.errors.runCatchingRecoverable
-import com.itsaky.androidide.plugins.aiagentmcp.logging.LOG_PREFIX
-import com.itsaky.androidide.plugins.aiagentmcp.settings.McpServer
-import com.itsaky.androidide.plugins.aiagentmcp.settings.McpServerStore
-import com.itsaky.androidide.plugins.aiagentmcp.tools.McpServerHealth
-import com.itsaky.androidide.plugins.services.DebuggerEndpoint
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpConnections
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpTool
+import org.appdevforall.codeonthego.plugins.aiagentmcp.errors.runCatchingRecoverable
+import org.appdevforall.codeonthego.plugins.aiagentmcp.logging.LOG_PREFIX
+import org.appdevforall.codeonthego.plugins.aiagentmcp.settings.McpServer
+import org.appdevforall.codeonthego.plugins.aiagentmcp.settings.McpServerStore
+import org.appdevforall.codeonthego.plugins.aiagentmcp.tools.McpServerHealth
+import org.appdevforall.codeonthego.plugins.services.DebuggerEndpoint
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.cancellation.CancellationException
 

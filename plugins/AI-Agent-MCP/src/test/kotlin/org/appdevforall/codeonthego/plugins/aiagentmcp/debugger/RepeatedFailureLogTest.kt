@@ -1,4 +1,4 @@
-package com.itsaky.androidide.plugins.aiagentmcp.debugger
+package org.appdevforall.codeonthego.plugins.aiagentmcp.debugger
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

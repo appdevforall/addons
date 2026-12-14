@@ -1,6 +1,6 @@
 package org.appdevforall.codeonthego.plugins.aiagentmcp.errors
 
-import com.itsaky.androidide.plugins.aiagentmcp.transport.JsonDepth
+import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.JsonDepth
 import org.json.JSONArray
 import org.json.JSONObject
 

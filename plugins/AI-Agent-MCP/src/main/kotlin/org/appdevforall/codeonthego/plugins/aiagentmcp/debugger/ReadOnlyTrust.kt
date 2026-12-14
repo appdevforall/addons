@@ -1,6 +1,6 @@
-package com.itsaky.androidide.plugins.aiagentmcp.debugger
+package org.appdevforall.codeonthego.plugins.aiagentmcp.debugger
 
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpTool
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpTool
 
 /**
  * Which tools of an automatic SQLite debugger entry start switched on, and which this plugin declares

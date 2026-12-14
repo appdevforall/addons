@@ -1,6 +1,6 @@
 package org.appdevforall.codeonthego.plugins.aiagentmcp.tools
 
-import com.itsaky.androidide.plugins.aiagentmcp.testing.awaitFinishedOrBlockedBy
+import org.appdevforall.codeonthego.plugins.aiagentmcp.testing.awaitFinishedOrBlockedBy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

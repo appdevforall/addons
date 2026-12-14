@@ -1,8 +1,8 @@
-package com.itsaky.androidide.plugins.aiagentmcp.debugger
+package org.appdevforall.codeonthego.plugins.aiagentmcp.debugger
 
-import com.itsaky.androidide.plugins.aiagentmcp.client.McpProtocolException
-import com.itsaky.androidide.plugins.aiagentmcp.settings.McpServer
-import com.itsaky.androidide.plugins.aiagentmcp.transport.McpHttpException
+import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpProtocolException
+import org.appdevforall.codeonthego.plugins.aiagentmcp.settings.McpServer
+import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpHttpException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import org.junit.After
