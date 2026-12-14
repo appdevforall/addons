@@ -620,10 +620,24 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun notFoundMessage(module: String): String =
         "Can't find $module. Check the file name or requirements.txt."
 
-    /** True when `import <module>` works in [root]. A name that isn't a plain dotted identifier is never put in a command. */
-    private suspend fun moduleImports(cmd: IdeCommandService, root: File, module: String): Boolean =
-        TestRecovery.isPlainModuleName(module) &&
-            probe(cmd, "cd ${singleQuote(root.absolutePath)} && python -c 'import $module'")
+    /**
+     * Whether [module] is installed in [root]'s Python: true or false when the check settled it, null when it timed out
+     * or failed some other way (so a slow or broken import is never reported as "not installed"). The check looks the
+     * package up without importing it. A name that isn't a plain dotted identifier is never put in a command.
+     */
+    private suspend fun moduleInstalled(cmd: IdeCommandService, root: File, module: String): Boolean? {
+        if (!TestRecovery.isPlainModuleName(module)) return false
+        val script = TestRecovery.moduleCheckScript(root, module, ::singleQuote)
+        return try {
+            val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
+            TestRecovery.probeVerdict(
+                succeeded = result is CommandResult.Success && result.exitCode == 0,
+                exitCode = (result as? CommandResult.Failure)?.exitCode,
+            )
+        } catch (t: Throwable) {
+            null
+        }
+    }
 
     /**
      * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
@@ -655,7 +669,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             try {
                 when (val result = pipInstallRequirements(cmd, root)) {
                     is CommandResult.Success ->
-                        if (missingModule == null || moduleImports(cmd, root, missingModule)) {
+                        if (missingModule == null || moduleInstalled(cmd, root, missingModule) != false) {
                             installed = true
                             notify("Dependencies installed. Tap $retryLabel again.")
                         } else {

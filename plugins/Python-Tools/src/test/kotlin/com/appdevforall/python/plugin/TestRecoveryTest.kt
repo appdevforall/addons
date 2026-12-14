@@ -89,4 +89,22 @@ class TestRecoveryTest {
     fun emptyOutputFallsBackToExitCode() {
         assertEquals("Dependency install failed (exit 7).", TestRecovery.installFailureMessage(7, null, "", "Run tests"))
     }
+
+    @Test
+    fun moduleCheckLooksUpTheTopLevelPackageWithoutImportingIt() {
+        val script = TestRecovery.moduleCheckScript(File("/p"), "sympy.core") { "'$it'" }
+        assertTrue(script, script.contains("find_spec(\"sympy\")"))
+        assertFalse(script, script.contains("import sympy"))
+        assertTrue(script, script.contains("sys.exit(0 if"))
+        assertTrue(script, script.contains(TestRecovery.PROBE_NOT_FOUND.toString()))
+    }
+
+    @Test
+    fun onlyTheNotFoundExitCodeMeansNotInstalled() {
+        assertEquals(true, TestRecovery.probeVerdict(true, null))
+        assertEquals(false, TestRecovery.probeVerdict(false, TestRecovery.PROBE_NOT_FOUND))
+        // A crash (1), a timeout or a failed library load must not be read as "not installed".
+        assertNull(TestRecovery.probeVerdict(false, 1))
+        assertNull(TestRecovery.probeVerdict(false, null))
+    }
 }

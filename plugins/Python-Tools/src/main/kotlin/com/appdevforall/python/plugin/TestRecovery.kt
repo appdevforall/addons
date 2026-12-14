@@ -10,6 +10,9 @@ internal class CollectionImportError(val module: String, val testPath: String)
  */
 internal object TestRecovery {
 
+    /** Exit code of the module probe when the module is not installed; any other failure means "could not tell". */
+    const val PROBE_NOT_FOUND = 3
+
     private val MODULE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")
     private val COLLECTION_HEADER = Regex("(?m)^_+ ERROR collecting (.+?) _+$")
     private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
@@ -63,6 +66,20 @@ internal object TestRecovery {
             ?.toSet() ?: emptySet()
 
     private fun normalize(name: String): String = name.lowercase().replace('_', '-').replace('.', '-')
+
+    /** Shell command that exits 0 when [module]'s top-level package is installed and [PROBE_NOT_FOUND] when it is not. Never imports it. */
+    fun moduleCheckScript(root: File, module: String, singleQuote: (String) -> String): String {
+        val top = module.substringBefore('.')
+        return "cd ${singleQuote(root.absolutePath)} && python -c " +
+            "'import importlib.util, sys; sys.exit(0 if importlib.util.find_spec(\"$top\") else $PROBE_NOT_FOUND)'"
+    }
+
+    /** True or false when the probe settled it, null when it timed out or failed for another reason. */
+    fun probeVerdict(succeeded: Boolean, exitCode: Int?): Boolean? = when {
+        succeeded -> true
+        exitCode == PROBE_NOT_FOUND -> false
+        else -> null
+    }
 
     /** What to tell the student when the recovery install failed. */
     fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String): String {
