@@ -16,16 +16,20 @@ internal object InstallDiagnostics {
     const val MAX_TOAST_BODY = MAX_TOAST_LENGTH - TOAST_PREFIX.length
 
     /**
-     * The install script prints this on stderr once the repair steps are done and the install begins.
-     * Output before it comes from the repair steps, whose failures are expected and only matter when
-     * the install step itself says nothing.
+     * The install script sends stdout to stderr, so one stream holds everything in order, and prints
+     * one of these markers as each step starts. A line then belongs to the step that printed it.
      */
-    const val STEP_MARKER = "@@install-step@@"
+    const val STEP_REPAIR = "@@step-repair@@"
+    const val STEP_UPDATE = "@@step-update@@"
+    const val STEP_INSTALL = "@@step-install@@"
 
     /** The pip-only script prints this and exits when fixing pip would upgrade or remove Python. */
     const val PYTHON_CHANGE_MARKER = "@@pip-would-change-python@@"
 
-    // The IDE's own package source. A line about it is about the Python install; a line about any other
+    /** The simulated plan line that means a Python package would change: python, python3.12, libpython3.12. */
+    const val PYTHON_PLAN_PATTERN = "^(Inst|Remv|Purg) (lib)?python([0-9][^ ]*)? "
+
+    // The IDE's own package source. A block about it is about the Python install; a block about any other
     // source (a dead mirror, a repository the student added) is not.
     private const val MAIN_SOURCE = "appdevforall"
 
@@ -34,41 +38,72 @@ internal object InstallDiagnostics {
     private val LOCKED = listOf("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process")
     private val TLS = listOf("NOSPLIT", "Clearsigned file isn't valid", "certificate verif", "server certificate", "SSL certificate")
     private val NO_SPACE = listOf("No space left", "enough free space")
+    private val UNKNOWN_PACKAGE = listOf("Unable to locate package", "has no installation candidate", "Couldn't find package")
 
     private val DPKG_PACKAGE = Regex("""dpkg: error processing (?:archive |package )?(\S+)""")
 
-    private fun nonBlank(text: String) = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    private fun nonBlank(text: String) = text.lines().map { it.trimEnd() }.filter { it.isNotBlank() }
 
-    /** The stderr of the failing step: what follows the last marker, or all of it when no marker is there. */
-    private fun failingStep(stderr: String): List<String> {
-        val at = stderr.lastIndexOf(STEP_MARKER)
-        return nonBlank(if (at < 0) stderr else stderr.substring(at + STEP_MARKER.length))
-    }
-
-    private fun beforeMarker(stderr: String): List<String> {
-        val at = stderr.lastIndexOf(STEP_MARKER)
-        return if (at < 0) emptyList() else nonBlank(stderr.substring(0, at))
+    /** The output of each step. Lines before any marker (an older script) count as the install step. */
+    private fun steps(stderr: String): Map<String, List<String>> {
+        val out = mutableMapOf<String, MutableList<String>>()
+        var current = STEP_INSTALL
+        for (line in nonBlank(stderr)) {
+            val t = line.trim()
+            if (t == STEP_REPAIR || t == STEP_UPDATE || t == STEP_INSTALL) current = t
+            else out.getOrPut(current) { mutableListOf() }.add(line)
+        }
+        return out
     }
 
     private fun hardLines(lines: List<String>) =
         lines.filter { it.startsWith("E:") || it.startsWith("dpkg: error") }
 
     /**
-     * The line that says what went wrong, taken from the failing step: dpkg's "error processing package"
+     * What the update step says about the IDE's own source, as one message or null. apt prints a failed
+     * source as a block: a line starting "Err:", "W:" or "E:" and the indented lines under it that give
+     * the reason. Only blocks that name the IDE's source count. A sign-in need beats no network, which
+     * beats "not on the server".
+     */
+    private fun updateReason(update: List<String>): String? {
+        val blocks = mutableListOf<MutableList<String>>()
+        for (line in update) {
+            if (line.first().isWhitespace() && blocks.isNotEmpty()) blocks.last().add(line.trim())
+            else blocks.add(mutableListOf(line.trim()))
+        }
+        val main = blocks.map { it.joinToString(" ") }.filter { b ->
+            (b.startsWith("Err:") || b.startsWith("W:") || b.startsWith("E:")) && b.contains(MAIN_SOURCE)
+        }
+        fun any(needles: List<String>) = main.any { b -> needles.any { b.contains(it, ignoreCase = true) } }
+        return when {
+            any(TLS) -> Messages.SIGN_IN
+            any(NO_NETWORK) -> Messages.NEEDS_INTERNET
+            any(NOT_FOUND) -> Messages.NOT_ON_SERVER
+            else -> null
+        }
+    }
+
+    /**
+     * The line that says what went wrong: from the install step, dpkg's "error processing package"
      * line first, since it names the package; then apt's last "E:" line other than the generic
-     * "Sub-process ... returned an error code"; then that generic line. Then the last stdout "E:" line,
-     * the error field, the repair steps' output, the last stderr line and the last stdout line.
+     * "Sub-process ... returned an error code"; then that generic line. Then the same from the repair
+     * step, the error field, the last stdout "E:" line, and the last line of output.
      */
     fun errorLine(error: String?, stderr: String, stdout: String): String? {
-        val step = failingStep(stderr)
+        val all = steps(stderr)
+        fun pick(step: List<String>?): String? = step?.let { lines ->
+            lines.map { it.trim() }.let { l ->
+                l.lastOrNull { DPKG_PACKAGE.containsMatchIn(it) }
+                    ?: l.lastOrNull { it.startsWith("E:") && !it.contains("Sub-process") }
+                    ?: l.lastOrNull { it.startsWith("E:") }
+            }
+        }
         val outLines = nonBlank(stdout)
-        return step.lastOrNull { DPKG_PACKAGE.containsMatchIn(it) }
-            ?: step.lastOrNull { it.startsWith("E:") && !it.contains("Sub-process") }
-            ?: step.lastOrNull { it.startsWith("E:") }
-            ?: outLines.lastOrNull { it.startsWith("E:") }
+        return pick(all[STEP_INSTALL])
             ?: error?.lineSequence()?.lastOrNull { it.isNotBlank() }?.trim()
-            ?: hardLines(beforeMarker(stderr)).lastOrNull()
-            ?: step.lastOrNull()
+            ?: pick(all[STEP_REPAIR])
+            ?: outLines.lastOrNull { it.startsWith("E:") }
+            ?: all.values.flatten().lastOrNull { it.isNotBlank() }?.trim()
             ?: outLines.lastOrNull()
     }
 
@@ -92,6 +127,7 @@ internal object InstallDiagnostics {
         return if (pkg != null) "dpkg could not set up $pkg" else line.removePrefix("E:").trim()
     }
 
+    /** Which message these error lines mean, or null when none of the known causes matches. */
     private fun classify(lines: List<String>, error: String?): String? {
         val text = (listOfNotNull(error) + lines).joinToString("\n")
         fun has(needles: List<String>) = needles.any { text.contains(it, ignoreCase = true) }
@@ -100,8 +136,6 @@ internal object InstallDiagnostics {
             has(NO_SPACE) -> Messages.NO_STORAGE
             has(LOCKED) -> Messages.APT_LOCKED
             has(TLS) -> Messages.SIGN_IN
-            // No network at all. Checked before "not available": with no network, update only warns,
-            // and the install then reports the package as missing.
             has(NO_NETWORK) -> Messages.NEEDS_INTERNET
             // apt reports a missing file as "404  Not Found"; a bare "not found" is the shell's missing command.
             has(NOT_FOUND) -> Messages.NOT_ON_SERVER
@@ -112,37 +146,31 @@ internal object InstallDiagnostics {
     }
 
     /**
-     * Which message to show for a failed install.
-     *
-     * Without Error-Mode=any, "W:" and "Err:" lines about an unrelated source, such as a dead third-party
-     * mirror, are normal output, so they must not decide the message. The decision uses, in order: the
-     * failing step's "E:" and dpkg lines and "Err:" lines about the IDE's own source; then, when the
-     * install step reported none, the repair steps' errors; then, with no error line at all, the "W:" lines.
-     * When the install step reports only that the package is missing and the IDE's own source warned
-     * about the network, the cause is the network. Offline with stale package lists is covered by that rule;
-     * it still reads "not on the server" when the warning does not name the IDE's own source.
+     * Which message to show for a failed install. Each step's output is kept apart (see STEP_*), and
+     * warnings about an unrelated source, such as a dead third-party mirror, never decide it. In order:
+     *  1. The install step failed only because the package is unknown, and the update step says why the
+     *     IDE's own source could not be read (no network, or a Wi-Fi sign-in page): report that.
+     *  2. The install step has error lines: classify them, else show the error line.
+     *  3. The repair step has error lines: the same.
+     *  4. The update step has a reason for the IDE's own source: report it.
+     *  5. Otherwise the last line of output.
+     * With no marked steps (an older script) all output counts as the install step. A host name that does
+     * not contain "appdevforall" is not recognised as the IDE's source; offline then can read "not on the
+     * server".
      */
     fun pythonInstallFailureMessage(label: String, error: String?, stderr: String, stdout: String, exitCode: Int): String {
         if (stderr.contains(PYTHON_CHANGE_MARKER)) return Messages.PIP_WOULD_UPGRADE_PYTHON
-        val step = failingStep(stderr)
-        val allLines = nonBlank(stderr) + nonBlank(stdout)
-        val mainErr = nonBlank(stdout).filter { it.startsWith("Err:") && it.contains(MAIN_SOURCE) }
-        val stepHard = hardLines(step) + mainErr
-        val mainNetwork = allLines.any { line ->
-            line.contains(MAIN_SOURCE) && NO_NETWORK.any { line.contains(it, ignoreCase = true) }
-        }
-        val message = if (stepHard.isNotEmpty()) {
-            val onlyMissing = stepHard.all { l -> NOT_FOUND.any { l.contains(it, ignoreCase = true) } } &&
-                stepHard.any { it.contains("Unable to locate package") }
-            if (onlyMissing && mainNetwork) Messages.NEEDS_INTERNET else classify(stepHard, error)
-        } else {
-            val earlier = hardLines(beforeMarker(stderr))
-            val warnings = allLines.filter { it.startsWith("W:") || it.startsWith("Err:") }
-            when {
-                error?.contains("timed out") == true -> Messages.INSTALL_TIMED_OUT
-                earlier.isNotEmpty() -> classify(earlier, error)
-                else -> classify(warnings, error)
-            }
+        if (error?.contains("timed out") == true) return Messages.INSTALL_TIMED_OUT
+        val all = steps(stderr)
+        val installHard = hardLines((all[STEP_INSTALL] ?: emptyList()).map { it.trim() })
+        val repairHard = hardLines((all[STEP_REPAIR] ?: emptyList()).map { it.trim() })
+        val reason = updateReason(all[STEP_UPDATE] ?: emptyList())
+        val message = when {
+            installHard.isNotEmpty() && installHard.all { l -> UNKNOWN_PACKAGE.any { l.contains(it) } } &&
+                (reason == Messages.NEEDS_INTERNET || reason == Messages.SIGN_IN) -> reason
+            installHard.isNotEmpty() -> classify(installHard, error)
+            repairHard.isNotEmpty() -> classify(repairHard, error)
+            else -> reason ?: classify(emptyList(), error)
         }
         return message ?: Messages.installFailed(
             label,
@@ -158,7 +186,7 @@ internal object InstallDiagnostics {
         const val STILL_INSTALLING = "Python is still installing. Try again when it's done."
         const val INSTALLED_PYTHON = "Installed Python."
         const val PIP_NOT_WORKING = "Pip failed. Restart, or turn Python Tools off and on."
-        const val PIP_WOULD_UPGRADE_PYTHON = "Fixing pip would upgrade Python, so it was skipped."
+        const val PIP_WOULD_UPGRADE_PYTHON = "Pip is broken. Update Python in the Terminal to fix it."
         const val INSTALL_TIMED_OUT = "Install timed out. Check internet, then restart."
         const val NO_STORAGE = "Not enough storage. Free 750 MB, then restart."
         const val APT_LOCKED = "Another install is running. Restart when it ends."

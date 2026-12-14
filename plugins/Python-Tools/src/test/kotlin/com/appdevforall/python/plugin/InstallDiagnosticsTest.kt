@@ -44,71 +44,106 @@ class InstallDiagnosticsTest {
         assertEquals("Failed to install Python: dpkg could not set up python", failure(stderr = stderr))
     }
 
-    // Fix 4: an E: line left by the -f install repair step is not the install's failure.
-    @Test fun staleRepairErrorIsNotReported() {
-        val stderr = "E: Packages need to be removed but remove is disabled.\n${D.STEP_MARKER}\n" +
-            "E: Failed to fetch https://packages.appdevforall.org/p/python.deb 503  Service Unavailable"
-        assertEquals(D.Messages.FETCH_FAILED, failure(stderr = stderr))
-        assertEquals("E: Failed to fetch https://packages.appdevforall.org/p/python.deb 503  Service Unavailable",
-            D.errorLine(null, stderr, ""))
-    }
+    private val R = D.STEP_REPAIR
+    private val U = D.STEP_UPDATE
+    private val I = D.STEP_INSTALL
 
-    @Test fun repairErrorIsReportedWhenInstallStepSaysNothing() {
-        val stderr = "dpkg: error processing package foo (--configure):\n${D.STEP_MARKER}\n"
-        assertEquals("Failed to install Python: dpkg could not set up foo", failure(stderr = stderr))
-    }
+    // Realistic apt output. The script sends stdout to stderr, so every line is on stderr, each step
+    // after its marker; an "Err:" block is the Err line plus indented lines giving the reason.
+    private val mainOffline =
+        "Err:1 https://packages.appdevforall.org stable InRelease\n" +
+            "  Could not resolve 'packages.appdevforall.org'\n" +
+            "Reading package lists...\n" +
+            "W: Failed to fetch https://packages.appdevforall.org/dists/stable/InRelease  Could not resolve 'packages.appdevforall.org'\n" +
+            "W: Some index files failed to download. They have been ignored, or old ones used instead."
+    private val mainCaptive =
+        "Ign:1 https://packages.appdevforall.org stable InRelease\n" +
+            "Err:2 https://packages.appdevforall.org stable InRelease\n" +
+            "  Clearsigned file isn't valid, got 'NOSPLIT' (does the network require authentication?)\n" +
+            "W: Failed to fetch https://packages.appdevforall.org/dists/stable/InRelease  Clearsigned file isn't valid, got 'NOSPLIT' (does the network require authentication?)\n" +
+            "W: Some index files failed to download. They have been ignored, or old ones used instead."
+    private val deadMirror =
+        "Err:3 http://dead.example.org/ubuntu stable InRelease\n" +
+            "  Could not resolve 'dead.example.org'\n" +
+            "W: Failed to fetch http://dead.example.org/ubuntu/dists/stable/InRelease  Could not resolve 'dead.example.org'\n" +
+            "W: Some index files failed to download. They have been ignored, or old ones used instead."
+    private val unknownPackage = "Reading package lists...\nE: Unable to locate package python\nE: Unable to locate package python-pip"
+    private val dpkgFailure = "dpkg: error processing package python (--configure):\n" +
+        " installed python package post-installation script subprocess returned error exit status 1\n" +
+        "E: Sub-process /usr/bin/dpkg returned an error code (1)"
 
-    // Fix 1: warnings about an unrelated source are normal output and must not decide the message.
-    private val deadMirror = "W: Failed to fetch http://dead.example.org/dists/x/InRelease  Could not resolve 'dead.example.org'\n" +
-        "W: Some index files failed to download. They have been ignored, or old ones used instead."
+    private fun steps(repair: String = "", update: String = "", install: String = "") =
+        "$R\n$repair\n$U\n$update\n$I\n$install\n"
 
-    @Test fun deadMirrorWithRealDpkgErrorReportsDpkg() {
-        val msg = failure(stderr = deadMirror + "\n${D.STEP_MARKER}\n" +
-            "dpkg: error processing package python (--configure):\nE: Sub-process /usr/bin/dpkg returned an error code (1)")
-        assertEquals("Failed to install Python: dpkg could not set up python", msg)
-    }
-
-    @Test fun deadMirrorWithRealServer503ReportsFetchFailed() {
-        val msg = failure(stderr = deadMirror + "\n${D.STEP_MARKER}\n" +
-            "E: Failed to fetch https://packages.appdevforall.org/p/python.deb 503  Service Unavailable")
-        assertEquals(D.Messages.FETCH_FAILED, msg)
-    }
-
-    @Test fun deadMirror404WithRealDpkgErrorIsNotNotOnServer() {
-        val msg = failure(
-            stderr = "W: Failed to fetch http://dead.example.org/x 404  Not Found\n${D.STEP_MARKER}\n" +
-                "dpkg: error processing package python (--configure):",
-            stdout = "Err:3 http://dead.example.org/ x InRelease\n  404  Not Found",
-        )
-        assertEquals("Failed to install Python: dpkg could not set up python", msg)
-    }
-
-    @Test fun offlineWithOnlyWarningsStillSaysNeedsInternet() {
-        val msg = failure(stderr = "W: Failed to fetch https://packages.appdevforall.org/dists/x/InRelease  " +
-            "Temporary failure resolving 'packages.appdevforall.org'\nW: Some index files failed to download.")
-        assertEquals(D.Messages.NEEDS_INTERNET, msg)
+    @Test fun offlineFirstInstallWithEmptyListsSaysNeedsInternet() {
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = mainOffline, install = unknownPackage)))
     }
 
     @Test fun offlineWithStaleListsSaysNeedsInternet() {
-        val msg = failure(
-            stderr = "W: Failed to fetch https://packages.appdevforall.org/dists/x/InRelease  Could not resolve " +
-                "'packages.appdevforall.org'\n${D.STEP_MARKER}\nE: Unable to locate package python",
-        )
-        assertEquals(D.Messages.NEEDS_INTERNET, msg)
+        val install = "E: Failed to fetch https://packages.appdevforall.org/pool/python.deb  Could not resolve 'packages.appdevforall.org'\n" +
+            "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?"
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = mainOffline, install = install)))
     }
 
-    @Test fun missingPackageWithNoNetworkWarningIsNotOnServer() {
-        assertEquals(D.Messages.NOT_ON_SERVER, failure(stderr = "${D.STEP_MARKER}\nE: Unable to locate package python"))
+    @Test fun captivePortalSaysSignIn() {
+        assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(update = mainCaptive, install = unknownPackage)))
+    }
+
+    @Test fun deadMirrorWithRealDpkgErrorReportsDpkg() {
+        assertEquals(
+            "Failed to install Python: dpkg could not set up python",
+            failure(stderr = steps(update = deadMirror, install = dpkgFailure)),
+        )
+    }
+
+    @Test fun deadMirrorWithMainServer503ReportsFetchFailed() {
+        val install = "E: Failed to fetch https://packages.appdevforall.org/pool/python.deb  503  Service Unavailable [IP: 1.2.3.4 443]\n" +
+            "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?"
+        assertEquals(D.Messages.FETCH_FAILED, failure(stderr = steps(update = deadMirror, install = install)))
+    }
+
+    @Test fun deadMirrorAloneDoesNotMakeAMissingPackageNeedInternet() {
+        assertEquals(D.Messages.NOT_ON_SERVER, failure(stderr = steps(update = deadMirror, install = unknownPackage)))
+    }
+
+    @Test fun repairStepErrBlockWithUnrelatedInstallErrorReportsTheInstallError() {
+        val repair = "Err:1 https://packages.appdevforall.org stable InRelease\n  Could not resolve 'packages.appdevforall.org'\n" +
+            "E: Packages need to be removed but remove is disabled."
+        assertEquals(
+            "Failed to install Python: dpkg could not set up python",
+            failure(stderr = steps(repair = repair, install = dpkgFailure)),
+        )
+    }
+
+    @Test fun repairErrorIsReportedWhenInstallStepSaysNothing() {
+        val repair = "dpkg: error processing package foo (--configure):"
+        assertEquals("Failed to install Python: dpkg could not set up foo", failure(stderr = steps(repair = repair)))
+    }
+
+    @Test fun updateReasonIsUsedWhenNothingElseFailed() {
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = mainOffline)))
+        assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(update = mainCaptive)))
+    }
+
+    @Test fun missingPackageWithNoUpdateProblemIsNotOnServer() {
+        assertEquals(D.Messages.NOT_ON_SERVER, failure(stderr = "$I\nE: Unable to locate package python"))
     }
 
     @Test fun pipWouldChangePython() {
         assertEquals(D.Messages.PIP_WOULD_UPGRADE_PYTHON, failure(stderr = D.PYTHON_CHANGE_MARKER))
     }
 
+    @Test fun pythonPlanPatternCatchesPythonPackagesOnly() {
+        val re = Regex(D.PYTHON_PLAN_PATTERN)
+        listOf("Inst python [1] (2 x)", "Inst python3.12 [1] (2 x)", "Remv python3 [1]",
+            "Inst libpython3.12-stdlib [1] (2 x)", "Purg libpython3-dev [1]").forEach { assertTrue(it, re.containsMatchIn(it)) }
+        listOf("Inst python-pip (1 x)", "Inst clang (1 x)", "Conf python-pip (1 x)").forEach { assertFalse(it, re.containsMatchIn(it)) }
+    }
+
     // Item 33: only a real network failure says "needs internet".
     @Test fun noNetworkSaysNeedsInternet() {
         assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = "E: Failed to fetch http://x/y Temporary failure resolving 'x'"))
-        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = "W: Could not resolve 'packages.appdevforall.org'"))
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = "W: Could not resolve 'packages.appdevforall.org'")))
     }
 
     @Test fun otherFetchFailuresDoNotSayNeedsInternet() {

@@ -80,6 +80,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
 
+    // One sync or Python check at a time: each check spawns two processes of up to 20 s, and the toolbar
+    // refreshes often.
+    private val syncInFlight = AtomicBoolean(false)
+
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
         templateService = context.services.get(IdeTemplateService::class.java)
@@ -234,8 +238,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Failure -> {
                 // Only a run that failed because python is missing: "still installing" would hide a real
                 // error such as no entry point or a failing script.
-                if (installJob?.isActive == true && pythonInstalling &&
-                    InstallDiagnostics.isMissingInterpreter(result.exitCode, result.stderr, result.stdout, pythonMissing = true)
+                if (installJob?.isActive == true &&
+                    InstallDiagnostics.isMissingInterpreter(
+                        result.exitCode, result.stderr, result.stdout, pythonMissing = pythonInstalling,
+                    )
                 ) {
                     notify(InstallDiagnostics.Messages.STILL_INSTALLING)
                     return
@@ -286,35 +292,50 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val cmd = commandService ?: return
         val root = projectService?.getCurrentProject()?.rootDir ?: return
         val path = root.absolutePath
-        if (requirementsSyncedRoot.getAndSet(path) == path) return
+        // Another check or sync is running: the next toolbar refresh tries again.
+        if (!syncInFlight.compareAndSet(false, true)) return
+        if (requirementsSyncedRoot.getAndSet(path) == path) {
+            syncInFlight.set(false)
+            return
+        }
         scope.launch {
-            installJob?.join()
-            if (pythonSetupFailed) {
-                // Python may have been fixed since (by the student, or another start): look again, so the
-                // sync resumes without a reactivation.
-                if (pythonAvailable(cmd)) {
-                    pythonSetupFailed = false
-                } else {
-                    // The failure was already shown. Let the next toolbar refresh try again.
-                    Log.i(TAG, "Skipping the requirements sync: Python is not set up")
-                    requirementsSyncedRoot.compareAndSet(path, null)
-                    return@launch
+            var retry = false
+            try {
+                installJob?.join()
+                if (pythonSetupFailed) {
+                    // Python may have been fixed since (by the student, or another start): look again, so
+                    // the sync resumes without a reactivation.
+                    if (pythonAvailable(cmd)) {
+                        pythonSetupFailed = false
+                    } else {
+                        // The failure was already shown. Let the next toolbar refresh try again.
+                        Log.i(TAG, "Skipping the requirements sync: Python is not set up")
+                        retry = true
+                        return@launch
+                    }
                 }
+                runRequirementsSync(cmd, root)
+            } finally {
+                syncInFlight.set(false)
+                if (retry) requirementsSyncedRoot.compareAndSet(path, null)
             }
-            if (!File(root, "requirements.txt").exists()) return@launch
-            val result = pipInstallRequirements(cmd) ?: return@launch
-            when (result) {
-                is CommandResult.Success ->
-                    if (result.stdout.contains("Successfully installed")) notify("Project dependencies installed.")
-                is CommandResult.Failure -> {
-                    Log.e(TAG, "pip install -r requirements.txt failed: ${result.stderr.take(2000)}")
-                    notify(
-                        "Could not install project dependencies (exit ${result.exitCode}). It needs a network " +
-                            "connection; tap ${actionLabel(ACTION_SYNC_DEPS)} to try again.",
-                    )
-                }
-                is CommandResult.Cancelled -> Log.i(TAG, "pip install -r requirements.txt cancelled")
+        }
+    }
+
+    private suspend fun runRequirementsSync(cmd: IdeCommandService, root: File) {
+        if (!File(root, "requirements.txt").exists()) return
+        val result = pipInstallRequirements(cmd) ?: return
+        when (result) {
+            is CommandResult.Success ->
+                if (result.stdout.contains("Successfully installed")) notify("Project dependencies installed.")
+            is CommandResult.Failure -> {
+                Log.e(TAG, "pip install -r requirements.txt failed: ${result.stderr.take(2000)}")
+                notify(
+                    "Could not install project dependencies (exit ${result.exitCode}). It needs a network " +
+                        "connection; tap ${actionLabel(ACTION_SYNC_DEPS)} to try again.",
+                )
             }
+            is CommandResult.Cancelled -> Log.i(TAG, "pip install -r requirements.txt cancelled")
         }
     }
 
@@ -470,6 +491,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val pipOnly = probe(cmd, "python --version")
         pythonInstalling = !pipOnly
         val label = if (pipOnly) "pip" else "Python"
+        if (pipOnly && probe(cmd, PIP_PLAN_CHECK)) {
+            // Fixing pip would move Python to a new version and drop the student's packages: do not
+            // announce an install that will be refused. The student or a teacher has to act.
+            notify(InstallDiagnostics.Messages.PIP_WOULD_UPGRADE_PYTHON)
+            return false
+        }
         notify(if (pipOnly) InstallDiagnostics.Messages.PIP_MISSING else InstallDiagnostics.Messages.DOWNLOADING)
         // The script itself waits for another apt or dpkg, up to 5 minutes; say so, or it looks hung.
         if (probe(cmd, APT_BUSY_CHECK)) notify(InstallDiagnostics.Messages.WAITING_FOR_APT)
@@ -624,6 +651,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun notify(message: String) {
         Log.i(TAG, message)
+        // The same advice on every start would only nag: once per IDE launch.
+        if (message == InstallDiagnostics.Messages.PIP_WOULD_UPGRADE_PYTHON && !pipChangeNotified.compareAndSet(false, true)) return
         val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity() ?: return
         activity.runOnUiThread {
             Toast.makeText(activity, InstallDiagnostics.TOAST_PREFIX + message, Toast.LENGTH_SHORT).show()
@@ -634,6 +663,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     companion object {
         private const val TAG = "PythonToolsPlugin"
+
+        // Static, so it lasts for the IDE launch even if the plugin is activated again.
+        private val pipChangeNotified = AtomicBoolean(false)
         private const val LANGUAGE_ID = "python"
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
         private const val LANGUAGE_SERVER_PACKAGE = "python-lsp-server[pyflakes,yapf]"
@@ -656,13 +688,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // The dpkg repair output goes to stderr, so a failure there reaches the failure text with apt's own.
         private const val INSTALL_SCRIPT_PREAMBLE =
             "export DEBIAN_FRONTEND=noninteractive\n" +
-                "exec </dev/null\n" +
+                "exec </dev/null 1>&2\n" +
                 "w=0\n" +
                 "while $APT_BUSY_CHECK; do\n" +
                 "  w=\$((w+1))\n" +
                 "  if [ \"\$w\" -gt 60 ]; then break; fi\n" +
                 "  sleep 5\n" +
                 "done\n" +
+                "echo '${InstallDiagnostics.STEP_REPAIR}'\n" +
                 "n=0\n" +
                 "while :; do\n" +
                 "  out=\$(dpkg --force-confdef --force-confold --configure -a 2>&1) && break\n" +
@@ -677,35 +710,43 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "printf '%s\\n' \"\$out\" >&2\n" +
                 "apt-get $APT_OPTS --no-remove -f install || true\n"
 
-        // The marker splits the repair steps' stderr from the install step's, so the failure text comes
-        // from the step that failed (see InstallDiagnostics).
-        private const val INSTALL_STEP_MARKER = "echo '${InstallDiagnostics.STEP_MARKER}' >&2\n"
+        // stdout goes to stderr (exec 1>&2 above) and each step prints a marker as it starts, so the
+        // failure text can tell the repair, update and install steps apart (see InstallDiagnostics).
+        private fun marker(step: String) = "echo '$step'\n"
 
         // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
         // that is down or a repo the student added, gave a warning. A real outage still fails the install
         // step, and the message then comes from apt's own error line.
-        private val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + INSTALL_STEP_MARKER +
-            "apt-get $APT_OPTS update && " +
+        private val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + marker(InstallDiagnostics.STEP_UPDATE) +
+            "apt-get $APT_OPTS update\n" +
+            marker(InstallDiagnostics.STEP_INSTALL) +
             "apt-get $APT_OPTS install python python-pip && " +
             "{ apt-get clean || true; }\n"
 
         // pip only. A working Python must not change: a new minor version drops the student's
         // site-packages, and --no-upgrade stops only the named package, not a dependency. So the install
-        // is simulated first (-s), and is not run if the plan installs, upgrades or removes python or
-        // python3*; it then exits 3 with PYTHON_CHANGE_MARKER on stderr. When dpkg already lists
-        // python-pip as installed, a plain install does nothing for damaged files, so it is reinstalled.
+        // is simulated first (-s), and is not run if the plan installs, upgrades or removes python,
+        // python3* or libpython*; it then exits 3 with PYTHON_CHANGE_MARKER on stderr. When dpkg already
+        // lists python-pip as installed, a plain install does nothing for damaged files, so it is reinstalled.
         private const val PIP_FLAGS = "--no-install-recommends"
-        private val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + INSTALL_STEP_MARKER +
+        private const val PIP_PLAN = "apt-get -s $PIP_FLAGS \$pipflag install python-pip 2>&1"
+        private const val PIP_FLAG_SETUP =
             "pipflag=\n" +
-            "if dpkg -s python-pip 2>/dev/null | grep -q '^Status: install ok installed'; then pipflag=--reinstall; fi\n" +
-            "apt-get $APT_OPTS update || exit 1\n" +
-            "plan=\$(apt-get -s $PIP_FLAGS \$pipflag install python-pip 2>&1) || " +
-            "{ printf '%s\\n' \"\$plan\" >&2; exit 1; }\n" +
-            "if printf '%s\\n' \"\$plan\" | grep -qE '^(Inst|Remv|Purg) python([0-9][^ ]*)? '; then\n" +
-            "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}' >&2; exit 3\n" +
+                "if dpkg -s python-pip 2>/dev/null | grep -q '^Status: install ok installed'; then pipflag=--reinstall; fi\n"
+        private val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + PIP_FLAG_SETUP +
+            marker(InstallDiagnostics.STEP_UPDATE) +
+            "apt-get $APT_OPTS update\n" +
+            marker(InstallDiagnostics.STEP_INSTALL) +
+            "plan=\$($PIP_PLAN) || { printf '%s\\n' \"\$plan\" >&2; exit 1; }\n" +
+            "if printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
+            "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}'; exit 3\n" +
             "fi\n" +
             "apt-get $APT_OPTS $PIP_FLAGS --no-upgrade \$pipflag install python-pip || exit 1\n" +
             "apt-get clean || true\n"
+
+        // The same simulation without update, to ask before announcing an install that would be refused.
+        private val PIP_PLAN_CHECK = PIP_FLAG_SETUP + "plan=\$($PIP_PLAN); " +
+            "printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'"
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"
