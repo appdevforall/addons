@@ -235,7 +235,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 // Only a run that failed because python is missing: "still installing" would hide a real
                 // error such as no entry point or a failing script.
                 if (installJob?.isActive == true && pythonInstalling &&
-                    InstallDiagnostics.isMissingInterpreter(result.exitCode, result.stderr, result.stdout)
+                    InstallDiagnostics.isMissingInterpreter(result.exitCode, result.stderr, result.stdout, pythonMissing = true)
                 ) {
                     notify(InstallDiagnostics.Messages.STILL_INSTALLING)
                     return
@@ -290,10 +290,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         scope.launch {
             installJob?.join()
             if (pythonSetupFailed) {
-                // The failure was already shown. Let the next toolbar refresh try again once Python works.
-                Log.i(TAG, "Skipping the requirements sync: Python is not set up")
-                requirementsSyncedRoot.compareAndSet(path, null)
-                return@launch
+                // Python may have been fixed since (by the student, or another start): look again, so the
+                // sync resumes without a reactivation.
+                if (pythonAvailable(cmd)) {
+                    pythonSetupFailed = false
+                } else {
+                    // The failure was already shown. Let the next toolbar refresh try again.
+                    Log.i(TAG, "Skipping the requirements sync: Python is not set up")
+                    requirementsSyncedRoot.compareAndSet(path, null)
+                    return@launch
+                }
             }
             if (!File(root, "requirements.txt").exists()) return@launch
             val result = pipInstallRequirements(cmd) ?: return@launch
@@ -620,7 +626,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         Log.i(TAG, message)
         val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity() ?: return
         activity.runOnUiThread {
-            Toast.makeText(activity, "Python Tools: $message", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, InstallDiagnostics.TOAST_PREFIX + message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -671,19 +677,35 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "printf '%s\\n' \"\$out\" >&2\n" +
                 "apt-get $APT_OPTS --no-remove -f install || true\n"
 
+        // The marker splits the repair steps' stderr from the install step's, so the failure text comes
+        // from the step that failed (see InstallDiagnostics).
+        private const val INSTALL_STEP_MARKER = "echo '${InstallDiagnostics.STEP_MARKER}' >&2\n"
+
         // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
         // that is down or a repo the student added, gave a warning. A real outage still fails the install
         // step, and the message then comes from apt's own error line.
-        private fun installScript(packages: String) = INSTALL_SCRIPT_PREAMBLE +
+        private val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + INSTALL_STEP_MARKER +
             "apt-get $APT_OPTS update && " +
-            "apt-get $APT_OPTS install $packages && " +
+            "apt-get $APT_OPTS install python python-pip && " +
             "{ apt-get clean || true; }\n"
 
-        private val PYTHON_INSTALL_SCRIPT = installScript("python python-pip")
-
-        // pip only: --no-upgrade keeps apt from moving a working Python to a new minor version,
-        // which would drop the student's site-packages.
-        private val PIP_INSTALL_SCRIPT = installScript("--no-upgrade python-pip")
+        // pip only. A working Python must not change: a new minor version drops the student's
+        // site-packages, and --no-upgrade stops only the named package, not a dependency. So the install
+        // is simulated first (-s), and is not run if the plan installs, upgrades or removes python or
+        // python3*; it then exits 3 with PYTHON_CHANGE_MARKER on stderr. When dpkg already lists
+        // python-pip as installed, a plain install does nothing for damaged files, so it is reinstalled.
+        private const val PIP_FLAGS = "--no-install-recommends"
+        private val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + INSTALL_STEP_MARKER +
+            "pipflag=\n" +
+            "if dpkg -s python-pip 2>/dev/null | grep -q '^Status: install ok installed'; then pipflag=--reinstall; fi\n" +
+            "apt-get $APT_OPTS update || exit 1\n" +
+            "plan=\$(apt-get -s $PIP_FLAGS \$pipflag install python-pip 2>&1) || " +
+            "{ printf '%s\\n' \"\$plan\" >&2; exit 1; }\n" +
+            "if printf '%s\\n' \"\$plan\" | grep -qE '^(Inst|Remv|Purg) python([0-9][^ ]*)? '; then\n" +
+            "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}' >&2; exit 3\n" +
+            "fi\n" +
+            "apt-get $APT_OPTS $PIP_FLAGS --no-upgrade \$pipflag install python-pip || exit 1\n" +
+            "apt-get clean || true\n"
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"
