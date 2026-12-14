@@ -650,8 +650,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "printf '%s\\n' \"\$out\" >&2\n" +
                 "apt-get $APT_OPTS -f install || true\n"
 
+        // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
+        // that is down or a repo the student added, gave a warning. A real outage still fails the install
+        // step, and the message then comes from apt's own error line.
         private fun installScript(packages: String) = INSTALL_SCRIPT_PREAMBLE +
-            "apt-get $APT_OPTS -o APT::Update::Error-Mode=any update && " +
+            "apt-get $APT_OPTS update && " +
             "apt-get $APT_OPTS install $packages && " +
             "{ apt-get clean || true; }\n"
 
