@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,6 +68,7 @@ class McpPluginDebuggerStartTest {
         release.countDown()
         start.join(10_000)
 
+        assertFalse("the worker did not finish", start.isAlive)
         assertTrue(AutomaticServers.servers().isEmpty())
         assertEquals(listeners, AutomaticServers.endpointListenerCount)
     }

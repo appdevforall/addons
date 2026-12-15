@@ -263,7 +263,7 @@ class McpSession(
     /** Tells a stateful server the handshake is complete; failure here is not fatal. */
     private fun notifyInitialized() {
         try {
-            send(JsonRpc.notification("notifications/initialized"))
+            send(JsonRpc.notification("notifications/initialized"), sessionId = sessionId)
         } catch (e: IOException) {
             Log.d(TAG, "Server did not accept notifications/initialized: ${e.message}")
         }
@@ -286,18 +286,27 @@ class McpSession(
     ): JSONObject {
         val envelope = JsonRpc.request(nextId.getAndIncrement().toString(), method, params)
 
+        // The session this request carries, read once and handed to send, so a 404 is attributed to
+        // the session that was refused and not to one another caller has installed since.
+        val sent = sessionId
         val response = try {
-            send(envelope, handle)
+            send(envelope, handle, sent)
         } catch (e: McpHttpException) {
             val retryable = e.statusCode == HttpURLConnection.HTTP_NOT_FOUND &&
-                sessionId != null &&
+                sent != null &&
                 method != METHOD_INITIALIZE
             if (retryable) {
                 Log.i(TAG, "Session expired; re-initializing before retrying $method")
-                sessionId = null
-                initialized = false
+                // Forgotten only if still the refused one: a caller that recovered first has put a
+                // new session here, which this late 404 says nothing about.
+                synchronized(this) {
+                    if (sessionId == sent) {
+                        sessionId = null
+                        initialized = false
+                    }
+                }
                 initialize(handle)
-                send(envelope, handle)
+                send(envelope, handle, sessionId)
             } else {
                 throw e
             }
@@ -329,8 +338,13 @@ class McpSession(
      *   sent, and the request is refused if the call was cancelled meanwhile, while the credentials
      *   were read for instance, or after that, before the connection was connected or while the
      *   body was written. Null for a listing, which no call's cancel reaches.
+     * @param sessionId the `Mcp-Session-Id` to carry, or null for none.
      */
-    private fun send(envelope: JSONObject, handle: McpCallHandle? = null): McpHttpClient.Response {
+    private fun send(
+        envelope: JSONObject,
+        handle: McpCallHandle? = null,
+        sessionId: String?,
+    ): McpHttpClient.Response {
         // Read here rather than held on the session, so the plaintext lives for one request.
         val current = credentials()
         // Forgotten in a finally, so a late cancel does not disconnect a connection whose request
@@ -350,7 +364,7 @@ class McpSession(
         } finally {
             handle?.detach()
         }
-        response.sessionId?.let { sessionId = it }
+        response.sessionId?.let { this.sessionId = it }
         return response
     }
 
