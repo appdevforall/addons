@@ -193,4 +193,33 @@ class InstallDiagnosticsTest {
     @Test fun didNotFinishDoesNotSayCouldNotStart() {
         assertFalse(D.Messages.didNotFinish("Python").contains("Could not start"))
     }
+
+    // F01: dpkg gives the reason on an indented line under its "error processing" line.
+    @Test fun storageFullOnIndentedDpkgLineIsReported() {
+        val stderr = "$I\ndpkg: error processing archive /var/cache/apt/archives/python3.deb (--unpack):\n" +
+            " cannot copy extracted data for './usr/bin/python3': No space left on device\n" +
+            "E: Sub-process /usr/bin/dpkg returned an error code (1)"
+        assertEquals(D.Messages.NO_STORAGE, failure(stderr = stderr))
+    }
+
+    // F02: the once-per-launch notice is spent only when a screen can show it.
+    @Test fun pipNoticeIsNotLostWhenNoScreen() {
+        val flag = java.util.concurrent.atomic.AtomicBoolean(false)
+        val m = D.Messages.PIP_WOULD_UPGRADE_PYTHON
+        assertFalse(D.mayShow(m, screenAvailable = false, pipNoticeShown = flag))
+        assertFalse(flag.get())
+        assertTrue(D.mayShow(m, screenAvailable = true, pipNoticeShown = flag))
+        assertFalse(D.mayShow(m, screenAvailable = true, pipNoticeShown = flag))
+        assertTrue(D.mayShow(D.Messages.DOWNLOADING, screenAvailable = true, pipNoticeShown = flag))
+    }
+
+    // F03: apt and pip wording for a dead connection.
+    @Test fun connectionTimeoutAndFailedMeanNoNetwork() {
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = "$I\nE: Connection timed out while fetching"))
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = "$I\nE: Connection failed [IP: 1.2.3.4 443]"))
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = "$I\nE: Failed to fetch x  connection timed out"))
+        // Unrelated text is not caught.
+        assertFalse(failure(stderr = "$I\nE: The test timed out").contains("internet"))
+        assertFalse(failure(stderr = "$I\nE: Package connection-manager failed").contains("internet"))
+    }
 }

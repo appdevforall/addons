@@ -274,7 +274,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val cmd = commandService ?: return
         val root = projectService?.getCurrentProject()?.rootDir ?: return
         if (!File(root, "requirements.txt").exists()) {
-            notify("Run failed: a dependency is missing and no requirements.txt was found.")
+            notify("Run failed: a package is missing and no requirements.txt.")
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
@@ -331,8 +331,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Failure -> {
                 Log.e(TAG, "pip install -r requirements.txt failed: ${result.stderr.take(2000)}")
                 notify(
-                    "Could not install project dependencies (exit ${result.exitCode}). It needs a network " +
-                        "connection; tap ${actionLabel(ACTION_SYNC_DEPS)} to try again.",
+                    "Install failed. Check internet, tap ${actionLabel(ACTION_SYNC_DEPS)}.",
                 )
             }
             is CommandResult.Cancelled -> Log.i(TAG, "pip install -r requirements.txt cancelled")
@@ -652,8 +651,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun notify(message: String) {
         Log.i(TAG, message)
         // The same advice on every start would only nag: once per IDE launch.
-        if (message == InstallDiagnostics.Messages.PIP_WOULD_UPGRADE_PYTHON && !pipChangeNotified.compareAndSet(false, true)) return
-        val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity() ?: return
+        val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity()
+        if (!InstallDiagnostics.mayShow(message, activity != null, pipChangeNotified)) return
+        activity ?: return
         activity.runOnUiThread {
             Toast.makeText(activity, InstallDiagnostics.TOAST_PREFIX + message, Toast.LENGTH_SHORT).show()
         }

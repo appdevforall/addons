@@ -33,7 +33,10 @@ internal object InstallDiagnostics {
     // source (a dead mirror, a repository the student added) is not.
     private const val MAIN_SOURCE = "appdevforall"
 
-    private val NO_NETWORK = listOf("Could not resolve", "Temporary failure", "Unable to connect", "Network is unreachable")
+    private val NO_NETWORK = listOf(
+        "Could not resolve", "Temporary failure", "Unable to connect", "Network is unreachable",
+        "connection timed out", "Connection failed",
+    )
     private val NOT_FOUND = listOf("Unable to locate package", "404  Not Found", "404 Not Found", "Hash Sum mismatch")
     private val LOCKED = listOf("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process")
     private val TLS = listOf("NOSPLIT", "Clearsigned file isn't valid", "certificate verif", "server certificate", "SSL certificate")
@@ -56,8 +59,24 @@ internal object InstallDiagnostics {
         return out
     }
 
-    private fun hardLines(lines: List<String>) =
-        lines.filter { it.startsWith("E:") || it.startsWith("dpkg: error") }
+    /**
+     * The error lines of a step, each with the indented lines under it: dpkg puts the reason (such as
+     * "No space left on device") on a continuation line. Pass the lines untrimmed.
+     */
+    private fun hardLines(lines: List<String>): List<String> {
+        val blocks = mutableListOf<String>()
+        var inBlock = false
+        for (line in lines) {
+            val t = line.trim()
+            if (line.first().isWhitespace()) {
+                if (inBlock) blocks[blocks.lastIndex] = blocks.last() + " " + t
+            } else {
+                inBlock = t.startsWith("E:") || t.startsWith("dpkg: error")
+                if (inBlock) blocks.add(t)
+            }
+        }
+        return blocks
+    }
 
     /**
      * What the update step says about the IDE's own source, as one message or null. apt prints a failed
@@ -117,6 +136,15 @@ internal object InstallDiagnostics {
             (exitCode == 127 && pythonMissing)
     }
 
+    /**
+     * Whether a toast may be shown now. The Python-change advice shows once per IDE launch, and its
+     * flag is spent only when a screen is there to show it, so an early call does not lose it.
+     */
+    fun mayShow(message: String, screenAvailable: Boolean, pipNoticeShown: java.util.concurrent.atomic.AtomicBoolean): Boolean {
+        if (!screenAvailable) return false
+        return message != Messages.PIP_WOULD_UPGRADE_PYTHON || pipNoticeShown.compareAndSet(false, true)
+    }
+
     /** Shortens a detail line so the whole message still fits a toast. */
     fun shorten(text: String, max: Int): String =
         if (text.length <= max) text else text.take(max - 1).trimEnd() + "…"
@@ -162,8 +190,8 @@ internal object InstallDiagnostics {
         if (stderr.contains(PYTHON_CHANGE_MARKER)) return Messages.PIP_WOULD_UPGRADE_PYTHON
         if (error?.contains("timed out") == true) return Messages.INSTALL_TIMED_OUT
         val all = steps(stderr)
-        val installHard = hardLines((all[STEP_INSTALL] ?: emptyList()).map { it.trim() })
-        val repairHard = hardLines((all[STEP_REPAIR] ?: emptyList()).map { it.trim() })
+        val installHard = hardLines(all[STEP_INSTALL] ?: emptyList())
+        val repairHard = hardLines(all[STEP_REPAIR] ?: emptyList())
         val reason = updateReason(all[STEP_UPDATE] ?: emptyList())
         val message = when {
             installHard.isNotEmpty() && installHard.all { l -> UNKNOWN_PACKAGE.any { l.contains(it) } } &&
