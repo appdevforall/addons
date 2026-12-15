@@ -27,8 +27,7 @@ the editor's bottom drawer.
 
 ## Supported IDE versions
 
-`26.29`–`26.31` (`plugin.min_ide_version` / `plugin.max_ide_version`) — covers the current stable
-release and the two before it.
+`26.51`–`26.99` (`plugin.min_ide_version` / `plugin.max_ide_version`).
 
 ## What a row shows
 
