@@ -28,6 +28,8 @@ class McpPluginDebuggerStartTest {
     private val entered = CountDownLatch(1)
     private val release = CountDownLatch(1)
     private lateinit var plugin: McpPlugin
+    private val active = AtomicBoolean(true)
+    private var worker: Thread? = null
 
     @Before
     fun setUp() {
@@ -52,7 +54,11 @@ class McpPluginDebuggerStartTest {
 
     @After
     fun tearDown() {
+        // Also reached when an assertion fails before the test ends the activation itself, so the
+        // worker never runs on during or after teardown.
+        active.set(false)
         release.countDown()
+        worker?.join(10_000)
         plugin.dispose()
         AutomaticServers.install(null)
     }
@@ -60,8 +66,7 @@ class McpPluginDebuggerStartTest {
     @Test
     fun `an activation that ends during the first read installs nothing and touches no listener`() {
         val listeners = AutomaticServers.endpointListenerCount
-        val active = AtomicBoolean(true)
-        val start = Thread { plugin.startDebuggerEntry { active.get() } }.also { it.start() }
+        val start = Thread { plugin.startDebuggerEntry { active.get() } }.also { worker = it; it.start() }
         assertTrue("the read never started", entered.await(10, TimeUnit.SECONDS))
 
         active.set(false)
