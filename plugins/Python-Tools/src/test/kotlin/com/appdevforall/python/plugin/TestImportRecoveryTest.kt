@@ -44,7 +44,7 @@ class TestImportRecoveryTest {
         return root
     }
 
-    private fun error(module: String = "sympy", test: String = "test_x.py") = CollectionImportError(module, test)
+    private fun error(module: String = "sympy") = CollectionImportError(module)
 
     @Test
     fun finishRunsOnceOnSuccess() {
@@ -125,7 +125,7 @@ class TestImportRecoveryTest {
         val root = project()
         r.recover(error(), root, "Run tests")
         runQueued()
-        assertEquals("requirements.txt doesn't install sympy. Add the package that provides it, then tap Run tests again.", messages.last())
+        assertEquals("Can't import sympy. Check its name or add it to requirements.txt.", messages.last())
         r.recover(error(), root, "Run tests")
         runQueued()
         assertEquals(2, installs)
@@ -172,32 +172,68 @@ class TestImportRecoveryTest {
         assertEquals(b, r.ended("python.test", b))
     }
 
-    @Test
-    fun aProjectHoldingTheModuleNeverInstalls() {
-        val root = project()
-        File(root, "app").mkdir()
-        File(root, "app/__init__.py").writeText("")
-        recovery().recover(error("app.models"), root, "Run tests")
+    private fun write(root: File, vararg paths: String) = paths.forEach { path ->
+        File(root, path).also { it.parentFile?.mkdirs() }.writeText("")
+    }
+
+    private fun recoverWithoutInstall(root: File, module: String): List<String> {
+        recovery().recover(error(module), root, "Run tests")
         runQueued()
         assertEquals(0, installs)
-        assertEquals(listOf("Can't import app.models: app/models.py is missing."), messages)
+        return messages
     }
 
     @Test
-    fun aRenamedMainInstallsThenGetsBothCauses() {
-        probeResult = false
-        recovery().recover(error("main", "test_main.py"), project("flask\n"), "Run tests")
+    fun aMissingSubmoduleOfAPackageInTheProjectIsNamedWithoutInstalling() {
+        val root = project()
+        write(root, "app/__init__.py")
+        assertEquals(listOf("Can't import app.models: app/models.py is missing."), recoverWithoutInstall(root, "app.models"))
+    }
+
+    @Test
+    fun aModuleWhoseFileExistsSaysSoWithoutInstalling() {
+        val root = project()
+        write(root, "helpers.py")
+        assertEquals(listOf("Can't import helpers, though helpers.py exists. See the error above."), recoverWithoutInstall(root, "helpers"))
+    }
+
+    @Test
+    fun aMisspelledSubmoduleInASrcLayoutGetsTheGenericMessageWithoutInstalling() {
+        val root = project()
+        write(root, "src/shop/__init__.py", "src/shop/cart.py")
+        assertEquals(listOf("Can't import shop.crat. Check its name or add it to requirements.txt."), recoverWithoutInstall(root, "shop.crat"))
+    }
+
+    @Test
+    fun aHelperInAnotherTestFolderGetsTheGenericMessageWithoutInstalling() {
+        val root = project()
+        write(root, "tests/helpers.py", "tests/unit/test_cart.py")
+        assertEquals(listOf("Can't import helpers. Check its name or add it to requirements.txt."), recoverWithoutInstall(root, "helpers"))
+    }
+
+    @Test
+    fun aMissingConftestImportInstallsWhenNothingInTheProjectHasTheName() {
+        // The conftest exit-4 case reaches recover() like any other collection error.
+        val root = project("factory-boy\n")
+        write(root, "tests/conftest.py")
+        recovery().recover(TestRecovery.collectionImportError(4, "ImportError while loading conftest '/p/tests/conftest.py'.\nE   ModuleNotFoundError: No module named 'factory'")!!, root, "Run tests")
         runQueued()
         assertEquals(1, installs)
-        assertEquals("Can't import main. If main is your own file, check its name; if it's a package, add it to requirements.txt.", messages.last())
+        assertEquals("Dependencies installed. Tap Run tests again.", messages.last())
     }
 
     @Test
-    fun noRequirementsFileGetsAnAddItMessageAndNoInstall() {
-        recovery().recover(error(), project(null), "Run tests")
+    fun aRenamedMainInstallsThenGetsTheGenericMessage() {
+        probeResult = false
+        recovery().recover(error("main"), project("flask\n"), "Run tests")
         runQueued()
-        assertEquals(0, installs)
-        assertEquals(listOf("Can't import sympy. Add it to requirements.txt, then tap Run tests again."), messages)
+        assertEquals(1, installs)
+        assertEquals("Can't import main. Check its name or add it to requirements.txt.", messages.last())
+    }
+
+    @Test
+    fun noRequirementsFileGetsTheGenericMessageAndNoInstall() {
+        assertEquals(listOf("Can't import sympy. Check its name or add it to requirements.txt."), recoverWithoutInstall(project(null), "sympy"))
     }
 
     @Test

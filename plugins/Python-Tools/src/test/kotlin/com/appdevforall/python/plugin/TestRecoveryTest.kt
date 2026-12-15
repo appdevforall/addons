@@ -2,7 +2,6 @@ package com.appdevforall.python.plugin
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -24,117 +23,108 @@ class TestRecoveryTest {
     """.trimIndent()
 
     @Test
-    fun parsesModuleAndTestFile() {
-        val error = TestRecovery.collectionImportError(collectionOutput("tests/test_main.py", "main"))
-        assertNotNull(error)
-        assertEquals("main", error!!.module)
-        assertEquals("tests/test_main.py", error.testPath)
+    fun parsesTheModuleFromACollectionError() {
+        assertEquals("main", TestRecovery.collectionImportError(2, collectionOutput("tests/test_main.py", "main"))?.module)
+    }
+
+    @Test
+    fun aConftestImportErrorWithExit4IsRecognized() {
+        // pytest exits 4 (usage error) when conftest.py can't be imported; there is no "ERROR collecting" header.
+        val output = """
+            ImportError while loading conftest '/p/tests/conftest.py'.
+            tests/conftest.py:1: in <module>
+                import factory
+            E   ModuleNotFoundError: No module named 'factory'
+        """.trimIndent()
+        assertEquals("factory", TestRecovery.collectionImportError(4, output)?.module)
+        assertEquals("main", TestRecovery.collectionImportError(4, collectionOutput("test_main.py", "main"))?.module)
+    }
+
+    @Test
+    fun otherExitCodesAreNotCollectionErrors() {
+        // Exit 1: tests ran and failed; their output can print text that looks like a collection error.
+        assertNull(TestRecovery.collectionImportError(1, collectionOutput("test_main.py", "main")))
+        assertNull(TestRecovery.collectionImportError(5, collectionOutput("test_main.py", "main")))
     }
 
     @Test
     fun noCollectionErrorIsNull() {
-        assertNull(TestRecovery.collectionImportError("E   ModuleNotFoundError: No module named 'x'"))
+        assertNull(TestRecovery.collectionImportError(2, "E   ModuleNotFoundError: No module named 'x'"))
     }
 
-    private fun own(r: TestRecovery.Resolution) = (r as? TestRecovery.Resolution.Own)?.path
+    private fun own(r: TestRecovery.Resolution?) = (r as? TestRecovery.Resolution.Own)?.path
+
+    private fun write(root: File, vararg paths: String) = paths.forEach { path ->
+        File(root, path).also { it.parentFile?.mkdirs() }.writeText("")
+    }
 
     @Test
-    fun fileOrPackageInTheProjectIsOwn() {
+    fun fileOrPackageInTheProjectFolderIsOwn() {
         val root = tmp.newFolder()
-        File(root, "helpers.py").writeText("")
-        File(root, "pkg").mkdir()
-        File(root, "pkg/__init__.py").writeText("")
-        File(root, "pkg/sub.py").writeText("")
+        write(root, "helpers.py", "pkg/__init__.py", "pkg/sub.py")
         assertEquals("helpers.py", own(TestRecovery.resolve(root, "helpers")))
         assertEquals("pkg/", own(TestRecovery.resolve(root, "pkg")))
         assertEquals("pkg/sub.py", own(TestRecovery.resolve(root, "pkg.sub")))
+        assertEquals(
+            "Can't import pkg.sub, though pkg/sub.py exists. See the error above.",
+            TestRecovery.ownFileMessage("pkg.sub", "pkg/sub.py"),
+        )
     }
 
     @Test
-    fun aFolderWithoutInitIsANamespacePackageSoItIsOwn() {
+    fun aMissingSubmoduleUnderAPackageInTheProjectFolderIsNamed() {
         val root = tmp.newFolder()
-        File(root, "pkg").mkdir()
-        assertEquals("pkg/", own(TestRecovery.resolve(root, "pkg")))
+        write(root, "app/__init__.py", "app/models/__init__.py")
+        assertEquals("app/views.py", (TestRecovery.resolve(root, "app.views") as TestRecovery.Resolution.MissingPart).path)
+        assertEquals("app/models/user.py", (TestRecovery.resolve(root, "app.models.user") as TestRecovery.Resolution.MissingPart).path)
+        assertEquals("Can't import app.views: app/views.py is missing.", TestRecovery.missingPartMessage("app.views", "app/views.py"))
     }
 
     @Test
-    fun aMissingSubmoduleUnderAnExistingPackageIsNamed() {
+    fun unclearCasesResolveToNothing() {
         val root = tmp.newFolder()
-        File(root, "app").mkdir()
-        File(root, "app/__init__.py").writeText("")
-        val r = TestRecovery.resolve(root, "app.models")
-        assertEquals("app/models.py", (r as TestRecovery.Resolution.MissingPart).path)
-        assertEquals("Can't import app.models: app/models.py is missing.", TestRecovery.missingPartMessage("app.models", r.path))
-    }
-
-    @Test
-    fun aNamespaceFolderMissingItsFileIsNamed() {
-        val root = tmp.newFolder()
-        File(root, "app").mkdir()
-        val r = TestRecovery.resolve(root, "app.models.user")
-        assertEquals("app/models.py", (r as TestRecovery.Resolution.MissingPart).path)
-    }
-
-    @Test
-    fun aSrcLayoutModuleIsReportedAsHiddenFromTests() {
-        val root = tmp.newFolder()
-        File(root, "src/app").mkdirs()
-        File(root, "src/app/__init__.py").writeText("")
-        val r = TestRecovery.resolve(root, "app")
-        assertEquals("app", (r as TestRecovery.Resolution.InSrc).top)
-        assertEquals("Can't import app: it is in src/, where tests can't see it. Move it into the project folder.", TestRecovery.inSrcMessage("app"))
-    }
-
-    @Test
-    fun aRootModuleWinsOverSrc() {
-        val root = tmp.newFolder()
-        File(root, "src").mkdir()
-        File(root, "src/main.py").writeText("")
-        File(root, "main.py").writeText("")
-        assertEquals("main.py", own(TestRecovery.resolve(root, "main")))
-    }
-
-    @Test
-    fun aMissingFileIsNotInTheProjectSoTheInstallStillRuns() {
-        val root = tmp.newFolder()
-        // A renamed main.py, and pip packages whose import name differs from their pip name: none is decided by name.
-        for (module in listOf("main", "yaml", "sklearn", "PIL", "cv2", "bs4", "dotenv", "dateutil", "yaml.constructor")) {
-            assertTrue(module, TestRecovery.resolve(root, module) === TestRecovery.Resolution.NotInProject)
+        // A namespace folder (no __init__.py), a module used as a package, and a package that also exists under src/.
+        write(root, "ns/a.py", "mod.py", "dup/__init__.py", "src/dup/__init__.py", "src/dup/real.py")
+        for (module in listOf("ns", "ns.b", "mod.sub", "dup.reel", "missing", "missing.sub")) {
+            assertNull(module, TestRecovery.resolve(root, module))
         }
     }
 
     @Test
-    fun ownFileMessageNamesThePathThatExists() {
-        val msg = TestRecovery.ownFileMessage("main", "src/main.py")
-        assertTrue(msg, msg.contains("src/main.py exists, but the error is inside it"))
+    fun aMisspelledSubmoduleInASrcLayoutIsUnclear() {
+        // pytest's pythonpath = src can make src/ importable, so neither "move it" nor "it's missing" is safe to say.
+        val root = tmp.newFolder()
+        write(root, "src/shop/__init__.py", "src/shop/cart.py")
+        assertNull(TestRecovery.resolve(root, "shop.crat"))
+        assertFalse(TestRecovery.mayBeAPackage(root, "shop.crat"))
     }
 
     @Test
-    fun noRequirementsFileGetsAnAddItMessage() {
-        assertEquals(
-            "Can't import sympy. Add it to requirements.txt, then tap Run tests again.",
-            TestRecovery.noRequirementsMessage("sympy.core"),
-        )
+    fun aHelperInAnotherTestFolderIsNotAPackage() {
+        val root = tmp.newFolder()
+        write(root, "tests/helpers.py", "tests/unit/test_cart.py")
+        assertNull(TestRecovery.resolve(root, "helpers"))
+        assertFalse(TestRecovery.mayBeAPackage(root, "helpers"))
     }
 
     @Test
-    fun renamedMainGetsBothCausesAfterTheInstall() {
-        val msg = TestRecovery.stillMissingMessage("main", "test_main.py", "Run tests")
-        assertEquals("Can't import main. If main is your own file, check its name; if it's a package, add it to requirements.txt.", msg)
+    fun nothingInTheProjectMayBeAPackage() {
+        val root = tmp.newFolder()
+        // A venv inside the project holds installed packages, not the student's modules.
+        write(root, "main.py", ".venv/lib/python3.12/site-packages/yaml/__init__.py", "venv/lib/sympy.py")
+        File(root, "env").mkdir()
+        write(root, "env/pyvenv.cfg", "env/lib/requests.py")
+        for (module in listOf("yaml", "yaml.constructor", "sympy", "requests", "PIL")) {
+            assertTrue(module, TestRecovery.mayBeAPackage(root, module))
+        }
+        assertFalse(TestRecovery.mayBeAPackage(root, "main"))
     }
 
     @Test
-    fun testRequestsWithoutTheRequirementIsNotOnlyYourOwnFile() {
-        val msg = TestRecovery.stillMissingMessage("requests", "tests/test_requests.py", "Run tests")
-        assertTrue(msg, msg.contains("if it's a package, add it to requirements.txt"))
-    }
-
-    @Test
-    fun otherTestNamesKeepTheNotListedMessage() {
-        assertEquals(
-            "requirements.txt doesn't install sympy. Add the package that provides it, then tap Run tests again.",
-            TestRecovery.stillMissingMessage("sympy", "test_x.py", "Run tests"),
-        )
+    fun theGenericMessageFitsAToast() {
+        val msg = TestRecovery.genericMessage("helpers")
+        assertEquals("Can't import helpers. Check its name or add it to requirements.txt.", msg)
+        assertTrue(msg.length <= 72)
     }
 
     @Test

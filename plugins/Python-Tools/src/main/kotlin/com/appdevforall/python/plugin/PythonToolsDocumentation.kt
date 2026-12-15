@@ -64,17 +64,18 @@ internal object PythonToolsDocumentation {
                 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not
                 installed yet it is fetched with pip before the tests start, which needs an internet
                 connection. When the project has no tests yet, it says so instead of failing, and when a test
-                file has no test functions it says that. If pytest cannot even load a test file because a module is
-                missing, Run tests first looks for it in your project (<code>app.models</code> is
-                <code>app/models.py</code>). If the file is there it says the error is inside it, if a file is missing
-                it names it, and if the module is only in <code>src</code> it says tests can't see it there; none of
-                these installs anything. Otherwise, when the project has a <code>requirements.txt</code>, the
-                dependencies are installed for you (once per module, and again after you edit it) and you are asked
-                to tap Run tests again. Without a <code>requirements.txt</code> you are told to add the module to
-                one. If the install fails, the message says why, and that you need an internet connection when that
-                is the cause. If the module is still missing, you are told to add the package that provides it, or
-                to check the file's name when the test file is named for it. If you tap Run tests while the install
-                is still running, you are asked to wait. For any other missing-module problem, tap
+                file has no test functions it says that. If pytest cannot load a test file or <code>conftest.py</code>
+                because a module is missing, Run tests looks in your project folder (<code>app.models</code> is
+                <code>app/models.py</code>). If that file is there it says so, and if <code>app</code> is there but
+                <code>models.py</code> is missing it names it. In every other case, such as a module under
+                <code>src</code> or in another test folder, it asks you to check the name or add it to
+                <code>requirements.txt</code>. Nothing is installed when a file or folder in your project has the
+                module's name. Otherwise, when the project has a <code>requirements.txt</code>, the dependencies
+                are installed for you (once per module, and again after you edit it) and you are asked to tap Run
+                tests again. If the install fails, the message says why, and that you need an internet connection
+                when that is the cause. If the module is still missing, you get the same check-the-name message. If
+                you tap Run tests while the install is still running, you are asked to wait. For any other
+                missing-module problem, tap
                 <b>Install requirements</b>.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
             """.trimIndent(),

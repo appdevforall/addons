@@ -2,8 +2,8 @@ package com.appdevforall.python.plugin
 
 import java.io.File
 
-/** A pytest collection error caused by a missing module, and the test file that hit it. */
-internal class CollectionImportError(val module: String, val testPath: String)
+/** A pytest collection error (a test file or conftest.py) caused by a missing module. */
+internal class CollectionImportError(val module: String)
 
 /**
  * Pure decisions behind Run tests recovery, kept free of Android types so they can be unit tested.
@@ -14,7 +14,9 @@ internal object TestRecovery {
     const val PROBE_NOT_FOUND = 3
 
     private val MODULE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")
-    private val COLLECTION_HEADER = Regex("(?m)^_+ ERROR collecting (.+?) _+$")
+    /** pytest exits 2 when collection errors stop the run, and 4 when conftest.py fails to import. */
+    private val COLLECTION_EXIT_CODES = setOf(2, 4)
+    private val COLLECTION_HEADER = Regex("(?m)^(?:_+ ERROR collecting .+? _+|ImportError while loading conftest '.+'\\.)$")
     private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
     private val MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
 
@@ -33,92 +35,85 @@ internal object TestRecovery {
 
     fun isPlainModuleName(module: String): Boolean = MODULE_NAME.matches(module)
 
-    /** The first collection error in pytest [output] that names a missing module, or null. */
-    fun collectionImportError(output: String): CollectionImportError? =
-        COLLECTION_HEADER.findAll(output).firstNotNullOfOrNull { header ->
+    /**
+     * The first collection error in pytest [output] that names a missing module, or null. Only exit codes 2 and 4 count:
+     * exit 1 means tests ran and failed, and a failing test's output can print text that looks like a collection error.
+     */
+    fun collectionImportError(exitCode: Int, output: String): CollectionImportError? {
+        if (exitCode !in COLLECTION_EXIT_CODES) return null
+        return COLLECTION_HEADER.findAll(output).firstNotNullOfOrNull { header ->
             val rest = output.substring(header.range.last + 1)
             val section = rest.substring(0, SECTION_END.find(rest)?.range?.first ?: rest.length)
-            MISSING_MODULE.find(section)?.let { CollectionImportError(it.groupValues[1], header.groupValues[1]) }
+            MISSING_MODULE.find(section)?.let { CollectionImportError(it.groupValues[1]) }
         }
+    }
 
-    /** Where a missing module stands against the student's project, found the way Python looks for it. */
+    /** The two cases where the project's files say for sure what is wrong. Anything else gets [genericMessage]. */
     sealed class Resolution {
-        /** The whole dotted path exists ([path] is a file, or a folder ending in `/`). The import still fails, so the problem is inside it. */
+        /** The whole dotted path exists in the project folder ([path] is a file, or a package folder ending in `/`). */
         class Own(val path: String) : Resolution()
 
-        /** The first parts exist in the project, but [path] (the next part) doesn't. */
+        /** The packages exist in the project folder, but [path] (the next part) doesn't, and nothing else shares the top name. */
         class MissingPart(val path: String) : Resolution()
-
-        /** The module is only under `src/`, where plain pytest can't see it. */
-        class InSrc(val top: String) : Resolution()
-
-        /** Nothing in the project matches, so it may be a pip package. */
-        object NotInProject : Resolution()
     }
 
     /**
-     * Walks the dotted [module] from the project folder: each part is a folder (with or without `__init__.py`, so a
-     * namespace folder counts) or, for the last part or a plain module, `<part>.py`. If the project folder has no match
-     * but `src/` does, the answer is [Resolution.InSrc].
+     * Walks the dotted [module] from the project folder through regular packages (folders with `__init__.py`). Returns
+     * null when unsure: the top name isn't in the project folder, a folder has no `__init__.py` (namespace packages can
+     * merge with other folders), a part is a `.py` file, or a part is missing while the top name also exists elsewhere
+     * (for example under `src/`, which a pytest `pythonpath` setting can put first).
      */
-    fun resolve(root: File, module: String): Resolution {
+    fun resolve(root: File, module: String): Resolution? {
         val parts = module.split('.')
-        val atRoot = walk(root, "", parts)
-        if (atRoot != null) return atRoot
-        if (walk(File(root, "src"), "src/", parts) != null) return Resolution.InSrc(parts.first())
-        return Resolution.NotInProject
-    }
-
-    private fun walk(base: File, prefix: String, parts: List<String>): Resolution? {
-        var dir = base
-        var rel = prefix
+        var dir = root
+        var rel = ""
         for ((i, part) in parts.withIndex()) {
             val folder = File(dir, part)
-            val file = File(dir, "$part.py")
+            val isPackage = File(folder, "__init__.py").isFile
             val last = i == parts.lastIndex
             when {
-                last && file.isFile -> return Resolution.Own("$rel$part.py")
-                last && folder.isDirectory -> return Resolution.Own("$rel$part/")
-                !last && folder.isDirectory -> {
+                // A package wins over a module of the same name, as in Python.
+                isPackage && last -> return Resolution.Own("$rel$part/")
+                last && File(dir, "$part.py").isFile -> return Resolution.Own("$rel$part.py")
+                isPackage -> {
                     dir = folder
                     rel = "$rel$part/"
                 }
-                !last && file.isFile -> return Resolution.Own("$rel$part.py")
-                i == 0 -> return null
-                else -> return Resolution.MissingPart("$rel$part.py")
+                i > 0 && !folder.exists() && !File(dir, "$part.py").exists() &&
+                    locations(root, parts.first()) == listOf(File(root, parts.first())) ->
+                    return Resolution.MissingPart("$rel$part.py")
+                else -> return null
             }
         }
         return null
     }
 
-    /** True when the failing test file is named for the module (`test_<name>.py` or `<name>_test.py`). Used only to pick a message. */
-    fun nameMatchesTest(module: String, testPath: String): Boolean {
-        val top = module.substringBefore('.')
-        val name = File(testPath).name.removeSuffix(".py")
-        return name == "test_$top" || name == "${top}_test"
-    }
+    /** Folders pytest and Python tooling never hold the student's own modules in; a venv holds every installed package. */
+    private val SKIPPED_DIRS = setOf("venv", ".venv", "build", "dist", "node_modules", "__pycache__", "site-packages", "CVS")
 
-    /** The message when the module is still missing after the requirements install. The name never decides to skip the install. */
-    fun stillMissingMessage(module: String, testPath: String, retryLabel: String): String {
-        val top = module.substringBefore('.')
-        return if (nameMatchesTest(module, testPath)) {
-            "Can't import $top. If $top is your own file, check its name; if it's a package, add it to requirements.txt."
-        } else {
-            "requirements.txt doesn't install $module. Add the package that provides it, then tap $retryLabel again."
-        }
-    }
+    private fun skipped(dir: File): Boolean =
+        dir.name in SKIPPED_DIRS || dir.name.startsWith(".") || dir.name.endsWith(".egg") || File(dir, "pyvenv.cfg").exists()
+
+    /** Every `<name>.py` file and `<name>` folder in the project, at any depth, outside virtual environments and build folders. */
+    fun locations(root: File, name: String): List<File> =
+        root.walkTopDown()
+            .maxDepth(MAX_DEPTH)
+            .onEnter { it == root || !skipped(it) }
+            .filter { it != root && (it.name == "$name.py" && it.isFile || it.name == name && it.isDirectory) }
+            .toList()
+
+    private const val MAX_DEPTH = 12
+
+    /** True when nothing in the project has the module's top name, so it can only come from an installed package. */
+    fun mayBeAPackage(root: File, module: String): Boolean = locations(root, module.substringBefore('.')).isEmpty()
 
     /** The message when the module's whole path exists in the project but Python still can't import it. */
-    fun ownFileMessage(module: String, path: String): String =
-        "Can't import $module: $path exists, but the error is inside it. See the message above."
+    fun ownFileMessage(module: String, path: String): String = "Can't import $module, though $path exists. See the error above."
 
     fun missingPartMessage(module: String, path: String): String = "Can't import $module: $path is missing."
 
-    fun inSrcMessage(top: String): String =
-        "Can't import $top: it is in src/, where tests can't see it. Move it into the project folder."
-
-    fun noRequirementsMessage(module: String): String =
-        "Can't import ${module.substringBefore('.')}. Add it to requirements.txt, then tap Run tests again."
+    /** For every case the project's files don't settle, and when requirements.txt didn't provide the module. */
+    fun genericMessage(module: String): String = "Can't import $module. Check its name or add it to requirements.txt."
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =

@@ -13,7 +13,7 @@ internal sealed class InstallOutcome {
 /**
  * What Run tests does when pytest can't load a test file because a module is missing (and the Run actions' install
  * after a missing dependency). The probe, install, notify, launch and clock are passed in, so a test can drive every
- * step: own-file check, claim, install, probe, message, and finish.
+ * step: project check, claim, install, probe, message, and finish.
  *
  * [probe] is true or false when it settled whether the top-level module is installed, null when it could not tell.
  * [launch] starts a coroutine that must still run its body, and so its finish, if the scope is cancelled first.
@@ -49,19 +49,21 @@ internal class TestImportRecovery(
     private fun passKey(label: String, root: File) = "$label|${root.path}"
 
     /**
-     * Acts on a missing module found while collecting tests in [root]. A module the project itself holds (or part of
-     * it) never starts an install. Pip names and import names differ (yaml and PyYAML), so the test file's name only
-     * chooses a message afterwards. One install runs per project and module; the key is released when the module
-     * still isn't installed, and an installed key is tried again once requirements.txt changes or the module is gone.
+     * Acts on a missing module found while collecting tests in [root]. Only two cases get a specific message: the
+     * module's path exists in the project folder, or a submodule of a package there is missing. A requirements.txt
+     * install runs only when nothing in the project has the module's top name, so it can only be a package; every
+     * other case gets the generic message. One install runs per project and module; the key is released when the
+     * module still isn't installed, and an installed key is tried again once requirements.txt changes or the module is gone.
      */
     fun recover(error: CollectionImportError, root: File, label: String) {
         when (val found = TestRecovery.resolve(root, error.module)) {
             is TestRecovery.Resolution.Own -> return notify(TestRecovery.ownFileMessage(error.module, found.path))
             is TestRecovery.Resolution.MissingPart -> return notify(TestRecovery.missingPartMessage(error.module, found.path))
-            is TestRecovery.Resolution.InSrc -> return notify(TestRecovery.inSrcMessage(found.top))
-            TestRecovery.Resolution.NotInProject -> Unit
+            null -> Unit
         }
-        if (!File(root, "requirements.txt").isFile) return notify(TestRecovery.noRequirementsMessage(error.module))
+        if (!TestRecovery.mayBeAPackage(root, error.module) || !File(root, "requirements.txt").isFile) {
+            return notify(TestRecovery.genericMessage(error.module))
+        }
         claimAndStart(error, root, label, recheck = true)
     }
 
@@ -122,7 +124,7 @@ internal class TestImportRecovery(
                         val passedMeanwhile = lastPassAt[passKey(label, root)]?.let { it - startedAt > 0 } ?: false
                         when {
                             found == false && missing != null ->
-                                notify(TestRecovery.stillMissingMessage(missing.module, missing.testPath, label))
+                                notify(TestRecovery.genericMessage(missing.module))
                             // Unsettled check: not recorded as installed, so a later tap can try again.
                             found == null -> if (!passedMeanwhile) notify("Tap $label again.")
                             // Only the top-level package was looked up, so a dotted import isn't confirmed.

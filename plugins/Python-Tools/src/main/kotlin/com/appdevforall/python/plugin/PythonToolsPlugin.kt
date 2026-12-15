@@ -574,15 +574,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private class RequirementsInstall(val root: File, val job: Job)
 
     /**
-     * The collection error when pytest stopped while collecting a test file because a module is missing, or null
+     * The collection error when pytest stopped loading a test file or conftest.py because a module is missing, or null
      * otherwise. A failing test that only mentions ImportError doesn't count.
      */
-    private fun testCollectionImportFailure(result: CommandResult.Failure): CollectionImportError? {
-        // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
-        // test's captured output can print text that looks like a collection error, so the code decides.
-        if (result.exitCode != PYTEST_INTERRUPTED) return null
-        return TestRecovery.collectionImportError(result.stdout + "\n" + result.stderr)
-    }
+    private fun testCollectionImportFailure(result: CommandResult.Failure): CollectionImportError? =
+        TestRecovery.collectionImportError(result.exitCode, result.stdout + "\n" + result.stderr)
 
     private fun stillInstallingMessage(retryLabel: String): String =
         "Still installing dependencies. Tap $retryLabel again when it says \"Dependencies installed\"."
@@ -1077,7 +1073,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private val ENTRY_POINTS = listOf("app.py", "main.py", "manage.py", "__main__.py", "wsgi.py")
         // Python 3's message for a name missing from an importable module; group 1 is the module.
         private val CANNOT_IMPORT_NAME = Regex("""cannot import name '[^']+' from '([^']+)'""")
-        private const val PYTEST_INTERRUPTED = 2
         private const val TAG = "PythonToolsPlugin"
 
         // Static, so it lasts for the IDE launch even if the plugin is activated again.

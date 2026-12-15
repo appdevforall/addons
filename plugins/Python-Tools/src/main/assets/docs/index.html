@@ -93,17 +93,17 @@ is fetched with pip before the tests start, so the first run needs an internet c
 takes longer than later ones. pytest runs the functions whose names start with <code>test_</code>
 in files named <code>test_*.py</code>. When the project has no tests yet, Run tests says so
 instead of failing; when there is a test file but pytest found no test functions in it, it says that
-instead. If pytest cannot even load a test file because a module is missing, Run tests first looks for it in
-your project, following the dotted name the way Python does (<code>app.models</code> is <code>app/models.py</code>).
-If the file is there, it says the error is inside it. If the folder is there but a file in it is missing, it names the
-missing file. If the module is only inside <code>src</code>, it tells you tests can't see it there. In each of those
-cases nothing is installed. Otherwise, when the project has a <code>requirements.txt</code>, the dependencies are
-installed for you (once per module, and again after you edit <code>requirements.txt</code>) and you are asked to
-tap Run tests again. With no <code>requirements.txt</code>, you are told to add the module to one. If the install
-fails, the message gives pip's error, and says you need an internet connection when that is the cause. If the module
-is still missing afterwards, you are told to add the package that provides it; when the test file is named for the
-module (for example <code>test_main.py</code> after you renamed <code>main.py</code>), the message also suggests
-checking your own file's name. If you tap Run tests while the install is still running, you are asked to wait. For
+instead. If pytest cannot load a test file or <code>conftest.py</code> because a module is missing, Run tests
+first looks in your project folder, following the dotted name the way Python does (<code>app.models</code> is
+<code>app/models.py</code>). If that file is there, it says so, and the error above tells you more. If the
+<code>app</code> package is there but <code>models.py</code> is missing, it names the missing file. In every other case,
+for example when the module is under <code>src</code> or in another test folder, it says it can't import the module and
+asks you to check its name or add it to <code>requirements.txt</code>. Nothing is installed when any file or folder
+in your project has the module's name. Otherwise, when the project has a <code>requirements.txt</code>, the
+dependencies are installed for you (once per module, and again after you edit <code>requirements.txt</code>) and you
+are asked to tap Run tests again. If the install fails, the message gives pip's error, and says you need an internet
+connection when that is the cause. If the module is still missing afterwards, you get the same check-the-name message.
+If you tap Run tests while the install is still running, you are asked to wait. For
 any other missing-module problem, tap <b>Install requirements</b>.</p>
 
 <h2>The project templates</h2>
