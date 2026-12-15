@@ -25,6 +25,7 @@ registered trademarks. The generated app takes the name and application id the u
   stays `de.rwth_aachen.phyphox`, because the JNI function names contain it. The export provider's
   authority follows the application id, as the code already expects.
 - **Release lint off**, as in the built-in templates. Its tools would add about 100 MB to the bundle.
+- **FFTW's manual removed** (`cpp/fftw3/doc`). The CMake build does not use it.
 - **Tests removed**, with their dependencies. They need a separate `phyphox-docs` checkout.
 
 ## Offline libraries
