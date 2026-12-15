@@ -190,7 +190,10 @@
     <li><strong>Stopping a run.</strong> Ctrl+C in the Terminal stops a run.
         Tapping a Run button again stops that button's last run first, so a
         Flask server releases its port before the new one starts. Run current
-        file on the entry point itself uses Run app's run, for the same reason.</li>
+        file on the entry point itself uses Run app's run, for the same reason.
+        <code>manage.py</code> is the exception: Run app starts it with
+        <code>runserver</code>, while Run current file runs it bare in its own
+        run and leaves the server running.</li>
   </ul>
 </section>
 
