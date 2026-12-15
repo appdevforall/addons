@@ -63,7 +63,7 @@ internal object TestRecovery {
      * merge with other folders), a part is a `.py` file, or a part is missing while the top name also exists elsewhere
      * (for example under `src/`, which a pytest `pythonpath` setting can put first).
      */
-    fun resolve(root: File, module: String): Resolution? {
+    fun resolve(root: File, module: String, maxEntries: Int = MAX_ENTRIES): Resolution? {
         val parts = module.split('.')
         var dir = root
         var rel = ""
@@ -80,7 +80,7 @@ internal object TestRecovery {
                     rel = "$rel$part/"
                 }
                 i > 0 && !folder.exists() && !File(dir, "$part.py").exists() &&
-                    locations(root, parts.first()) == listOf(File(root, parts.first())) ->
+                    locations(root, parts.first(), maxEntries).let { !it.capped && it.matches == listOf(File(root, parts.first())) } ->
                     return Resolution.MissingPart("$rel$part.py")
                 else -> return null
             }
@@ -94,30 +94,87 @@ internal object TestRecovery {
     private fun skipped(dir: File): Boolean =
         dir.name in SKIPPED_DIRS || dir.name.startsWith(".") || dir.name.endsWith(".egg") || File(dir, "pyvenv.cfg").exists()
 
-    /** Every `<name>.py` file and `<name>` folder in the project, at any depth, outside virtual environments and build folders. */
-    fun locations(root: File, name: String): List<File> =
-        root.walkTopDown()
-            .maxDepth(MAX_DEPTH)
-            .onEnter { it == root || !skipped(it) }
-            .filter { it != root && (it.name == "$name.py" && it.isFile || it.name == name && it.isDirectory) }
-            .toList()
+    /** What [locations] found. [capped] means the walk stopped early, so [matches] may be incomplete. */
+    class Search(val matches: List<File>, val capped: Boolean)
+
+    /**
+     * Every `<name>.py` file and `<name>` folder in the project, at most [MAX_DEPTH] levels down, outside virtual
+     * environments and build folders. Symlinked folders are not entered, so a link to an ancestor can't loop. After
+     * [maxEntries] entries are visited the walk stops and the result is marked [Search.capped].
+     */
+    fun locations(root: File, name: String, maxEntries: Int = MAX_ENTRIES): Search {
+        val found = mutableListOf<File>()
+        var visited = 0
+        val pending = ArrayDeque<Pair<File, Int>>()
+        pending.addLast(root to 0)
+        while (pending.isNotEmpty()) {
+            val (dir, depth) = pending.removeLast()
+            val children = dir.listFiles()?.sortedBy { it.name } ?: continue
+            for (child in children) {
+                if (++visited > maxEntries) return Search(found, capped = true)
+                val isDir = child.isDirectory
+                if (child.name == "$name.py" && child.isFile || child.name == name && isDir) found += child
+                if (isDir && depth + 1 < MAX_DEPTH && !java.nio.file.Files.isSymbolicLink(child.toPath()) && !skipped(child)) {
+                    pending.addLast(child to depth + 1)
+                }
+            }
+        }
+        return Search(found, capped = false)
+    }
 
     private const val MAX_DEPTH = 12
 
-    /** True when nothing in the project has the module's top name, so it can only come from an installed package. */
-    fun mayBeAPackage(root: File, module: String): Boolean = locations(root, module.substringBefore('.')).isEmpty()
+    /** Entries visited before the project-tree search gives up and the answer is "unsure". */
+    const val MAX_ENTRIES = 5000
+
+    /**
+     * True when nothing in the project has the module's top name, so it can only come from an installed package.
+     * False when something does, or when the search hit its cap and can't tell.
+     */
+    fun mayBeAPackage(root: File, module: String, maxEntries: Int = MAX_ENTRIES): Boolean =
+        locations(root, module.substringBefore('.'), maxEntries).let { !it.capped && it.matches.isEmpty() }
+
+    /** Longest toast text the messages below may produce (the "Python Tools: " prefix is added on top). */
+    const val MAX_MESSAGE = 72
+
+    /** [text] cut to [max] characters with its middle replaced by an ellipsis, so both ends stay readable. */
+    internal fun ellipsize(text: String, max: Int): String {
+        if (text.length <= max) return text
+        if (max <= 1) return "\u2026".take(max)
+        val tail = (max - 1) / 2
+        return text.take(max - 1 - tail) + "\u2026" + text.takeLast(tail)
+    }
+
+    /** Splits [budget] characters between two values, giving unused room to the longer one. */
+    private fun share(a: String, b: String, budget: Int): Pair<String, String> {
+        var ba = budget / 2
+        var bb = budget - ba
+        if (a.length < ba) { bb += ba - a.length; ba = a.length } else if (b.length < bb) { ba += bb - b.length; bb = b.length }
+        return ellipsize(a, ba) to ellipsize(b, bb)
+    }
 
     /** The message when the module's whole path exists in the project but Python still can't import it. */
-    fun ownFileMessage(module: String, path: String): String = "Can't import $module, though $path exists. See the error above."
+    fun ownFileMessage(module: String, path: String): String {
+        val fixed = "Can't import , though  exists. See the error above.".length
+        val (m, p) = share(module, path, MAX_MESSAGE - fixed)
+        return "Can't import $m, though $p exists. See the error above."
+    }
 
-    fun missingPartMessage(module: String, path: String): String = "Can't import $module: $path is missing."
+    fun missingPartMessage(module: String, path: String): String {
+        val fixed = "Can't import : ".length + " is missing.".length
+        val (m, p) = share(module, path, MAX_MESSAGE - fixed)
+        return "Can't import $m: $p is missing."
+    }
 
     /** For every case the project's files don't settle, and when requirements.txt didn't provide the module. */
-    fun genericMessage(module: String): String = "Can't import $module. Check its name or add it to requirements.txt."
+    fun genericMessage(module: String): String =
+        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Check its name or add it to requirements.txt.".length)}. " +
+            "Check its name or add it to requirements.txt."
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =
-        "${module.substringBefore('.')} is installed, but importing it still fails. Check the error above."
+        ellipsize(module.substringBefore('.'), MAX_MESSAGE - " is installed, but importing it still fails. Check the error above.".length) +
+            " is installed, but importing it still fails. Check the error above."
 
     /** Shell that prints why pytest found nothing to run (exit code 5). Skips the folders pytest skips. */
     fun noTestsShell(): String =

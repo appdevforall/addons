@@ -128,6 +128,56 @@ class TestRecoveryTest {
     }
 
     @Test
+    fun everyMessageFitsAToastWithALongModuleName() {
+        val long = "sqlalchemy.orm.session.scoped_registry.very_long_part"
+        val path = "app/models/very/deeply/nested/folder/structure/models.py"
+        val messages = mapOf(
+            "generic" to TestRecovery.genericMessage(long),
+            "genericShort" to TestRecovery.genericMessage("sqlalchemy.orm"),
+            "own" to TestRecovery.ownFileMessage(long, path),
+            "ownShort" to TestRecovery.ownFileMessage("app.models", "app/models.py"),
+            "missingPart" to TestRecovery.missingPartMessage(long, path),
+            "installed" to TestRecovery.installedButFailingMessage("a_very_long_top_level_package_name_that_goes_on_and_on_and_on.sub"),
+        )
+        for ((kind, msg) in messages) {
+            assertTrue("$kind (${msg.length}): $msg", msg.length <= TestRecovery.MAX_MESSAGE)
+        }
+        // The meaning survives: the last part of a long dotted name is kept.
+        assertTrue(messages.getValue("generic").contains("registry") || messages.getValue("generic").contains("part"))
+        assertEquals("Can't import helpers. Check its name or add it to requirements.txt.", TestRecovery.genericMessage("helpers"))
+    }
+
+    @Test
+    fun aLinkBackToAnAncestorFolderIsNotFollowed() {
+        val root = tmp.newFolder()
+        write(root, "app/helpers.py")
+        java.nio.file.Files.createSymbolicLink(File(root, "app/loop").toPath(), root.toPath())
+        val search = TestRecovery.locations(root, "helpers")
+        assertFalse(search.capped)
+        assertEquals(listOf(File(root, "app/helpers.py")), search.matches)
+        assertFalse(TestRecovery.mayBeAPackage(root, "helpers"))
+    }
+
+    @Test
+    fun aSearchThatHitsTheCapIsUnsure() {
+        val root = tmp.newFolder()
+        write(root, "main.py", *(1..20).map { "pkg/f$it.py" }.toTypedArray())
+        assertFalse(TestRecovery.locations(root, "yaml", maxEntries = 50).capped)
+        assertTrue(TestRecovery.mayBeAPackage(root, "yaml", maxEntries = 50))
+        assertTrue(TestRecovery.locations(root, "yaml", maxEntries = 10).capped)
+        // Unsure: no install, as if a match might exist.
+        assertFalse(TestRecovery.mayBeAPackage(root, "yaml", maxEntries = 10))
+    }
+
+    @Test
+    fun aMissingPartIsNotReportedWhenTheSearchHitsTheCap() {
+        val root = tmp.newFolder()
+        write(root, "shop/__init__.py", *(1..20).map { "other/f$it.py" }.toTypedArray())
+        assertTrue(TestRecovery.resolve(root, "shop.crat") is TestRecovery.Resolution.MissingPart)
+        assertNull(TestRecovery.resolve(root, "shop.crat", maxEntries = 5))
+    }
+
+    @Test
     fun installTrackerRunsOneInstallPerKey() {
         val t = TestRecovery.InstallTracker()
         assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "1"))
