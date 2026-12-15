@@ -8,4 +8,4 @@
 -keep class org.appdevforall.getaimodels.ui.** { *; }
 
 # plugin-api is provided by the IDE at runtime (compileOnly).
--dontwarn com.itsaky.androidide.plugins.**
+-dontwarn org.appdevforall.codeonthego.plugins.**

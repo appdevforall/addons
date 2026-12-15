@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.Fragment
 import com.appdevforall.pair.plugin.PairPlugin
 import com.appdevforall.pair.plugin.ui.theme.PluginTheme
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 
 class PairMainFragment : Fragment() {
 

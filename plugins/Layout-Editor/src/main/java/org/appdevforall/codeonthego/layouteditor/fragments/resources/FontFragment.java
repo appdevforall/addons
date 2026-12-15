@@ -26,7 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper;
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper;
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorPlugin;
 import org.appdevforall.codeonthego.layouteditor.ProjectFile;
 import org.appdevforall.codeonthego.layouteditor.R;

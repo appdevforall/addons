@@ -22,8 +22,8 @@ import org.appdevforall.favoritesnippets.SnippetsPlugin
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
-import com.itsaky.androidide.plugins.base.PluginWindows
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginWindows
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 
 class SnippetManagerFragment : Fragment() {
 
