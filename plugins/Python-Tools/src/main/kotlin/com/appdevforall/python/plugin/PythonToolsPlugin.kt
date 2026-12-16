@@ -76,7 +76,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var installJob: Job? = null
     // The in-flight requirements install, set only by compareAndSet so two failures cannot start two pips.
-    private val requirementsInstall = AtomicReference<Job?>(null)
+    private val requirementsInstall = AtomicReference<RequirementsInstall?>(null)
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
@@ -372,10 +372,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             terminalLock.withLock {
                 // A newer tap of the same action is queued behind this one; let it run instead.
                 if (slot.taps.get() != tap) return@launch
-                if (requirementsInstall.get()?.isActive == true) {
-                    notify("Still installing dependencies. Tap Run again when it says \"Dependencies installed\".")
-                    return@launch
-                }
                 val target = commandFor()
                 // Even when there is nothing to run, the last run stops: a server must not outlive the tap.
                 if (!stopPreviousRun(terminal, slot)) return@launch
@@ -389,6 +385,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                         if (other === slot || other.commandId == null || otherFile == null || !sameFile(otherFile, file)) continue
                         if (!stopPreviousRun(terminal, other)) return@launch
                     }
+                }
+                // Checked after the stops above, so a tap still ends a server while pip runs. An install for
+                // another project doesn't hold this one back.
+                val install = requirementsInstall.get()
+                if (install?.job?.isActive == true && install.root == root) {
+                    notify(STILL_INSTALLING)
+                    return@launch
                 }
                 val started = try {
                     // waitMillis = 0 returns as soon as a session takes the command, with its id.
@@ -430,13 +433,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             } catch (e: Exception) {
                 // Keep its id and keep watching it, so the next tap tries again.
                 Log.w(TAG, "Could not stop $previous", e)
-                notify("Could not stop the last run. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
+                notify("Could not stop the last run. Press Ctrl+\\ in the Terminal.", long = true)
                 slot.job = scope.launch { watchTerminalRun(terminal, slot, previous, slot.root) }
                 return false
             }
             if (after is TerminalCommandResult.Running) {
                 // It ignored Ctrl+C. Keep its id and keep watching it, so the next tap tries again.
-                notify("The last run is still going. End it in the Terminal, for example with Ctrl+D at its prompt, then tap Run again.", long = true)
+                notify("Last run is still going. Press Ctrl+\\ in the Terminal.", long = true)
                 slot.job = scope.launch { watchTerminalRun(terminal, slot, previous, slot.root) }
                 return false
             }
@@ -496,6 +499,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return false
     }
 
+    /** A requirements.txt install running for the project at [root]. */
+    private class RequirementsInstall(val root: File, val job: Job)
+
     /** Installs for [projectRoot], the project a run started in; the current project when null. */
     private fun installRequirements(projectRoot: File? = null) {
         val cmd = commandService ?: return
@@ -504,7 +510,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             notify("Run failed: a dependency is missing and no requirements.txt was found.")
             return
         }
-        if (requirementsInstall.get()?.isActive == true) return // Its notification already asks for a tap.
+        if (requirementsInstall.get()?.job?.isActive == true) {
+            notify(STILL_INSTALLING)
+            return
+        }
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val result = pipInstallRequirements(cmd, root) ?: return@launch
             when (result) {
@@ -514,7 +523,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             }
         }
         val previous = requirementsInstall.get()
-        if (previous?.isActive == true || !requirementsInstall.compareAndSet(previous, job)) {
+        if (previous?.job?.isActive == true || !requirementsInstall.compareAndSet(previous, RequirementsInstall(root, job))) {
             job.cancel()
             return
         }
@@ -845,6 +854,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "(looked for app.py, main.py, manage.py, __main__.py, wsgi.py)'; exit 1; fi"
         private const val TERMINAL_HANDOFF =
             "echo 'Running in the Terminal. Type your answers there. Press Ctrl+C to stop.'"
+        private const val STILL_INSTALLING =
+            "Still installing dependencies. Tap Run again when it says \"Dependencies installed\"."
         private const val TERMINAL_POLL_MS = 2_000L
         private const val TERMINAL_FAST_POLLS = 30 // The first minute of a run.
         private const val TERMINAL_SLOW_POLL_MS = 10_000L
