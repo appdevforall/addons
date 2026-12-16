@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Keymap Editor guide</title>
+<style>
+  body { background: #ffffff; color: #000000; font-family: sans-serif; line-height: 1.5; margin: 0 auto; max-width: 48rem; padding: 1rem; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.25rem; margin-top: 1.6rem; border-bottom: 1px solid #cccccc; }
+  code, pre { font-family: monospace; background: #f2f2f2; }
+  pre { padding: 0.6rem; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #cccccc; padding: 0.35rem 0.5rem; text-align: left; vertical-align: top; }
+  .note { border-left: 4px solid #000000; padding-left: 0.6rem; }
+</style>
+</head>
+<body>
+
+<h1>Keymap Editor guide</h1>
+<p>
+  Keymap Editor shows every keyboard shortcut in Code on the Go and lets you add, change, remove
+  or reset them. Open it from Preferences &gt; Keyboard shortcuts.
+</p>
+<p class="note">
+  Shortcuts need a hardware keyboard. Changes are saved to <code>keybindings.json</code> and
+  work at once; you do not need to restart.
+</p>
+
+<h2>The list</h2>
+<p>
+  Commands and actions are grouped into Editor, Projects screen, Commands, and Other and plugins.
+  Each shows its shortcuts, where each one works, and whether it is a <b>default</b> or
+  <b>yours</b>. Search by name, ID or key, such as <code>ctrl+s</code>.
+</p>
+
+<h2>Changing a shortcut</h2>
+<ol>
+  <li>Tap <b>Edit</b> on a shortcut, or <b>Add shortcut</b> on a command.</li>
+  <li>Tap <b>Record</b> and press the keys, or type them, such as <code>ctrl+shift+e</code>.</li>
+  <li>Choose where it works, and whether it also works while you type in a text field.</li>
+  <li>Tap <b>Save</b>. If Code on the Go cannot use the shortcut, the dialog says why and stays open.</li>
+</ol>
+<p>
+  Changing a default removes it and adds yours in its place. <b>Remove</b> turns a default off,
+  or deletes one of yours. <b>Reset to default</b> undoes every change to that command.
+</p>
+
+<h2>Keys</h2>
+<p>
+  A shortcut is one key with any of Ctrl, Shift, Alt and Meta. Alt means the left Alt key: the
+  right one (AltGr) types characters on many keyboards and never triggers a shortcut. Key names
+  are Android's, such as <code>f4</code>, <code>dpad_up</code>, <code>enter</code> and
+  <code>slash</code>.
+</p>
+
+<h2>When two shortcuts share a key</h2>
+<p>The editor warns you. Code on the Go then picks one:</p>
+<table>
+  <tr><th>Rule</th><th>Example</th></tr>
+  <tr><td>Yours wins over a default, wherever each works.</td>
+      <td>Your Everywhere <code>ctrl+f</code> beats the default Editor find, even in the editor.</td></tr>
+  <tr><td>Between two of yours, or two defaults, the more specific place wins: Dialogs, then Editor,
+      then Projects screen, then Everywhere.</td>
+      <td>A default Editor shortcut beats a default Everywhere one in the editor.</td></tr>
+  <tr><td>If the winner cannot run right now, the next one is tried.</td>
+      <td>A file-tree shortcut while no project is open.</td></tr>
+</table>
+
+<h2>The file</h2>
+<p>
+  Your changes live in <code>keybindings.json</code> in Code on the Go's home folder. The editor
+  writes the whole file each time you save. If the file has entries Code on the Go cannot read,
+  the editor says so, and saving from it drops them; fix the file by hand first if you want to
+  keep them.
+</p>
+
+</body>
+</html>

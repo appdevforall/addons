@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Add or change one binding. Scrolls, so the checkboxes and arguments stay reachable at large
+  font scales; the dialog's own Save and Cancel buttons sit outside it.
+-->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_lg"
+        android:paddingTop="@dimen/space_sm"
+        android:paddingEnd="@dimen/space_lg">
+
+        <TextView
+            style="@style/SectionLabel"
+            android:layout_marginTop="0dp"
+            android:labelFor="@+id/keKeyField"
+            android:text="@string/ke_key_label" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/keKeyField"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="2"
+                android:fontFamily="monospace"
+                android:hint="@string/ke_key_hint"
+                android:importantForAutofill="no"
+                android:inputType="textNoSuggestions"
+                android:minHeight="@dimen/touch_target_min"
+                android:textColor="@color/plugin_on_surface"
+                android:textColorHint="@color/plugin_text_muted"
+                android:textSize="@dimen/text_body" />
+
+            <Button
+                android:id="@+id/keRecord"
+                style="@style/RowButton"
+                android:text="@string/ke_record" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/keKeyStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/plugin_text_muted"
+            android:textSize="@dimen/text_small" />
+
+        <TextView
+            style="@style/SectionLabel"
+            android:text="@string/ke_where_label" />
+
+        <CheckBox
+            android:id="@+id/keGlobal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_target_min"
+            android:text="@string/ke_context_global"
+            android:textColor="@color/plugin_on_surface"
+            android:textSize="@dimen/text_body" />
+
+        <CheckBox
+            android:id="@+id/keMain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_target_min"
+            android:text="@string/ke_context_main"
+            android:textColor="@color/plugin_on_surface"
+            android:textSize="@dimen/text_body" />
+
+        <CheckBox
+            android:id="@+id/keEditor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_target_min"
+            android:text="@string/ke_context_editor"
+            android:textColor="@color/plugin_on_surface"
+            android:textSize="@dimen/text_body" />
+
+        <CheckBox
+            android:id="@+id/keModal"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/touch_target_min"
+            android:text="@string/ke_context_modal"
+            android:textColor="@color/plugin_on_surface"
+            android:textSize="@dimen/text_body" />
+
+        <CheckBox
+            android:id="@+id/keTextInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:minHeight="@dimen/touch_target_min"
+            android:text="@string/ke_text_input_label"
+            android:textColor="@color/plugin_on_surface"
+            android:textSize="@dimen/text_body" />
+
+        <TextView
+            android:id="@+id/keArgumentsLabel"
+            style="@style/SectionLabel"
+            android:text="@string/ke_arguments_label"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/keArguments"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <TextView
+            android:id="@+id/keConflict"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:textColor="@color/plugin_warning"
+            android:textSize="@dimen/text_small"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/keDialogError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_sm"
+            android:layout_marginBottom="@dimen/space_sm"
+            android:textColor="@color/plugin_error"
+            android:textSize="@dimen/text_small"
+            android:visibility="gone" />
+
+    </LinearLayout>
+
+</ScrollView>
