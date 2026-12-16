@@ -72,8 +72,13 @@ class InstallDiagnosticsTest {
         " installed python package post-installation script subprocess returned error exit status 1\n" +
         "E: Sub-process /usr/bin/dpkg returned an error code (1)"
 
+    // Python script order: repair (dpkg configure, plain repair), update, install.
     private fun steps(repair: String = "", update: String = "", install: String = "") =
         "$R\n$repair\n$U\n$update\n$I\n$install\n"
+
+    // Pip script order: update, then the guarded repair, then install.
+    private fun pipSteps(update: String = "", repair: String = "", install: String = "") =
+        "$U\n$update\n$R\n$repair\n$I\n$install\n"
 
     @Test fun offlineFirstInstallWithEmptyListsSaysNeedsInternet() {
         assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = mainOffline, install = unknownPackage)))
@@ -160,9 +165,42 @@ class InstallDiagnosticsTest {
         assertEquals(InstallScripts.INSTALL_SCRIPT_PREAMBLE + "echo '${D.STEP_UPDATE}'\n", script.substringBefore("apt-get ${InstallScripts.APT_OPTS} update\n"))
     }
 
-    @Test fun pipRepairRefusalBeforeTheUpdateStepIsThePythonChangeMessage() {
+    @Test fun pythonChangeMarkerIsThePythonChangeMessageWhateverStepTagCameLast() {
         val stderr = "${D.STEP_REPAIR}\nInst python3.12 (3.12.4 stable)\n${D.PYTHON_CHANGE_MARKER}\n"
         assertEquals(D.Messages.PIP_WOULD_UPGRADE_PYTHON, D.pythonInstallFailureMessage("pip", null, stderr, "", 3))
+    }
+
+    @Test fun pipScriptStepOrderAttributesEachFailureToItsOwnStep() {
+        // An update failure with nothing after it: the update step's reason.
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = pipSteps(update = mainOffline)))
+        // A repair failure after an offline update is the repair's, not the update's.
+        assertEquals("Failed to install Python: dpkg could not set up python",
+            failure(stderr = pipSteps(update = mainOffline, repair = dpkgFailure)))
+        // The guard refuses: the marker follows the repair tag, and wins over an earlier update warning.
+        val refusal = pipSteps(update = mainOffline, repair = "Inst python3.12 (3.12.4 stable)\n${D.PYTHON_CHANGE_MARKER}")
+        assertEquals(D.Messages.PIP_WOULD_UPGRADE_PYTHON, D.pythonInstallFailureMessage("pip", null, refusal, "", 3))
+        // An install failure after a clean update and repair is the install's.
+        assertEquals("Failed to install Python: dpkg could not set up python",
+            failure(stderr = pipSteps(update = "Reading package lists...", repair = "0 upgraded, 0 newly installed", install = dpkgFailure)))
+        // Offline update then an unknown package in the install step reads as no internet.
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = pipSteps(update = mainOffline, install = unknownPackage)))
+    }
+
+    @Test fun pythonInstallScriptRunsDpkgConfigureRepairUpdateThenInstall() {
+        val script = InstallScripts.PYTHON_INSTALL_SCRIPT
+        val repairTag = script.indexOf("echo '${D.STEP_REPAIR}'")
+        val dpkg = script.indexOf("dpkg --force-confdef --force-confold --configure -a")
+        val repair = script.indexOf("\napt-get ${InstallScripts.REPAIR_FLAGS} || true\n")
+        val updateTag = script.indexOf("echo '${D.STEP_UPDATE}'")
+        val update = script.indexOf("apt-get ${InstallScripts.APT_OPTS} update\n")
+        val installTag = script.indexOf("echo '${D.STEP_INSTALL}'")
+        val install = script.indexOf("apt-get ${InstallScripts.APT_OPTS} install python python-pip")
+        val all = listOf(repairTag, dpkg, repair, updateTag, update, installTag, install)
+        assertTrue(all.all { it >= 0 })
+        assertEquals(all.sorted(), all)
+        assertEquals(all.size, all.toSet().size)
+        assertTrue(script.contains("exec </dev/null 1>&2"))
+        assertTrue(script.contains("export LC_ALL=C"))
     }
 
     // Runs the real guard text with a fake apt-get that logs its arguments. PLAN is what the
