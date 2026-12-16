@@ -1,10 +1,10 @@
 package org.appdevforall.ailiteracycourse
 
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.ArchiveFormat
-import com.itsaky.androidide.plugins.services.ExtractResult
-import com.itsaky.androidide.plugins.services.IdeArchiveService
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.services.ArchiveFormat
+import org.appdevforall.codeonthego.plugins.services.ExtractResult
+import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
 import java.io.File
 
 /**
