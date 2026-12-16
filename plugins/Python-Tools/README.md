@@ -8,12 +8,12 @@ This plugin shows how to add languages and projects to Code on the Go. It contai
 
 Two Python project templates:
 
-- **Python Flask App** — a Flask web app with routes, HTML templates, static files, and error handling.
-- **Python Starter** — a minimal Python project with a single entry point.
+- **Python Flask App** — a Flask web app with routes, HTML templates, static files, error handling, and a sample test.
+- **Python Starter** — a minimal Python project with a single entry point and a sample test.
 
 It also installs Python on-device the first time it is needed, and provides built-in run, install-dependencies, and test actions for Python projects.
 
-`.py` files get syntax highlighting from a bundled tree-sitter Python grammar, and code completion, diagnostics (pyflakes), and formatting (yapf) from `pylsp`, which runs on the device. Both are contributed through the plugin API's `LanguageExtension`, so the plugin needs Code on the Go 26.41 or later.
+`.py` files get syntax highlighting from a bundled tree-sitter Python grammar, and code completion, diagnostics (pyflakes), and formatting (yapf) from `pylsp`, which runs on the device. Both are contributed through the plugin API's `LanguageExtension`, and Run app and Run current file use its Terminal service, so the plugin needs Code on the Go 26.51 or later.
 
 ## Offline bundle
 
