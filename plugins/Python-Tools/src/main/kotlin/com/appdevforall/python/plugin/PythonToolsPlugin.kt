@@ -490,12 +490,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val pipOnly = probe(cmd, "python --version")
         pythonInstalling = !pipOnly
         val label = if (pipOnly) "pip" else "Python"
-        if (pipOnly && probe(cmd, InstallScripts.PIP_PLAN_CHECK)) {
-            // Fixing pip would move Python to a new version and drop the student's packages: do not
-            // announce an install that will be refused. The student or a teacher has to act.
-            notify(InstallDiagnostics.Messages.PIP_WOULD_UPGRADE_PYTHON)
-            return false
-        }
+        // No early refusal here: the package lists may be stale. PIP_INSTALL_SCRIPT updates first, then
+        // simulates and refuses with exit 3 if Python would change, which maps to PIP_WOULD_UPGRADE_PYTHON.
         notify(if (pipOnly) InstallDiagnostics.Messages.PIP_MISSING else InstallDiagnostics.Messages.DOWNLOADING)
         // The script itself waits for another apt or dpkg, up to 5 minutes; say so, or it looks hung.
         if (probe(cmd, InstallScripts.APT_BUSY_CHECK)) notify(InstallDiagnostics.Messages.WAITING_FOR_APT)

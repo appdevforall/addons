@@ -16,7 +16,7 @@ internal object InstallScripts {
     // stdin is the IDE's pipe, which never closes, so a config-file prompt would wait forever: read
     // from /dev/null, and have dpkg keep the existing config files, as APT_OPTS does for apt-get.
     // The dpkg repair output goes to stderr, so a failure there reaches the failure text with apt's own.
-    internal const val INSTALL_SCRIPT_PREAMBLE =
+    internal const val INSTALL_SCRIPT_BASE =
         "export DEBIAN_FRONTEND=noninteractive\n" +
             "export LC_ALL=C\n" +
             "exec </dev/null 1>&2\n" +
@@ -38,8 +38,21 @@ internal object InstallScripts {
             "    *) break;;\n" +
             "  esac\n" +
             "done\n" +
-            "printf '%s\\n' \"\$out\" >&2\n" +
-            "apt-get $APT_OPTS --no-remove -f install || true\n"
+            "printf '%s\\n' \"\$out\" >&2\n"
+
+    internal const val REPAIR_FLAGS = "$APT_OPTS --no-remove -f install"
+    internal const val INSTALL_SCRIPT_PREAMBLE = INSTALL_SCRIPT_BASE + "apt-get $REPAIR_FLAGS || true\n"
+
+    // The pip-only preamble. The -f repair can upgrade Python too (--no-remove blocks only removals), and
+    // it runs before the install plan guard, so it is simulated first with the same flags (-s) and, if
+    // the plan touches python, nothing runs: PYTHON_CHANGE_MARKER and exit 3, as the install guard does.
+    // The marker alone classifies it (see InstallDiagnostics), whichever step tag came last.
+    internal val PIP_PREAMBLE = INSTALL_SCRIPT_BASE +
+        "rplan=\$(apt-get -s $REPAIR_FLAGS 2>&1)\n" +
+        "if printf '%s\\n' \"\$rplan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
+        "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}'; exit 3\n" +
+        "fi\n" +
+        "apt-get $REPAIR_FLAGS || true\n"
 
     // stdout goes to stderr (exec 1>&2 above) and each step prints a marker as it starts, so the
     // failure text can tell the repair, update and install steps apart (see InstallDiagnostics).
@@ -83,7 +96,7 @@ internal object InstallScripts {
         "if printf '%s\\n' \"\$out\" | grep -q '${InstallDiagnostics.UPGRADE_NOT_SET}'; then\n" +
             "  echo 'E: ${InstallDiagnostics.NOT_REINSTALLED}' >&2; exit 1\n" +
             "fi\n"
-    internal val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + PIP_FLAG_SETUP +
+    internal val PIP_INSTALL_SCRIPT = PIP_PREAMBLE + PIP_FLAG_SETUP +
         marker(InstallDiagnostics.STEP_UPDATE) +
         "apt-get $APT_OPTS update\n" +
         marker(InstallDiagnostics.STEP_INSTALL) +
@@ -98,8 +111,4 @@ internal object InstallScripts {
         CANNOT_DOWNLOAD_CHECK_OUT +
         NOT_REINSTALLED_CHECK +
         "apt-get clean || true\n"
-
-    // The same simulation without update, to ask before announcing an install that would be refused.
-    internal val PIP_PLAN_CHECK = PIP_FLAG_SETUP + "plan=\$($PIP_PLAN); " +
-        "printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'"
 }

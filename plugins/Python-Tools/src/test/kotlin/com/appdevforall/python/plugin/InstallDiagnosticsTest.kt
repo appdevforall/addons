@@ -127,6 +127,54 @@ class InstallDiagnosticsTest {
         assertTrue(script.contains("echo 'E: ${D.NOT_REINSTALLED}' >&2; exit 1"))
     }
 
+    @Test fun pipRepairIsSimulatedAndGuardedBeforeTheRealRepair() {
+        val script = InstallScripts.PIP_INSTALL_SCRIPT
+        val sim = script.indexOf("apt-get -s ${InstallScripts.REPAIR_FLAGS}")
+        val guard = script.indexOf("grep -qE '${D.PYTHON_PLAN_PATTERN}'")
+        val marker = script.indexOf("echo '${D.PYTHON_CHANGE_MARKER}'; exit 3")
+        val real = script.indexOf("\napt-get ${InstallScripts.REPAIR_FLAGS} || true")
+        val update = script.indexOf(D.STEP_UPDATE + "'")
+        val dpkg = script.indexOf("dpkg --force-confdef --force-confold --configure -a")
+        assertTrue(dpkg in 0 until sim)
+        assertTrue(sim in 0 until guard)
+        assertTrue(guard < marker)
+        assertTrue(marker < real)
+        assertTrue(real < update)
+        assertTrue(script.contains("export LC_ALL=C"))
+    }
+
+    @Test fun pythonInstallScriptKeepsItsPlainRepair() {
+        val script = InstallScripts.PYTHON_INSTALL_SCRIPT
+        assertTrue(script.contains("\napt-get ${InstallScripts.REPAIR_FLAGS} || true\n"))
+        assertFalse(script.contains("apt-get -s"))
+        assertFalse(script.contains(D.PYTHON_CHANGE_MARKER))
+        assertEquals(InstallScripts.INSTALL_SCRIPT_PREAMBLE + "echo '${D.STEP_UPDATE}'\n", script.substringBefore("apt-get ${InstallScripts.APT_OPTS} update\n"))
+    }
+
+    @Test fun pipRepairRefusalBeforeTheUpdateStepIsThePythonChangeMessage() {
+        val stderr = "${D.STEP_REPAIR}\nInst python3.12 (3.12.4 stable)\n${D.PYTHON_CHANGE_MARKER}\n"
+        assertEquals(D.Messages.PIP_WOULD_UPGRADE_PYTHON, D.pythonInstallFailureMessage("pip", null, stderr, "", 3))
+    }
+
+    @Test fun pipRepairGuardRunsAsShell() {
+        // Runs the real guard text with a fake apt-get that plans an upgrade of python3.
+        val dir = java.nio.file.Files.createTempDirectory("fakeapt").toFile()
+        try {
+            val fake = java.io.File(dir, "apt-get")
+            fake.writeText("#!/bin/sh\necho 'Inst python3.12 [3.12.3] (3.12.4 stable)'\n")
+            fake.setExecutable(true)
+            val frag = InstallScripts.PIP_PREAMBLE.substringAfter("rplan=").let { "rplan=" + it.substringBefore("apt-get ${InstallScripts.REPAIR_FLAGS} || true") }
+            val p = ProcessBuilder("sh", "-c", frag.replace("\$APT_OPTS", "")).redirectErrorStream(true)
+            p.environment()["PATH"] = dir.path + ":" + System.getenv("PATH")
+            val proc = p.start()
+            val out = proc.inputStream.bufferedReader().readText()
+            assertEquals(3, proc.waitFor())
+            assertTrue(out.contains(D.PYTHON_CHANGE_MARKER))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun upgradeOfPipIsNotTreatedAsASkippedReinstall() {
         val script = InstallScripts.PIP_INSTALL_SCRIPT
         val check = script.substringAfter("grep -q '${D.UPGRADE_NOT_SET}'").substringBefore("fi\n")
