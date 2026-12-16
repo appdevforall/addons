@@ -18,6 +18,7 @@ internal object InstallScripts {
     // The dpkg repair output goes to stderr, so a failure there reaches the failure text with apt's own.
     internal const val INSTALL_SCRIPT_PREAMBLE =
         "export DEBIAN_FRONTEND=noninteractive\n" +
+            "export LC_ALL=C\n" +
             "exec </dev/null 1>&2\n" +
             "w=0\n" +
             "while $APT_BUSY_CHECK; do\n" +
@@ -76,10 +77,10 @@ internal object InstallScripts {
         "if printf '%s\\n' \"\$plan\" | $CANNOT_DOWNLOAD_GREP >&2; then exit 1; fi\n"
     internal const val CANNOT_DOWNLOAD_CHECK_OUT =
         "if printf '%s\\n' \"\$out\" | $CANNOT_DOWNLOAD_GREP >&2; then exit 1; fi\n"
-    // A reinstall that apt skipped (or never made) leaves pip broken: fail on stderr, never exit 0.
+    // A reinstall that apt skipped leaves pip broken: fail on stderr, never exit 0. An upgrade of
+    // python-pip instead of a reinstall is fine, so only apt's skip line counts.
     internal const val NOT_REINSTALLED_CHECK =
-        "if printf '%s\\n' \"\$out\" | grep -q '${InstallDiagnostics.UPGRADE_NOT_SET}' || " +
-            "{ [ -n \"\$pipflag\" ] && ! printf '%s\\n' \"\$out\" | grep -q ' reinstalled'; }; then\n" +
+        "if printf '%s\\n' \"\$out\" | grep -q '${InstallDiagnostics.UPGRADE_NOT_SET}'; then\n" +
             "  echo 'E: ${InstallDiagnostics.NOT_REINSTALLED}' >&2; exit 1\n" +
             "fi\n"
     internal val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + PIP_FLAG_SETUP +

@@ -127,6 +127,19 @@ class InstallDiagnosticsTest {
         assertTrue(script.contains("echo 'E: ${D.NOT_REINSTALLED}' >&2; exit 1"))
     }
 
+    @Test fun upgradeOfPipIsNotTreatedAsASkippedReinstall() {
+        val script = InstallScripts.PIP_INSTALL_SCRIPT
+        val check = script.substringAfter("grep -q '${D.UPGRADE_NOT_SET}'").substringBefore("fi\n")
+        assertFalse(check.contains("pipflag"))
+        assertFalse(script.contains("grep -q ' reinstalled'"))
+        assertTrue(script.contains("export LC_ALL=C"))
+        assertTrue(InstallScripts.PYTHON_INSTALL_SCRIPT.contains("export LC_ALL=C"))
+        val upgraded = "0 upgraded, 0 newly installed, 0 to remove and 89 not upgraded."
+        assertFalse(upgraded.contains(D.UPGRADE_NOT_SET))
+        val m = failure(stderr = steps(install = "1 upgraded, 0 newly installed, 0 to remove and 88 not upgraded."))
+        assertFalse(m == D.Messages.NOT_ON_SERVER || m == D.Messages.NEEDS_INTERNET)
+    }
+
     private val D_OPTS = InstallScripts.APT_OPTS.split(" ").toSet()
 
     @Test fun skippedReinstallIsNotARestartMessage() {
