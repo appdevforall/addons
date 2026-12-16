@@ -162,7 +162,7 @@ class InstallDiagnosticsTest {
         assertTrue(script.contains("\napt-get ${InstallScripts.REPAIR_FLAGS} || true\n"))
         assertFalse(script.contains("apt-get -s"))
         assertFalse(script.contains(D.PYTHON_CHANGE_MARKER))
-        assertEquals(InstallScripts.INSTALL_SCRIPT_PREAMBLE + "echo '${D.STEP_UPDATE}'\n", script.substringBefore("apt-get ${InstallScripts.APT_OPTS} update\n"))
+        assertEquals(InstallScripts.INSTALL_SCRIPT_PREAMBLE + InstallScripts.CHOOSE_PACKAGES + "echo '${D.STEP_UPDATE}'\n", script.substringBefore("apt-get ${InstallScripts.APT_OPTS} update\n"))
     }
 
     @Test fun pythonChangeMarkerIsThePythonChangeMessageWhateverStepTagCameLast() {
@@ -194,7 +194,7 @@ class InstallDiagnosticsTest {
         val updateTag = script.indexOf("echo '${D.STEP_UPDATE}'")
         val update = script.indexOf("apt-get ${InstallScripts.APT_OPTS} update\n")
         val installTag = script.indexOf("echo '${D.STEP_INSTALL}'")
-        val install = script.indexOf("apt-get ${InstallScripts.APT_OPTS} install python python-pip")
+        val install = script.indexOf("apt-get ${InstallScripts.APT_OPTS} \$reflag install \$pkgs")
         val all = listOf(repairTag, dpkg, repair, updateTag, update, installTag, install)
         assertTrue(all.all { it >= 0 })
         assertEquals(all.sorted(), all)
@@ -252,6 +252,91 @@ class InstallDiagnosticsTest {
         assertTrue(out.contains("REACHED"))
         assertTrue(out.contains("E: Unable to correct problems"))
         assertEquals(1, calls.size)
+    }
+
+    private class ScriptRun(val code: Int, val output: String, val aptCalls: List<String>)
+
+    /**
+     * Runs the whole Python install script with fake python, dpkg and apt-get. [listed] holds the packages dpkg
+     * says are installed. apt-get prints [updateOutput] for update, and [installOutput] with [installCode] for install.
+     */
+    private fun runPythonInstall(
+        pythonWorks: Boolean, pipWorks: Boolean, listed: Set<String>,
+        updateOutput: String = "", installOutput: String = "", installCode: Int = 0,
+    ): ScriptRun {
+        val dir = java.nio.file.Files.createTempDirectory("fakeinstall").toFile()
+        try {
+            fun fake(name: String, body: String) =
+                java.io.File(dir, name).apply { writeText("#!/bin/sh\n$body\n") }.setExecutable(true)
+            val log = java.io.File(dir, "calls")
+            fake("python", "case \"\$*\" in *pip*) exit ${if (pipWorks) 0 else 1};; *) exit ${if (pythonWorks) 0 else 127};; esac")
+            fake("dpkg", "[ \"\$1\" = -s ] || exit 0\ncase \"\$2\" in ${(listed + "none").joinToString("|")}) echo 'Status: install ok installed';; *) exit 1;; esac")
+            fake("apt-get", "echo \"\$*\" >> '${log.path}'\ncase \" \$* \" in\n" +
+                "*' -f install '*) exit 0;;\n*' update '*) printf '%s\\n' \"\$UPDATE\"; exit 0;;\n" +
+                "*' install '*) printf '%s\\n' \"\$INSTALL\"; exit $installCode;;\nesac")
+            // No /proc scan: a real apt on the build machine must not make the script wait.
+            val script = InstallScripts.PYTHON_INSTALL_SCRIPT.replace(InstallScripts.APT_BUSY_CHECK, "false")
+            val pb = ProcessBuilder("sh", "-c", script).redirectErrorStream(true)
+            pb.environment()["PATH"] = dir.path + ":" + System.getenv("PATH")
+            pb.environment()["UPDATE"] = updateOutput
+            pb.environment()["INSTALL"] = installOutput
+            val proc = pb.start()
+            val out = proc.inputStream.bufferedReader().readText()
+            return ScriptRun(proc.waitFor(), out, log.readLines().map { it.removePrefix(InstallScripts.APT_OPTS).trim() })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    private val repairCall = "--no-remove -f install"
+
+    @Test fun missingPythonIsInstalledWithoutReinstall() {
+        val run = runPythonInstall(pythonWorks = false, pipWorks = false, listed = emptySet())
+        assertEquals(0, run.code)
+        assertEquals(listOf(repairCall, "update", "install python python-pip", "clean"), run.aptCalls)
+    }
+
+    @Test fun damagedPythonIsReinstalled() {
+        val run = runPythonInstall(pythonWorks = false, pipWorks = false, listed = setOf("python", "python-pip"))
+        assertEquals(0, run.code)
+        assertEquals(listOf(repairCall, "update", "--reinstall install python python-pip", "clean"), run.aptCalls)
+    }
+
+    @Test fun pythonFixedByTheRepairNeedsNoDownload() {
+        val run = runPythonInstall(pythonWorks = true, pipWorks = true, listed = setOf("python", "python-pip"))
+        assertEquals(0, run.code)
+        assertEquals(listOf(repairCall), run.aptCalls)
+    }
+
+    @Test fun pythonFixedByTheRepairIsNotNamedWhenOnlyPipIsLeft() {
+        val run = runPythonInstall(pythonWorks = true, pipWorks = false, listed = setOf("python"))
+        assertEquals(listOf(repairCall, "update", "install python-pip", "clean"), run.aptCalls)
+    }
+
+    // apt exits 0 here, having done nothing.
+    @Test fun damagedPythonOfflineWithNoPackageListsFailsAndSaysNeedsInternet() {
+        val run = runPythonInstall(false, false, setOf("python", "python-pip"), updateOutput = mainOffline,
+            installOutput = "Reinstallation of python is not possible, it cannot be downloaded.")
+        assertEquals(1, run.code)
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = run.output))
+    }
+
+    @Test fun damagedPythonOfflineWithPackageListsFailsAndSaysNeedsInternet() {
+        val run = runPythonInstall(false, false, setOf("python", "python-pip"), updateOutput = mainOffline, installCode = 100,
+            installOutput = "E: Failed to fetch https://packages.appdevforall.org/python.deb  Could not resolve 'packages.appdevforall.org'\n" +
+                "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?")
+        assertEquals(1, run.code)
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = run.output))
+    }
+
+    @Test fun onlyARealExitProvesThatPythonDoesNotWork() {
+        assertEquals(D.Check.WORKS, D.checkResult(0, null))
+        assertEquals(D.Check.FAILS, D.checkResult(127, null))
+        assertEquals(D.Check.FAILS, D.checkResult(1, null))
+        assertEquals(D.Check.UNKNOWN, D.checkResult(-1, "Command timed out after 20000ms"))
+        assertEquals(D.Check.UNKNOWN, D.checkResult(-1, "Unexpected error: no memory"))
+        assertEquals(D.Check.UNKNOWN, D.checkResult(137, null))
+        assertEquals(D.Check.UNKNOWN, D.checkResult(143, null))
     }
 
     @Test fun upgradeOfPipIsNotTreatedAsASkippedReinstall() {
@@ -380,6 +465,7 @@ class InstallDiagnosticsTest {
         val all = listOf(
             D.Messages.DOWNLOADING, D.Messages.PIP_MISSING, D.Messages.WAITING_FOR_APT,
             D.Messages.STILL_INSTALLING, D.Messages.INSTALLED_PYTHON, D.Messages.PIP_NOT_WORKING,
+            D.Messages.PYTHON_NOT_WORKING, D.Messages.PYTHON_CHECK_FAILED,
             D.Messages.PIP_WOULD_UPGRADE_PYTHON, D.Messages.INSTALL_TIMED_OUT, D.Messages.NO_STORAGE, D.Messages.APT_LOCKED, D.Messages.SIGN_IN,
             D.Messages.NEEDS_INTERNET, D.Messages.NOT_ON_SERVER, D.Messages.FETCH_FAILED,
             D.Messages.BUNDLED_UNPACK_FAILED, D.Messages.BUNDLED_INSTALLING,

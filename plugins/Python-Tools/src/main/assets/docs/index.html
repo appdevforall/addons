@@ -29,7 +29,8 @@ download runs in the background and reports its result as a message; give it a f
 fresh device before running anything. When Python works but pip is missing, only <code>python-pip</code> is
 installed (reinstalled if it is already listed but damaged). apt first simulates it, and if the plan would
 upgrade or remove Python the plugin skips it, so your installed packages are kept. It says so once each time
-Code on the Go starts; to fix pip in that case, update Python from the Terminal. If another install is already running, a message says the plugin is
+Code on the Go starts; to fix pip in that case, update Python from the Terminal. If Python is installed
+but won't start, it is reinstalled, which needs internet. If another install is already running, a message says the plugin is
 waiting for it. A run that fails while Python is still installing says so only when the failure is the missing
 Python; any other failure shows its own message. If the install fails, the message gives the reason from
 apt, such as no internet connection, a package server that did not answer, or too little storage.</p>

@@ -63,14 +63,36 @@ internal object InstallScripts {
     // failure text can tell the repair, update and install steps apart (see InstallDiagnostics).
     internal fun marker(step: String) = "echo '$step'\n"
 
+    /** Succeeds when the interpreter starts. Unlike `--version`, it also needs libpython and the standard library. */
+    internal const val PYTHON_CHECK = "python -c ''"
+    internal const val PIP_CHECK = "python -m pip --version"
+
+    // Runs after the repair steps and picks what to install. If they were enough (an interrupted install
+    // that dpkg could finish), nothing is left to do, so it ends here, which also works offline. If only
+    // pip is still broken, python is not named, so apt does not upgrade it for its own sake. A package
+    // that dpkg lists as installed but that does not work has damaged files: a plain install would do
+    // nothing and exit 0, so it is reinstalled. apt downloads before it unpacks, so offline nothing changes.
+    internal const val CHOOSE_PACKAGES =
+        "pkgs='python python-pip'\n" +
+            "if $PYTHON_CHECK >/dev/null 2>&1; then\n" +
+            "  if $PIP_CHECK >/dev/null 2>&1; then exit 0; fi\n" +
+            "  pkgs=python-pip\n" +
+            "fi\n" +
+            "reflag=\n" +
+            "if dpkg -s \"\${pkgs%% *}\" 2>/dev/null | grep -q '^Status: install ok installed'; then reflag=--reinstall; fi\n"
+
     // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
     // that is down or a repo the student added, gave a warning. A real outage still fails the install
     // step, and the message then comes from apt's own error line.
-    internal val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + marker(InstallDiagnostics.STEP_UPDATE) +
+    internal val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + CHOOSE_PACKAGES +
+        marker(InstallDiagnostics.STEP_UPDATE) +
         "apt-get $APT_OPTS update\n" +
         marker(InstallDiagnostics.STEP_INSTALL) +
-        "apt-get $APT_OPTS install python python-pip && " +
-        "{ apt-get clean || true; }\n"
+        "out=\$(apt-get $APT_OPTS \$reflag install \$pkgs 2>&1) || " +
+        "{ printf '%s\\n' \"\$out\" >&2; exit 1; }\n" +
+        "printf '%s\\n' \"\$out\" >&2\n" +
+        CANNOT_DOWNLOAD_CHECK_OUT +
+        "apt-get clean || true\n"
 
     // pip only. A working Python must not change: a new minor version drops the student's
     // site-packages, and --no-upgrade stops only the named package, not a dependency. So the install

@@ -137,6 +137,20 @@ internal object InstallDiagnostics {
             ?: outLines.lastOrNull()
     }
 
+    /** What a check command showed. [UNKNOWN] means it did not get an answer, so it proves nothing. */
+    enum class Check { WORKS, FAILS, UNKNOWN }
+
+    /**
+     * Reads a check command's result. The IDE sets [error] when the command timed out or could not run, and
+     * leaves it null when the command exited by itself. 137 and 143 are a kill from outside, for example by
+     * Android when memory is low. Neither shows that Python is missing.
+     */
+    fun checkResult(exitCode: Int, error: String?): Check = when {
+        error != null || exitCode < 0 || exitCode == 137 || exitCode == 143 -> Check.UNKNOWN
+        exitCode == 0 -> Check.WORKS
+        else -> Check.FAILS
+    }
+
     /**
      * True when a failed run was caused by the missing interpreter, which waiting for the install fixes:
      * the shell said so, or it exited 127 while Python was missing and being installed.
@@ -240,6 +254,8 @@ internal object InstallDiagnostics {
         const val STILL_INSTALLING = "Python is still installing. Try again when it's done."
         const val INSTALLED_PYTHON = "Installed Python."
         const val PIP_NOT_WORKING = "Pip failed. Restart, or turn Python Tools off and on."
+        const val PYTHON_NOT_WORKING = "Python installed but won't start. Restart to try again."
+        const val PYTHON_CHECK_FAILED = "Could not check Python. Restart to try again."
         const val PIP_WOULD_UPGRADE_PYTHON = "Pip is broken. Update Python in the Terminal to fix it."
         const val INSTALL_TIMED_OUT = "Install timed out. Check internet, then restart."
         const val NO_STORAGE = "Not enough storage. Free 750 MB, then restart."

@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.Toast
+import com.appdevforall.python.plugin.InstallDiagnostics.Check
 import org.appdevforall.codeonthego.plugins.IPlugin
 import org.appdevforall.codeonthego.plugins.PluginContext
 import org.appdevforall.codeonthego.plugins.extensions.BuildActionCategory
@@ -122,8 +123,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // Run current file taps in the order the student made them, counted on the main thread before any file check.
     private val currentFileTaps = AtomicLong()
 
-    // One sync or Python check at a time: each check spawns two processes of up to 20 s, and the toolbar
-    // refreshes often.
+    // One sync or Python check at a time: each check starts Python and can take over a minute, and the
+    // toolbar refreshes often.
     private val syncInFlight = AtomicBoolean(false)
 
     override fun initialize(context: PluginContext): Boolean {
@@ -156,8 +157,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             pythonSetupFailed = true
             if (ensurePython()) {
                 pythonSetupFailed = false
-                ensureInterruptibleInput()
-                ensureBundledPackages()
+                finishPythonSetup()
             }
         }
         Log.i(TAG, "Python Tools activated")
@@ -684,9 +684,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 installJob?.join()
                 if (pythonSetupFailed) {
                     // Python may have been fixed since (by the student, or another start): look again, so
-                    // the sync resumes without a reactivation.
+                    // setup finishes and the sync resumes without a reactivation.
                     if (pythonAvailable(cmd)) {
                         pythonSetupFailed = false
+                        finishPythonSetup()
                     } else {
                         // The failure was already shown. Let the next toolbar refresh try again.
                         Log.i(TAG, "Skipping the requirements sync: Python is not set up")
@@ -866,13 +867,21 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return false
         }
 
-        if (pythonAvailable(cmd)) {
+        val pythonAndPip = check(cmd, PYTHON_AND_PIP_CHECK)
+        if (pythonAndPip == Check.WORKS) {
             Log.i(TAG, "Python is already installed")
             return true
         }
+        // The full install can upgrade Python, which drops the student's packages, so it needs proof that
+        // Python doesn't work. A slow or failed check is not proof.
+        val python = if (pythonAndPip == Check.UNKNOWN) Check.UNKNOWN else check(cmd, InstallScripts.PYTHON_CHECK)
+        if (python == Check.UNKNOWN) {
+            notify(InstallDiagnostics.Messages.PYTHON_CHECK_FAILED)
+            return false
+        }
 
         // python works but pip does not: install only pip, so apt does not touch a working Python.
-        val pipOnly = probe(cmd, "python --version")
+        val pipOnly = python == Check.WORKS
         pythonInstalling = !pipOnly
         val label = if (pipOnly) "pip" else "Python"
         // No early refusal here: the package lists may be stale. PIP_INSTALL_SCRIPT updates first, then
@@ -889,7 +898,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             )
             if (!installed) return false
             if (!pythonAvailable(cmd)) {
-                notify(InstallDiagnostics.Messages.PIP_NOT_WORKING)
+                notify(
+                    when (check(cmd, InstallScripts.PYTHON_CHECK)) {
+                        Check.WORKS -> InstallDiagnostics.Messages.PIP_NOT_WORKING
+                        Check.FAILS -> InstallDiagnostics.Messages.PYTHON_NOT_WORKING
+                        Check.UNKNOWN -> InstallDiagnostics.Messages.PYTHON_CHECK_FAILED
+                    },
+                )
                 return false
             }
             notify(InstallDiagnostics.Messages.installed(label))
@@ -920,7 +935,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (copied) Log.i(TAG, "$READLINE_HOOK is in place") else Log.w(TAG, "Could not install $READLINE_HOOK")
     }
 
-    private suspend fun ensureBundledPackages() {
+    /** What follows once Python works: at activation, or when a later check finds that it was repaired. */
+    private suspend fun finishPythonSetup() {
+        ensureInterruptibleInput()
+        ensureBundledPackages()
+    }
+
+    // All under pipLock: activation and a repaired Python can both get here, and the second then finds the
+    // packages already installed.
+    private suspend fun ensureBundledPackages() = pipLock.withLock {
         val cmd = commandService ?: return
         if (!extractWheelhouse()) {
             notify(InstallDiagnostics.Messages.BUNDLED_UNPACK_FAILED)
@@ -933,15 +956,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
         notify(InstallDiagnostics.Messages.BUNDLED_INSTALLING)
         val wheelhouse = quote(wheelhouseDir().absolutePath)
-        pipLock.withLock {
-            runInstall(
-                cmd,
-                "Python packages",
-                "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
-                    "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
-                INSTALL_TIMEOUT_MS,
-            )
-        }
+        runInstall(
+            cmd,
+            "Python packages",
+            "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
+                "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
+            INSTALL_TIMEOUT_MS,
+        )
+        Unit
     }
 
     private suspend fun runInstall(
@@ -1046,13 +1068,27 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     // pip is checked too: an install stopped after python was set up but before python-pip leaves
     // python working without pip, and only the install path repairs that.
-    private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
-        val result = cmd.executeCommand(shell("python --version && python -m pip --version"), timeoutMs = 20_000L).await()
-        result is CommandResult.Success && result.exitCode == 0
+    private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = check(cmd, PYTHON_AND_PIP_CHECK) == Check.WORKS
+
+    /** Runs a check [script]. Without an answer it tries once more, with longer for a slow first start of Python. */
+    private suspend fun check(cmd: IdeCommandService, script: String): Check {
+        val first = checkOnce(cmd, script, PROBE_TIMEOUT_MS)
+        if (first != Check.UNKNOWN) return first
+        delay(CHECK_RETRY_DELAY_MS)
+        return checkOnce(cmd, script, CHECK_RETRY_TIMEOUT_MS)
+    }
+
+    private suspend fun checkOnce(cmd: IdeCommandService, script: String, timeoutMs: Long): Check = try {
+        when (val result = cmd.executeCommand(shell(script), timeoutMs = timeoutMs).await()) {
+            is CommandResult.Success -> Check.WORKS
+            is CommandResult.Failure -> InstallDiagnostics.checkResult(result.exitCode, result.error)
+            is CommandResult.Cancelled -> Check.UNKNOWN
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
-        false
+        Log.w(TAG, "Could not run a Python check", t)
+        Check.UNKNOWN
     }
 
     private fun notify(message: String, long: Boolean = false) {
@@ -1101,6 +1137,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
         private const val LANGUAGE_SERVER_PACKAGE = "python-lsp-server[pyflakes,yapf]"
         private const val PROBE_TIMEOUT_MS = 20_000L
+        private const val CHECK_RETRY_TIMEOUT_MS = 60_000L
+        private const val CHECK_RETRY_DELAY_MS = 3_000L
+        private const val PYTHON_AND_PIP_CHECK = "${InstallScripts.PYTHON_CHECK} && ${InstallScripts.PIP_CHECK}"
         private const val READLINE_HOOK = "python_tools_readline.pth"
 
         // A .pth line that starts with "import" runs at every Python start. Any error is swallowed, so a Python without
