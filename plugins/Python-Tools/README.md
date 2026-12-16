@@ -8,8 +8,8 @@ This plugin shows how to add languages and projects to Code on the Go. It contai
 
 Two Python project templates:
 
-- **Python Flask App** — a Flask web app with routes, HTML templates, static files, and error handling.
-- **Python Starter** — a minimal Python project with a single entry point.
+- **Python Flask App** — a Flask web app with routes, HTML templates, static files, error handling, and a sample test.
+- **Python Starter** — a minimal Python project with a single entry point and a sample test.
 
 It also installs Python on-device the first time it is needed, and provides built-in run, install-dependencies, and test actions for Python projects.
 

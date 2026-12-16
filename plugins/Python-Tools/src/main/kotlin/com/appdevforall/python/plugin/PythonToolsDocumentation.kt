@@ -62,7 +62,14 @@ internal object PythonToolsDocumentation {
             summary = "Runs the test suite with pytest, installing pytest first if it is missing.",
             detail = """
                 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not
-                installed yet it is fetched with pip before the tests start.</p>
+                installed yet it is fetched with pip before the tests start, which needs an internet
+                connection. When the project has no tests yet, it says so instead of failing. If
+                pytest cannot even load a test file because a module is missing, and the project has a
+                <code>requirements.txt</code>, the dependencies are installed for you and you are
+                asked to tap Run tests again. If the module is still missing, you are told to check the name of
+                your own file or add the package to <code>requirements.txt</code>. If you tap Run tests
+                while the install is still running, you are asked to wait. For any other missing-module problem, tap
+                <b>Install requirements</b>.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
             """.trimIndent(),
             buttons = buttons("run-tests"),

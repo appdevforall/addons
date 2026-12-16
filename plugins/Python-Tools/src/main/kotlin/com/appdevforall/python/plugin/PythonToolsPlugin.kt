@@ -43,6 +43,7 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -86,6 +87,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
+    private val testInstallsTried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val testInstallsRunning: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Held around the requirements.txt installs and the bundled-package install this plugin starts, so two never
+     * write the same site-packages at once. The `pip install pytest` in the Run tests build action and the Install
+     * requirements build action run through the IDE's build-action runner, outside this lock (tracked as ADFA-7637).
+     */
+    private val pipLock = Mutex()
 
     /** One Run action's Terminal run: tapping the same action again stops its last run first. */
     private class TerminalSlot {
@@ -237,7 +247,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 description = "Run the test suite with pytest",
                 icon = R.drawable.ic_run_tests,
                 category = BuildActionCategory.TEST,
-                command = shell("pip show pytest > /dev/null 2>&1 || pip install pytest -q; python -m pytest -q"),
+                command = shell(
+                    "pip show pytest > /dev/null 2>&1 || pip install pytest -q || " +
+                        "{ echo 'Could not install pytest (see the pip error above). If you are offline, connect to the internet, then tap Run tests again.'; exit 1; }; " +
+                        "python -m pytest -q; rc=\$?; " +
+                        "if [ \$rc -eq 5 ]; then echo 'No tests yet. Add a file named test_<name>.py with functions " +
+                        "named test_<name>, then tap Run tests again.'; exit 0; fi; exit \$rc",
+                ),
                 timeoutMs = 600_000,
             ),
         )
@@ -304,10 +320,30 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     notify("Python is still installing. Try again when it says \"Installed Python\".")
                     return
                 }
+                // Captured at the failure so the recovery install runs in this project even if another opens meanwhile.
+                val failedRoot = projectService?.getCurrentProject()?.rootDir
+                val testFailure =
+                    if (actionId == ACTION_TEST) testCollectionImportFailure(result, failedRoot) else null
                 if (isRunAction(actionId) &&
                     isMissingDependencyOutput(result.stderr + "\n" + result.stdout, projectService?.getCurrentProject()?.rootDir)
                 ) {
                     installRequirements()
+                } else if (testFailure != null && testFailure.module !in OWN_MODULES && testInstallsTried.add(testFailure.key)) {
+                    // Marked before the install so a second tap can't start another; unmarked if the install
+                    // didn't finish, so a later tap retries. Editing requirements.txt changes the key, which also retries.
+                    testInstallsRunning.add(testFailure.key)
+                    installRequirements(
+                        actionLabel(actionId),
+                        failedRoot,
+                        testFailure.module,
+                        onDone = { testInstallsRunning.remove(testFailure.key) },
+                    ) {
+                        testInstallsTried.remove(testFailure.key)
+                    }
+                } else if (testFailure != null && testFailure.key in testInstallsRunning) {
+                    notify("Still installing from requirements.txt. Tap ${actionLabel(actionId)} again when it finishes.")
+                } else if (testFailure != null) {
+                    notify(notFoundMessage(testFailure.module))
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
@@ -405,7 +441,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 // another project doesn't hold this one back.
                 val install = requirementsInstall.get()
                 if (install?.job?.isActive == true && install.root == root) {
-                    notify(STILL_INSTALLING)
+                    notify(stillInstallingMessage("Run"))
                     return@launch
                 }
                 val started = try {
@@ -503,7 +539,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
                 // Terminal couldn't tell, for example because the session closed.
                 if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output, root)) {
-                    installRequirements(root)
+                    installRequirements(failedRoot = root)
                     return true
                 }
             }
@@ -517,29 +553,97 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     /** A requirements.txt install running for the project at [root]. */
     private class RequirementsInstall(val root: File, val job: Job)
 
-    /** Installs for [projectRoot], the project a run started in; the current project when null. */
-    private fun installRequirements(projectRoot: File? = null) {
-        val cmd = commandService ?: return
-        val root = projectRoot ?: projectService?.getCurrentProject()?.rootDir ?: return
+    /**
+     * The missing module and its once-per-module key when pytest stopped while collecting a test file because a module
+     * is missing and the project has a requirements.txt, or null otherwise. A failing test that only mentions ImportError doesn't count.
+     * The caller records the key in [testInstallsTried] and removes it when the install didn't finish, so each module
+     * gets at most one successful install per version of requirements.txt. A tap during the install is told to wait.
+     */
+    private fun testCollectionImportFailure(result: CommandResult.Failure, root: File?): TestImportFailure? {
+        // pytest exits 2 when collection errors stop the run, and 1 when tests ran and failed. A failing
+        // test's captured output can print text that looks like a collection error, so the code decides.
+        if (result.exitCode != PYTEST_INTERRUPTED) return null
+        val output = result.stdout + "\n" + result.stderr
+        val module = collectionErrorSections(output)
+            .firstNotNullOfOrNull { COLLECTION_MISSING_MODULE.find(it)?.groupValues?.get(1) } ?: return null
+        val requirements = File(root ?: return null, "requirements.txt")
+        if (!requirements.isFile) return null
+        return TestImportFailure(module, "${root.path}:$module:${requirements.lastModified()}")
+    }
+
+    private class TestImportFailure(val module: String, val key: String)
+
+    private fun stillInstallingMessage(retryLabel: String): String =
+        "Still installing dependencies. Tap $retryLabel again when it says \"Dependencies installed\"."
+
+    // An import name can't tell the student's own file from a package, so name both causes.
+    // Short, because Android shows only two lines of a toast.
+    private fun notFoundMessage(module: String): String =
+        "Can't find $module. Check the file name or requirements.txt."
+
+    /** True when `import <module>` works in [root]. A name that isn't a plain dotted identifier is never put in a command. */
+    private suspend fun moduleImports(cmd: IdeCommandService, root: File, module: String): Boolean =
+        MODULE_NAME.matches(module) &&
+            probe(cmd, "cd ${singleQuote(root.absolutePath)} && python -c 'import $module'")
+
+    /** The text of each pytest "ERROR collecting <path>" section, up to the next section header or summary rule. */
+    private fun collectionErrorSections(output: String): List<String> =
+        COLLECTION_HEADER.findAll(output).map { header ->
+            val rest = output.substring(header.range.last + 1)
+            rest.substring(0, SECTION_END.find(rest)?.range?.first ?: rest.length)
+        }.toList()
+
+    /**
+     * Installs requirements.txt after a failure on a missing module; [retryLabel] names the button to tap again.
+     * [missingModule], when known, is checked after a successful install: pip can succeed without installing it when
+     * requirements.txt doesn't list it. [onNotInstalled] runs when the install didn't finish (not started,
+     * failed, or cancelled). [onDone] runs last, whatever the outcome.
+     */
+    private fun installRequirements(
+        retryLabel: String = "Run",
+        failedRoot: File? = null,
+        missingModule: String? = null,
+        onDone: () -> Unit = {},
+        onNotInstalled: () -> Unit = {},
+    ) {
+        val cmd = commandService ?: return onNotInstalled().also { onDone() }
+        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir
+            ?: return onNotInstalled().also { onDone() }
         if (!File(root, "requirements.txt").exists()) {
-            notify("Run failed: a dependency is missing and no requirements.txt was found.")
+            onNotInstalled()
+            onDone()
+            notify("$retryLabel failed: a dependency is missing and no requirements.txt was found.")
             return
         }
         if (requirementsInstall.get()?.job?.isActive == true) {
-            notify(STILL_INSTALLING)
+            onNotInstalled()
+            onDone()
+            notify(stillInstallingMessage(retryLabel))
             return
         }
         val job = scope.launch(start = CoroutineStart.LAZY) {
-            val result = pipInstallRequirements(cmd, root) ?: return@launch
-            when (result) {
-                is CommandResult.Success -> notify("Dependencies installed. Tap Run again.")
-                is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
-                is CommandResult.Cancelled -> Unit
+            try {
+                val result = pipInstallRequirements(cmd, root)
+                if (result !is CommandResult.Success) onNotInstalled()
+                when (result) {
+                    is CommandResult.Success ->
+                        if (missingModule == null || moduleImports(cmd, root, missingModule)) {
+                            notify("Dependencies installed. Tap $retryLabel again.")
+                        } else {
+                            notify(notFoundMessage(missingModule))
+                        }
+                    is CommandResult.Failure -> notify("Dependency install failed (exit ${result.exitCode}).")
+                    is CommandResult.Cancelled, null -> Unit
+                }
+            } finally {
+                onDone()
             }
         }
         val previous = requirementsInstall.get()
         if (previous?.job?.isActive == true || !requirementsInstall.compareAndSet(previous, RequirementsInstall(root, job))) {
             job.cancel()
+            onNotInstalled()
+            onDone()
             return
         }
         notify("Missing dependencies — installing from requirements.txt…")
@@ -554,7 +658,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         scope.launch {
             installJob?.join()
             if (!File(root, "requirements.txt").exists()) return@launch
-            val result = pipInstallRequirements(cmd) ?: return@launch
+            // Pass the root: the install can wait on pipLock, and the current project may change meanwhile.
+            val result = pipInstallRequirements(cmd, root) ?: return@launch
             when (result) {
                 is CommandResult.Success ->
                     if (result.stdout.contains("Successfully installed")) notify("Project dependencies installed.")
@@ -570,12 +675,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    /** Installs requirements.txt from [root] when given, otherwise from the command service's working directory. */
     private suspend fun pipInstallRequirements(cmd: IdeCommandService, root: File? = null): CommandResult? = try {
-        cmd.executeCommand(
-            shell(requirementsInstallScript(root)),
-            timeoutMs = 300_000L,
-        ).await()
+        pipLock.withLock {
+            cmd.executeCommand(
+                shell(requirementsInstallScript(root)),
+                timeoutMs = 300_000L,
+            ).await()
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
@@ -623,6 +729,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 .thumbnailFromAssets("templates/flask/thumb.png", ctx)
                 .addTextParameter("Port", "PORT", "5000")
                 .addTemplateFromAssets("app.py", "templates/flask/app.py.peb", ctx)
+                .addStaticFromAssets("test_app.py", "templates/flask/test_app.py", ctx)
                 .addTemplateFromAssets("config.py", "templates/flask/config.py.peb", ctx)
                 .addTemplateFromAssets("templates/base.html", "templates/flask/base.html.peb", ctx)
                 .addTemplateFromAssets("templates/index.html", "templates/flask/index.html.peb", ctx)
@@ -640,6 +747,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 .showPackageNameOption()
                 .thumbnailFromAssets("templates/starter/thumb.png", ctx)
                 .addTemplateFromAssets("main.py", "templates/starter/main.py.peb", ctx)
+                .addStaticFromAssets("test_main.py", "templates/starter/test_main.py", ctx)
                 .addTemplateFromAssets("README.md", "templates/starter/README.md.peb", ctx)
                 .addStaticFromAssets("requirements.txt", "templates/starter/requirements.txt", ctx)
                 .addStaticFromAssets(".gitignore", "templates/starter/gitignore", ctx)
@@ -776,13 +884,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
         notify("Installing the Python language server, Flask, and gunicorn. This runs once.")
         val wheelhouse = quote(wheelhouseDir().absolutePath)
-        runInstall(
-            cmd,
-            "the Python language server, Flask, and gunicorn",
-            "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
-                "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
-            INSTALL_TIMEOUT_MS,
-        )
+        pipLock.withLock {
+            runInstall(
+                cmd,
+                "the Python language server, Flask, and gunicorn",
+                "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
+                    "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
+                INSTALL_TIMEOUT_MS,
+            )
+        }
     }
 
     private suspend fun runInstall(
@@ -905,9 +1015,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun quote(path: String): String = "\"" + path + "\""
 
+    /** Quotes [s] for sh so that $, ` and " in a project name are taken literally. */
+    private fun singleQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
     private fun requirementsInstallScript(root: File? = null): String =
-        (root?.let { "cd ${shellWord(it.absolutePath)} && " } ?: "") +
-            "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
+        (root?.let { "cd ${singleQuote(it.absolutePath)} && " } ?: "") + "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
 
     // pip is checked too: an install stopped after python was set up but before python-pip leaves
     // python working without pip, and only the install path repairs that.
@@ -934,6 +1046,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private val ENTRY_POINTS = listOf("app.py", "main.py", "manage.py", "__main__.py", "wsgi.py")
         // Python 3's message for a name missing from an importable module; group 1 is the module.
         private val CANNOT_IMPORT_NAME = Regex("""cannot import name '[^']+' from '([^']+)'""")
+        private const val PYTEST_INTERRUPTED = 2
+        // What the templates' sample tests import: the student's own files, which pip can't supply.
+        private val OWN_MODULES = setOf("main", "app")
+        private val MODULE_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*")
+        private val COLLECTION_HEADER = Regex("(?m)^_+ ERROR collecting .+ _+$")
+        private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
+        private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
         private const val RUN_APP_SCRIPT =
             "if [ -f app.py ]; then exec python app.py; " +
@@ -945,8 +1064,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 "(looked for app.py, main.py, manage.py, __main__.py, wsgi.py)'; exit 1; fi"
         private const val TERMINAL_HANDOFF =
             "echo 'Running in the Terminal. Type your answers there. Press Ctrl+C to stop.'"
-        private const val STILL_INSTALLING =
-            "Still installing dependencies. Tap Run again when it says \"Dependencies installed\"."
         private const val TERMINAL_POLL_MS = 2_000L
         private const val TERMINAL_FAST_POLLS = 30 // The first minute of a run.
         private const val TERMINAL_SLOW_POLL_MS = 10_000L
