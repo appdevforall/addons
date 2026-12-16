@@ -29,6 +29,9 @@ internal object InstallDiagnostics {
     /** The simulated plan line that means a Python package would change: python, python3.12, libpython3.12. */
     const val PYTHON_PLAN_PATTERN = "^(Inst|Remv|Purg) (lib)?python([0-9][^ ]*)? "
 
+    /** apt's plan or install line for a package it has no download source for; it exits 0 anyway. */
+    const val CANNOT_DOWNLOAD = "cannot be downloaded"
+
     // The IDE's own package source. A block about it is about the Python install; a block about any other
     // source (a dead mirror, a repository the student added) is not.
     private const val MAIN_SOURCE = "appdevforall"
@@ -192,8 +195,10 @@ internal object InstallDiagnostics {
         val all = steps(stderr)
         val installHard = hardLines(all[STEP_INSTALL] ?: emptyList())
         val repairHard = hardLines(all[STEP_REPAIR] ?: emptyList())
-        val reason = updateReason(all[STEP_UPDATE] ?: emptyList())
+        val update = all[STEP_UPDATE] ?: emptyList()
+        val reason = updateReason(update)
         val message = when {
+            (all[STEP_INSTALL] ?: emptyList()).any { it.contains(CANNOT_DOWNLOAD) } -> cannotDownloadMessage(update, reason)
             installHard.isNotEmpty() && installHard.all { l -> UNKNOWN_PACKAGE.any { l.contains(it) } } &&
                 (reason == Messages.NEEDS_INTERNET || reason == Messages.SIGN_IN) -> reason
             installHard.isNotEmpty() -> classify(installHard, error)
@@ -204,6 +209,17 @@ internal object InstallDiagnostics {
             label,
             friendly(errorLine(error, stderr, stdout) ?: "exit $exitCode"),
         )
+    }
+
+    /**
+     * apt said a package "cannot be downloaded" (no source for it). With a sign-in or no-network reason
+     * from the IDE's source, or any fetch/resolve failure in the update step, it is the network. With no
+     * such evidence it is not a "restart" problem; "isn't on the package server" is the closest message.
+     */
+    private fun cannotDownloadMessage(update: List<String>, reason: String?): String = when {
+        reason == Messages.NEEDS_INTERNET || reason == Messages.SIGN_IN -> reason
+        update.any { l -> (NO_NETWORK + "Failed to fetch").any { l.contains(it, ignoreCase = true) } } -> Messages.NEEDS_INTERNET
+        else -> Messages.NOT_ON_SERVER
     }
 
     /** Every message the install path shows, in one place so a test can check the lengths. */

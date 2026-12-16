@@ -490,7 +490,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val pipOnly = probe(cmd, "python --version")
         pythonInstalling = !pipOnly
         val label = if (pipOnly) "pip" else "Python"
-        if (pipOnly && probe(cmd, PIP_PLAN_CHECK)) {
+        if (pipOnly && probe(cmd, InstallScripts.PIP_PLAN_CHECK)) {
             // Fixing pip would move Python to a new version and drop the student's packages: do not
             // announce an install that will be refused. The student or a teacher has to act.
             notify(InstallDiagnostics.Messages.PIP_WOULD_UPGRADE_PYTHON)
@@ -498,11 +498,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         notify(if (pipOnly) InstallDiagnostics.Messages.PIP_MISSING else InstallDiagnostics.Messages.DOWNLOADING)
         // The script itself waits for another apt or dpkg, up to 5 minutes; say so, or it looks hung.
-        if (probe(cmd, APT_BUSY_CHECK)) notify(InstallDiagnostics.Messages.WAITING_FOR_APT)
+        if (probe(cmd, InstallScripts.APT_BUSY_CHECK)) notify(InstallDiagnostics.Messages.WAITING_FOR_APT)
         try {
             // "Installed Python." waits for the check, so a failed check is not announced as a success.
             val installed = runInstall(
-                cmd, label, if (pipOnly) PIP_INSTALL_SCRIPT else PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS,
+                cmd, label, if (pipOnly) InstallScripts.PIP_INSTALL_SCRIPT else InstallScripts.PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS,
                 ::pythonInstallFailureMessage,
                 announceSuccess = false,
             )
@@ -672,81 +672,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val PROBE_TIMEOUT_MS = 20_000L
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
         private const val PYTHON_INSTALL_TIMEOUT_MS = 60 * 60_000L
-        // Succeeds while an apt or dpkg process runs. Found by name in /proc since pgrep may be missing.
-        private const val APT_BUSY_CHECK = "cat /proc/[0-9]*/comm 2>/dev/null | grep -qxE 'apt|apt-get|dpkg'"
-        private const val APT_OPTS =
-            "-q -y -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-
-        // POSIX sh. The two repair steps never stop the chain; -f install has --no-remove so that mending
-        // broken dependencies never removes the student's other packages (it stops instead, and the
-        // install step reports); update and install decide the outcome.
-        // A stopped install kills only its shell, so first wait (up to 60 x 5 s) for any apt or dpkg
-        // it left running, found by name in /proc since pgrep may be missing; then the lock retries report.
-        // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
-        // stdin is the IDE's pipe, which never closes, so a config-file prompt would wait forever: read
-        // from /dev/null, and have dpkg keep the existing config files, as APT_OPTS does for apt-get.
-        // The dpkg repair output goes to stderr, so a failure there reaches the failure text with apt's own.
-        private const val INSTALL_SCRIPT_PREAMBLE =
-            "export DEBIAN_FRONTEND=noninteractive\n" +
-                "exec </dev/null 1>&2\n" +
-                "w=0\n" +
-                "while $APT_BUSY_CHECK; do\n" +
-                "  w=\$((w+1))\n" +
-                "  if [ \"\$w\" -gt 60 ]; then break; fi\n" +
-                "  sleep 5\n" +
-                "done\n" +
-                "echo '${InstallDiagnostics.STEP_REPAIR}'\n" +
-                "n=0\n" +
-                "while :; do\n" +
-                "  out=\$(dpkg --force-confdef --force-confold --configure -a 2>&1) && break\n" +
-                "  case \"\$out\" in\n" +
-                "    *\"locked by another process\"*|*\"Could not get lock\"*)\n" +
-                "      n=\$((n+1))\n" +
-                "      if [ \"\$n\" -ge 12 ]; then printf '%s\\n' \"\$out\" >&2; exit 1; fi\n" +
-                "      sleep 10;;\n" +
-                "    *) break;;\n" +
-                "  esac\n" +
-                "done\n" +
-                "printf '%s\\n' \"\$out\" >&2\n" +
-                "apt-get $APT_OPTS --no-remove -f install || true\n"
-
-        // stdout goes to stderr (exec 1>&2 above) and each step prints a marker as it starts, so the
-        // failure text can tell the repair, update and install steps apart (see InstallDiagnostics).
-        private fun marker(step: String) = "echo '$step'\n"
-
-        // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
-        // that is down or a repo the student added, gave a warning. A real outage still fails the install
-        // step, and the message then comes from apt's own error line.
-        private val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + marker(InstallDiagnostics.STEP_UPDATE) +
-            "apt-get $APT_OPTS update\n" +
-            marker(InstallDiagnostics.STEP_INSTALL) +
-            "apt-get $APT_OPTS install python python-pip && " +
-            "{ apt-get clean || true; }\n"
-
-        // pip only. A working Python must not change: a new minor version drops the student's
-        // site-packages, and --no-upgrade stops only the named package, not a dependency. So the install
-        // is simulated first (-s), and is not run if the plan installs, upgrades or removes python,
-        // python3* or libpython*; it then exits 3 with PYTHON_CHANGE_MARKER on stderr. When dpkg already
-        // lists python-pip as installed, a plain install does nothing for damaged files, so it is reinstalled.
-        private const val PIP_FLAGS = "--no-install-recommends"
-        private const val PIP_PLAN = "apt-get -s $PIP_FLAGS \$pipflag install python-pip 2>&1"
-        private const val PIP_FLAG_SETUP =
-            "pipflag=\n" +
-                "if dpkg -s python-pip 2>/dev/null | grep -q '^Status: install ok installed'; then pipflag=--reinstall; fi\n"
-        private val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + PIP_FLAG_SETUP +
-            marker(InstallDiagnostics.STEP_UPDATE) +
-            "apt-get $APT_OPTS update\n" +
-            marker(InstallDiagnostics.STEP_INSTALL) +
-            "plan=\$($PIP_PLAN) || { printf '%s\\n' \"\$plan\" >&2; exit 1; }\n" +
-            "if printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
-            "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}'; exit 3\n" +
-            "fi\n" +
-            "apt-get $APT_OPTS $PIP_FLAGS --no-upgrade \$pipflag install python-pip || exit 1\n" +
-            "apt-get clean || true\n"
-
-        // The same simulation without update, to ask before announcing an install that would be refused.
-        private val PIP_PLAN_CHECK = PIP_FLAG_SETUP + "plan=\$($PIP_PLAN); " +
-            "printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'"
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"

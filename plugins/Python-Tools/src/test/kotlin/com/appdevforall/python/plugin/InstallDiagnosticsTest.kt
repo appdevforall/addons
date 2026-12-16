@@ -85,6 +85,34 @@ class InstallDiagnosticsTest {
         assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = mainOffline, install = install)))
     }
 
+    private val offlineUpdate =
+        "Err:1 https://mirror.example.net stable InRelease\n" +
+            "  Temporary failure resolving 'mirror.example.net'\n" +
+            "W: Failed to fetch https://mirror.example.net/dists/stable/InRelease  Temporary failure resolving 'mirror.example.net'\n" +
+            "W: Some index files failed to download. They have been ignored, or old ones used instead."
+    private val cannotDownload = "Reinstallation of python-pip is not possible, it cannot be downloaded."
+
+    @Test fun pipCannotBeDownloadedAfterFailedUpdateSaysNeedsInternet() {
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = offlineUpdate, install = cannotDownload)))
+    }
+
+    @Test fun pipCannotBeDownloadedWithOtherSourceFetchFailureSaysNeedsInternet() {
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = deadMirror, install = cannotDownload)))
+    }
+
+    @Test fun pipCannotBeDownloadedWithNoNetworkEvidenceIsNotARestartMessage() {
+        assertEquals(D.Messages.NOT_ON_SERVER, failure(stderr = steps(update = "Reading package lists...", install = cannotDownload)))
+    }
+
+    @Test fun pipScriptFailsWhenAptSaysCannotBeDownloaded() {
+        val script = InstallScripts.PIP_INSTALL_SCRIPT
+        val check = "grep '${D.CANNOT_DOWNLOAD}' >&2; then exit 1; fi"
+        val install = script.substringAfter(D.STEP_INSTALL)
+        assertEquals(2, Regex(Regex.escape(check)).findAll(install).count())
+        assertTrue(script.contains("exec </dev/null 1>&2"))
+        assertTrue(script.contains(D.PYTHON_CHANGE_MARKER))
+    }
+
     @Test fun captivePortalSaysSignIn() {
         assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(update = mainCaptive, install = unknownPackage)))
     }
