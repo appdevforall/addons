@@ -134,12 +134,21 @@ class InstallDiagnosticsTest {
         val marker = script.indexOf("echo '${D.PYTHON_CHANGE_MARKER}'; exit 3")
         val real = script.indexOf("\napt-get ${InstallScripts.REPAIR_FLAGS} || true")
         val update = script.indexOf(D.STEP_UPDATE + "'")
+        val updateCmd = script.indexOf("apt-get ${InstallScripts.APT_OPTS} update\n")
+        val repairTag = script.lastIndexOf(D.STEP_REPAIR + "'")
+        val install = script.indexOf(D.STEP_INSTALL + "'")
         val dpkg = script.indexOf("dpkg --force-confdef --force-confold --configure -a")
-        assertTrue(dpkg in 0 until sim)
-        assertTrue(sim in 0 until guard)
+        // dpkg configure, then update (fresh lists), then the guarded repair, then the pip install.
+        assertTrue(dpkg in 0 until update)
+        assertTrue(update < updateCmd)
+        assertTrue(updateCmd < repairTag)
+        assertTrue(repairTag < sim)
+        assertTrue(sim < guard)
         assertTrue(guard < marker)
         assertTrue(marker < real)
-        assertTrue(real < update)
+        assertTrue(real < install)
+        // The pip path's only -f install is the guarded one.
+        assertEquals(script.indexOf("apt-get ${InstallScripts.REPAIR_FLAGS}"), script.lastIndexOf("apt-get ${InstallScripts.REPAIR_FLAGS}"))
         assertTrue(script.contains("export LC_ALL=C"))
     }
 
@@ -166,7 +175,7 @@ class InstallDiagnosticsTest {
             fake.writeText("#!/bin/sh\necho \"\$*\" >> '${log.path}'\n" +
                 "if [ \"\$1\" = -s ]; then printf '%s\\n' \"\$PLAN\"; [ -n \"\$SIMFAIL\" ] && exit 100; fi\nexit 0\n")
             fake.setExecutable(true)
-            val frag = "rplan=" + InstallScripts.PIP_PREAMBLE.substringAfter("rplan=") + "echo REACHED\n"
+            val frag = InstallScripts.PIP_REPAIR_GUARD + "echo REACHED\n"
             val pb = ProcessBuilder("sh", "-c", frag).redirectErrorStream(true)
             pb.environment()["PATH"] = dir.path + ":" + System.getenv("PATH")
             pb.environment()["PLAN"] = plan

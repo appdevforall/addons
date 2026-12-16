@@ -43,13 +43,14 @@ internal object InstallScripts {
     internal const val REPAIR_FLAGS = "$APT_OPTS --no-remove -f install"
     internal const val INSTALL_SCRIPT_PREAMBLE = INSTALL_SCRIPT_BASE + "apt-get $REPAIR_FLAGS || true\n"
 
-    // The pip-only preamble. The -f repair can upgrade Python too (--no-remove blocks only removals), and
+    // The pip-only repair. The -f repair can upgrade Python too (--no-remove blocks only removals), and
     // it runs before the install plan guard, so it is simulated first with the same flags (-s) and, if
     // the plan touches python, nothing runs: PYTHON_CHANGE_MARKER and exit 3, as the install guard does.
+    // It runs after apt-get update, so the decision uses fresh package lists, not a stale cache.
     // The marker alone classifies it (see InstallDiagnostics), whichever step tag came last. The plan is
     // printed to stderr for the log. If the simulation itself fails, the repair is skipped rather than
-    // run unchecked; the install step after the update then fails or succeeds on its own.
-    internal val PIP_PREAMBLE = INSTALL_SCRIPT_BASE +
+    // run unchecked; the install step then fails or succeeds on its own.
+    internal val PIP_REPAIR_GUARD =
         "rplan=\$(apt-get -s $REPAIR_FLAGS 2>&1); rst=\$?\n" +
         "if [ \"\$rst\" -ne 0 ]; then printf '%s\\n' \"\$rplan\" >&2\n" +
         "elif printf '%s\\n' \"\$rplan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
@@ -100,9 +101,13 @@ internal object InstallScripts {
         "if printf '%s\\n' \"\$out\" | grep -q '${InstallDiagnostics.UPGRADE_NOT_SET}'; then\n" +
             "  echo 'E: ${InstallDiagnostics.NOT_REINSTALLED}' >&2; exit 1\n" +
             "fi\n"
-    internal val PIP_INSTALL_SCRIPT = PIP_PREAMBLE + PIP_FLAG_SETUP +
+    // dpkg is configured first (INSTALL_SCRIPT_BASE), then the lists are refreshed, then the guarded
+    // repair runs under its own step tag, then pip is planned and installed.
+    internal val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_BASE +
         marker(InstallDiagnostics.STEP_UPDATE) +
         "apt-get $APT_OPTS update\n" +
+        marker(InstallDiagnostics.STEP_REPAIR) +
+        PIP_REPAIR_GUARD + PIP_FLAG_SETUP +
         marker(InstallDiagnostics.STEP_INSTALL) +
         "plan=\$($PIP_PLAN) || { printf '%s\\n' \"\$plan\" >&2; exit 1; }\n" +
         CANNOT_DOWNLOAD_CHECK_PLAN +
