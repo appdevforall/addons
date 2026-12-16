@@ -22,11 +22,12 @@ internal object PythonToolsDocumentation {
                   <li><code>__main__.py</code></li>
                   <li><code>wsgi.py</code></li>
                 </ol>
-                <p>Output streams unbuffered into <b>Build Output</b>. While the process is alive the
-                toolbar button becomes <b>Cancel Run app</b>; tap it to stop the process.</p>
+                <p>The program runs in the <b>Terminal</b>, where you can answer its
+                <code>input()</code> questions. Press <b>Ctrl+C</b> to stop it, or tap Run again to
+                stop it and start a new run.</p>
                 <p>If the run fails because a module is missing and the project has a
                 <code>requirements.txt</code>, the dependencies are installed for you and you are asked
-                to tap Run again. A run is stopped after 30 minutes.</p>
+                to tap Run again.</p>
             """.trimIndent(),
             buttons = buttons("run-app"),
         ),
@@ -34,12 +35,13 @@ internal object PythonToolsDocumentation {
             tag = tagFor(PythonToolsPlugin.ACTION_RUN_CURRENT_FILE),
             summary = "Runs the Python file open in the editor, leaving the project entry point alone.",
             detail = """
-                <p>Appears only while a <code>.py</code> file is open, and runs exactly that file by its
-                full path - useful for a script that is not the project entry point.</p>
-                <p>Output streams into <b>Build Output</b> and the button becomes
-                <b>Cancel Run current file</b> while the file runs. Missing dependencies are installed
-                from <code>requirements.txt</code> just as they are for Run app. A run is stopped after
-                30 minutes.</p>
+                <p>Appears only while a <code>.py</code> file is open, and runs exactly that file -
+                useful for a script that is not the project entry point.</p>
+                <p>The file runs in the <b>Terminal</b>, where you can answer its <code>input()</code>
+                questions. Press <b>Ctrl+C</b> to stop it, or tap Run current file again to restart it.
+                If the open file is the one Run app runs, such as <code>app.py</code>, it restarts Run
+                app's run instead of starting a second copy. Missing dependencies are installed from
+                <code>requirements.txt</code> just as they are for Run app.</p>
             """.trimIndent(),
             buttons = buttons("run-current-file"),
         ),
