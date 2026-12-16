@@ -46,13 +46,17 @@ internal object InstallScripts {
     // The pip-only preamble. The -f repair can upgrade Python too (--no-remove blocks only removals), and
     // it runs before the install plan guard, so it is simulated first with the same flags (-s) and, if
     // the plan touches python, nothing runs: PYTHON_CHANGE_MARKER and exit 3, as the install guard does.
-    // The marker alone classifies it (see InstallDiagnostics), whichever step tag came last.
+    // The marker alone classifies it (see InstallDiagnostics), whichever step tag came last. The plan is
+    // printed to stderr for the log. If the simulation itself fails, the repair is skipped rather than
+    // run unchecked; the install step after the update then fails or succeeds on its own.
     internal val PIP_PREAMBLE = INSTALL_SCRIPT_BASE +
-        "rplan=\$(apt-get -s $REPAIR_FLAGS 2>&1)\n" +
-        "if printf '%s\\n' \"\$rplan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
-        "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}'; exit 3\n" +
-        "fi\n" +
-        "apt-get $REPAIR_FLAGS || true\n"
+        "rplan=\$(apt-get -s $REPAIR_FLAGS 2>&1); rst=\$?\n" +
+        "if [ \"\$rst\" -ne 0 ]; then printf '%s\\n' \"\$rplan\" >&2\n" +
+        "elif printf '%s\\n' \"\$rplan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
+        "  printf '%s\\n' \"\$rplan\" >&2; echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}'; exit 3\n" +
+        "else\n" +
+        "apt-get $REPAIR_FLAGS || true\n" +
+        "fi\n"
 
     // stdout goes to stderr (exec 1>&2 above) and each step prints a marker as it starts, so the
     // failure text can tell the repair, update and install steps apart (see InstallDiagnostics).

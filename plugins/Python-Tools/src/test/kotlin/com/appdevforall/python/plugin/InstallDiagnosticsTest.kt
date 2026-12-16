@@ -156,23 +156,55 @@ class InstallDiagnosticsTest {
         assertEquals(D.Messages.PIP_WOULD_UPGRADE_PYTHON, D.pythonInstallFailureMessage("pip", null, stderr, "", 3))
     }
 
-    @Test fun pipRepairGuardRunsAsShell() {
-        // Runs the real guard text with a fake apt-get that plans an upgrade of python3.
+    // Runs the real guard text with a fake apt-get that logs its arguments. PLAN is what the
+    // simulation prints; SIMFAIL makes the simulation exit 100.
+    private fun runRepairGuard(plan: String, simFails: Boolean = false): Triple<Int, String, List<String>> {
         val dir = java.nio.file.Files.createTempDirectory("fakeapt").toFile()
         try {
+            val log = java.io.File(dir, "calls")
             val fake = java.io.File(dir, "apt-get")
-            fake.writeText("#!/bin/sh\necho 'Inst python3.12 [3.12.3] (3.12.4 stable)'\n")
+            fake.writeText("#!/bin/sh\necho \"\$*\" >> '${log.path}'\n" +
+                "if [ \"\$1\" = -s ]; then printf '%s\\n' \"\$PLAN\"; [ -n \"\$SIMFAIL\" ] && exit 100; fi\nexit 0\n")
             fake.setExecutable(true)
-            val frag = InstallScripts.PIP_PREAMBLE.substringAfter("rplan=").let { "rplan=" + it.substringBefore("apt-get ${InstallScripts.REPAIR_FLAGS} || true") }
-            val p = ProcessBuilder("sh", "-c", frag.replace("\$APT_OPTS", "")).redirectErrorStream(true)
-            p.environment()["PATH"] = dir.path + ":" + System.getenv("PATH")
-            val proc = p.start()
+            val frag = "rplan=" + InstallScripts.PIP_PREAMBLE.substringAfter("rplan=") + "echo REACHED\n"
+            val pb = ProcessBuilder("sh", "-c", frag).redirectErrorStream(true)
+            pb.environment()["PATH"] = dir.path + ":" + System.getenv("PATH")
+            pb.environment()["PLAN"] = plan
+            if (simFails) pb.environment()["SIMFAIL"] = "1"
+            val proc = pb.start()
             val out = proc.inputStream.bufferedReader().readText()
-            assertEquals(3, proc.waitFor())
-            assertTrue(out.contains(D.PYTHON_CHANGE_MARKER))
+            val code = proc.waitFor()
+            return Triple(code, out, if (log.exists()) log.readLines() else emptyList())
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    @Test fun pipRepairGuardRefusesAPythonChange() {
+        val (code, out, calls) = runRepairGuard("Inst python3.12 [3.12.3] (3.12.4 stable)")
+        assertEquals(3, code)
+        assertTrue(out.contains(D.PYTHON_CHANGE_MARKER))
+        assertTrue(out.contains("Inst python3.12"))
+        assertEquals(listOf("-s ${InstallScripts.REPAIR_FLAGS}".replace(Regex("\\s+"), " ").trim()),
+            calls.map { it.replace(Regex("\\s+"), " ").trim() })
+    }
+
+    @Test fun pipRepairGuardRunsTheRepairWhenPythonStays() {
+        val (code, out, calls) = runRepairGuard("0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.")
+        assertEquals(0, code)
+        assertTrue(out.contains("REACHED"))
+        assertFalse(out.contains(D.PYTHON_CHANGE_MARKER))
+        val norm = calls.map { it.replace(Regex("\\s+"), " ").trim() }
+        val flags = InstallScripts.REPAIR_FLAGS.replace(Regex("\\s+"), " ").trim()
+        assertEquals(listOf("-s $flags", flags), norm)
+    }
+
+    @Test fun pipRepairIsSkippedWhenTheSimulationFails() {
+        val (code, out, calls) = runRepairGuard("E: Unable to correct problems", simFails = true)
+        assertEquals(0, code)
+        assertTrue(out.contains("REACHED"))
+        assertTrue(out.contains("E: Unable to correct problems"))
+        assertEquals(1, calls.size)
     }
 
     @Test fun upgradeOfPipIsNotTreatedAsASkippedReinstall() {
