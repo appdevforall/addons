@@ -176,7 +176,7 @@ class KeymapEditorFragment : Fragment() {
         row.bindings.forEach { bindings.addView(bindingView(bindings, row, it, model)) }
         view.findViewById<Button>(R.id.keAdd).setOnClickListener { openEditor(row, null, model) }
         view.findViewById<Button>(R.id.keReset).apply {
-            visibility = if (row.isCustomized) View.VISIBLE else View.INVISIBLE
+            visibility = if (row.isCustomized) View.VISIBLE else View.GONE
             setOnClickListener {
                 save(model.entriesResetting(row.id)) { text(R.string.ke_reset_done, row.title) }
             }
@@ -279,11 +279,17 @@ class KeymapEditorFragment : Fragment() {
 
     private fun TargetRow.matches(query: String): Boolean {
         if (query.isEmpty()) return true
+        // A whole shortcut such as ctrl+s finds that key only, not ctrl+shift+f.
+        val wholeKey = '+' in query && KeyNotation.parse(query) != null
         return title.contains(query, ignoreCase = true) ||
             id.contains(query, ignoreCase = true) ||
             bindings.any { shown ->
-                shown.binding.key.contains(query, ignoreCase = true) ||
-                    KeyNotation.displayOf(shown.binding.key).contains(query, ignoreCase = true)
+                if (wholeKey) {
+                    KeymapModel.sameKey(shown.binding.key, query)
+                } else {
+                    shown.binding.key.contains(query, ignoreCase = true) ||
+                        KeyNotation.displayOf(shown.binding.key).contains(query, ignoreCase = true)
+                }
             }
     }
 

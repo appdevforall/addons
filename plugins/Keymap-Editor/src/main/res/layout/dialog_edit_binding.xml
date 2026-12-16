@@ -31,7 +31,7 @@
                 android:id="@+id/keKeyField"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="2"
+                android:layout_weight="1"
                 android:fontFamily="monospace"
                 android:hint="@string/ke_key_hint"
                 android:importantForAutofill="no"
@@ -41,9 +41,12 @@
                 android:textColorHint="@color/plugin_text_muted"
                 android:textSize="@dimen/text_body" />
 
+            <!-- Sized to its label, so Record and Cancel never break mid-word at large font scales. -->
             <Button
                 android:id="@+id/keRecord"
                 style="@style/RowButton"
+                android:layout_width="wrap_content"
+                android:layout_weight="0"
                 android:text="@string/ke_record" />
 
         </LinearLayout>

@@ -7,6 +7,7 @@ import android.text.TextWatcher
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
@@ -116,13 +117,22 @@ internal class BindingDialog(
         recordButton.setText(R.string.ke_cancel)
         keyStatus.setText(R.string.ke_recording)
         keyStatus.setTextColor(color(R.color.plugin_primary))
-        // Keeps the soft keyboard and the text field from taking the keys being recorded.
-        keyField.clearFocus()
+        // The soft keyboard sees hardware keys before the dialog while it is connected to a text
+        // field, and commits AltGr+S as a typed character. Unfocusing the field is not enough: the
+        // keyboard stays connected to it until a view that is not a text field takes focus, so the
+        // Record button does.
+        setKeyFieldFocusable(false)
+        recordButton.isFocusableInTouchMode = true
         recordButton.requestFocus()
+        fragment.pluginContext
+            .getSystemService(InputMethodManager::class.java)
+            ?.hideSoftInputFromWindow(keyField.windowToken, 0)
     }
 
     private fun stopRecording(message: Int?) {
         recording = false
+        recordButton.isFocusableInTouchMode = false
+        setKeyFieldFocusable(true)
         recordButton.setText(R.string.ke_record)
         keyStatus.text = message?.let { fragment.text(it) }.orEmpty()
         keyStatus.setTextColor(color(R.color.plugin_error))
@@ -262,6 +272,11 @@ internal class BindingDialog(
             isEnabled = !saving
             text = fragment.text(if (saving) R.string.ke_saving else R.string.ke_save)
         }
+    }
+
+    private fun setKeyFieldFocusable(focusable: Boolean) {
+        keyField.isFocusable = focusable
+        keyField.isFocusableInTouchMode = focusable
     }
 
     private fun checkedContexts(): Set<KeymapContext> = contextBoxes.filterValues { it.isChecked }.keys
