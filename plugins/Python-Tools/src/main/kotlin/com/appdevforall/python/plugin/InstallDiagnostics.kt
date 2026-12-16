@@ -32,6 +32,12 @@ internal object InstallDiagnostics {
     /** apt's plan or install line for a package it has no download source for; it exits 0 anyway. */
     const val CANNOT_DOWNLOAD = "cannot be downloaded"
 
+    /** apt's line when --no-upgrade and --reinstall meet: it exits 0 having done nothing. */
+    const val UPGRADE_NOT_SET = "upgrade is not set"
+
+    /** What the pip script prints (after "E: ") when python-pip was meant to be reinstalled and was not. */
+    const val NOT_REINSTALLED = "python-pip was not reinstalled"
+
     // The IDE's own package source. A block about it is about the Python install; a block about any other
     // source (a dead mirror, a repository the student added) is not.
     private const val MAIN_SOURCE = "appdevforall"
@@ -198,7 +204,9 @@ internal object InstallDiagnostics {
         val update = all[STEP_UPDATE] ?: emptyList()
         val reason = updateReason(update)
         val message = when {
-            (all[STEP_INSTALL] ?: emptyList()).any { it.contains(CANNOT_DOWNLOAD) } -> cannotDownloadMessage(update, reason)
+            (all[STEP_INSTALL] ?: emptyList()).any {
+                it.contains(CANNOT_DOWNLOAD) || it.contains(UPGRADE_NOT_SET) || it.contains(NOT_REINSTALLED)
+            } -> cannotDownloadMessage(update, reason)
             installHard.isNotEmpty() && installHard.all { l -> UNKNOWN_PACKAGE.any { l.contains(it) } } &&
                 (reason == Messages.NEEDS_INTERNET || reason == Messages.SIGN_IN) -> reason
             installHard.isNotEmpty() -> classify(installHard, error)
@@ -212,7 +220,7 @@ internal object InstallDiagnostics {
     }
 
     /**
-     * apt said a package "cannot be downloaded" (no source for it). With a sign-in or no-network reason
+     * apt said a package "cannot be downloaded" (no source for it), or skipped or never made a reinstall. With a sign-in or no-network reason
      * from the IDE's source, or any fetch/resolve failure in the update step, it is the network. With no
      * such evidence it is not a "restart" problem; "isn't on the package server" is the closest message.
      */

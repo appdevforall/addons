@@ -58,8 +58,13 @@ internal object InstallScripts {
     // is simulated first (-s), and is not run if the plan installs, upgrades or removes python,
     // python3* or libpython*; it then exits 3 with PYTHON_CHANGE_MARKER on stderr. When dpkg already
     // lists python-pip as installed, a plain install does nothing for damaged files, so it is reinstalled.
+    // The real install uses exactly the plan's flags (PIP_INSTALL_FLAGS) minus -s, so it cannot do what the
+    // plan did not show. It has no --no-upgrade: with --reinstall that makes apt print "Skipping python-pip,
+    // it is already installed and upgrade is not set" and do nothing; without --reinstall python-pip is not
+    // installed, so --no-upgrade would change nothing. The plan check above is what guards Python.
     internal const val PIP_FLAGS = "--no-install-recommends"
-    internal const val PIP_PLAN = "apt-get -s $PIP_FLAGS \$pipflag install python-pip 2>&1"
+    internal const val PIP_INSTALL_ARGS = "$PIP_FLAGS \$pipflag install python-pip"
+    internal const val PIP_PLAN = "apt-get -s $PIP_INSTALL_ARGS 2>&1"
     internal const val PIP_FLAG_SETUP =
         "pipflag=\n" +
             "if dpkg -s python-pip 2>/dev/null | grep -q '^Status: install ok installed'; then pipflag=--reinstall; fi\n"
@@ -71,6 +76,12 @@ internal object InstallScripts {
         "if printf '%s\\n' \"\$plan\" | $CANNOT_DOWNLOAD_GREP >&2; then exit 1; fi\n"
     internal const val CANNOT_DOWNLOAD_CHECK_OUT =
         "if printf '%s\\n' \"\$out\" | $CANNOT_DOWNLOAD_GREP >&2; then exit 1; fi\n"
+    // A reinstall that apt skipped (or never made) leaves pip broken: fail on stderr, never exit 0.
+    internal const val NOT_REINSTALLED_CHECK =
+        "if printf '%s\\n' \"\$out\" | grep -q '${InstallDiagnostics.UPGRADE_NOT_SET}' || " +
+            "{ [ -n \"\$pipflag\" ] && ! printf '%s\\n' \"\$out\" | grep -q ' reinstalled'; }; then\n" +
+            "  echo 'E: ${InstallDiagnostics.NOT_REINSTALLED}' >&2; exit 1\n" +
+            "fi\n"
     internal val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + PIP_FLAG_SETUP +
         marker(InstallDiagnostics.STEP_UPDATE) +
         "apt-get $APT_OPTS update\n" +
@@ -80,10 +91,11 @@ internal object InstallScripts {
         "if printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
         "  echo '${InstallDiagnostics.PYTHON_CHANGE_MARKER}'; exit 3\n" +
         "fi\n" +
-        "out=\$(apt-get $APT_OPTS $PIP_FLAGS --no-upgrade \$pipflag install python-pip 2>&1) || " +
+        "out=\$(apt-get $APT_OPTS $PIP_INSTALL_ARGS 2>&1) || " +
         "{ printf '%s\\n' \"\$out\" >&2; exit 1; }\n" +
         "printf '%s\\n' \"\$out\" >&2\n" +
         CANNOT_DOWNLOAD_CHECK_OUT +
+        NOT_REINSTALLED_CHECK +
         "apt-get clean || true\n"
 
     // The same simulation without update, to ask before announcing an install that would be refused.

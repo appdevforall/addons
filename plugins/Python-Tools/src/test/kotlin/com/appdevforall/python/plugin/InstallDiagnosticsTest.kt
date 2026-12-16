@@ -113,6 +113,31 @@ class InstallDiagnosticsTest {
         assertTrue(script.contains(D.PYTHON_CHANGE_MARKER))
     }
 
+    @Test fun pipPlanAndRealInstallUseTheSamePackageFlags() {
+        val script = InstallScripts.PIP_INSTALL_SCRIPT
+        val plan = script.lines().first { it.startsWith("plan=") }
+        val real = script.lines().first { it.startsWith("out=") && it.contains("install python-pip") }
+        fun args(line: String) = line.substringAfter("apt-get ").substringBefore(" 2>&1").split(" ")
+        val planArgs = args(plan).filter { it != "-s" }
+        val realArgs = args(real).filter { it !in D_OPTS }
+        assertEquals(planArgs, realArgs)
+        assertFalse(real.contains("--no-upgrade"))
+        assertTrue(real.contains("\$pipflag") && plan.contains("\$pipflag"))
+        assertFalse(InstallScripts.PYTHON_INSTALL_SCRIPT.contains("--no-upgrade"))
+        assertTrue(script.contains("echo 'E: ${D.NOT_REINSTALLED}' >&2; exit 1"))
+    }
+
+    private val D_OPTS = InstallScripts.APT_OPTS.split(" ").toSet()
+
+    @Test fun skippedReinstallIsNotARestartMessage() {
+        val skipped = "Skipping python-pip, it is already installed and upgrade is not set.\n" +
+            "0 upgraded, 0 newly installed, 0 to remove and 89 not upgraded."
+        val m = failure(stderr = steps(update = "Reading package lists...", install = skipped))
+        assertEquals(D.Messages.NOT_ON_SERVER, m)
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = offlineUpdate, install = "E: ${D.NOT_REINSTALLED}")))
+        assertEquals(D.Messages.NOT_ON_SERVER, failure(stderr = steps(install = "E: ${D.NOT_REINSTALLED}")))
+    }
+
     @Test fun captivePortalSaysSignIn() {
         assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(update = mainCaptive, install = unknownPackage)))
     }
