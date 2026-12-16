@@ -13,13 +13,13 @@ Two Python project templates:
 
 It also installs Python on-device the first time it is needed, and provides built-in run, install-dependencies, and test actions for Python projects.
 
-`.py` files get syntax highlighting from a bundled tree-sitter Python grammar, and code completion, diagnostics (pyflakes), and formatting (yapf) from `pylsp`, which runs on the device. Both are contributed through the plugin API's `LanguageExtension`, so the plugin needs Code on the Go 26.41 or later.
+`.py` files get syntax highlighting from a bundled tree-sitter Python grammar, and code completion, diagnostics (pyflakes), and formatting (yapf) from `pylsp`, which runs on the device. Both are contributed through the plugin API's `LanguageExtension`, and Run app and Run current file use its Terminal service, so the plugin needs Code on the Go 26.51 or later.
 
 ## Offline bundle
 
-Python 3.12 and pip ship in Code on the Go's Termux bootstrap, so the plugin only bundles what used to need a network connection:
+Python isn't in Code on the Go's release bootstrap. On first launch the plugin installs `python` and `python-pip` with apt from packages.appdevforall.org (about 100 MB to download, so it needs an internet connection once; about 750 MB of free space while it installs, about 650 MB of it kept afterwards, most of it the `clang` toolchain that `python-pip` depends on). The plugin bundles what used to need a network connection after that:
 
-- **Wheelhouse** - python-lsp-server with pyflakes and yapf, Flask, gunicorn, and everything they depend on. On first use the plugin installs them with `pip install --no-index` from the bundled files. `ujson` and `markupsafe` have no Android wheels, so they ship as source and are compiled on the device by the bootstrap's `clang` (with `setuptools`, `setuptools-scm`, and `wheel` bundled for the build).
+- **Wheelhouse** - python-lsp-server with pyflakes and yapf, Flask, gunicorn, and everything they depend on. On first use the plugin installs them with `pip install --no-index` from the bundled files. `ujson` and `markupsafe` have no Android wheels, so they ship as source and are compiled on the device by the `clang` that `python-pip` brings (with `setuptools`, `setuptools-scm`, and `wheel` bundled for the build).
 - **Project requirements** are installed automatically when a Python project opens, looking in the wheelhouse first, so the Flask template (Flask and gunicorn) needs no network. Other packages in a project's `requirements.txt` still download from PyPI.
 
 `python-bundle.lock` pins every file by URL and SHA-256. `downloadPythonBundle` fetches them at build time (resuming interrupted transfers) and refuses any file whose checksum does not match. To update, regenerate the lock from a `pip install --dry-run --report` run on a device.
