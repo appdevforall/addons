@@ -140,6 +140,16 @@ class InstallDiagnosticsTest {
         assertFalse(m == D.Messages.NOT_ON_SERVER || m == D.Messages.NEEDS_INTERNET)
     }
 
+    @Test fun termuxWickedResolveFailureWithWifiOffSaysNeedsInternet() {
+        val host = "https://packages.appdevforall.org/apt/codeonthego-main/"
+        val why = "Something wicked happened resolving 'packages.appdevforall.org:https' (7 - No address associated with hostname)"
+        val update = "Err:1 $host stable InRelease\n  $why\nW: Failed to fetch $host" + "dists/stable/InRelease  $why"
+        val install = "E: Failed to fetch ${host}python-pip_25.3_all.deb  $why\n" +
+            "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?"
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(update = update, install = install)))
+        assertEquals(D.Messages.NEEDS_INTERNET, failure(stderr = steps(install = install)))
+    }
+
     private val D_OPTS = InstallScripts.APT_OPTS.split(" ").toSet()
 
     @Test fun skippedReinstallIsNotARestartMessage() {

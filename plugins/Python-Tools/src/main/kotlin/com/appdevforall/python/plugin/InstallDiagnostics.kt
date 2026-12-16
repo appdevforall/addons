@@ -45,6 +45,8 @@ internal object InstallDiagnostics {
     private val NO_NETWORK = listOf(
         "Could not resolve", "Temporary failure", "Unable to connect", "Network is unreachable",
         "connection timed out", "Connection failed",
+        // Termux apt's own wording for a failed lookup, as seen with Wi-Fi off.
+        "Something wicked happened resolving", "No address associated with hostname",
     )
     private val NOT_FOUND = listOf("Unable to locate package", "404  Not Found", "404 Not Found", "Hash Sum mismatch")
     private val LOCKED = listOf("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process")
