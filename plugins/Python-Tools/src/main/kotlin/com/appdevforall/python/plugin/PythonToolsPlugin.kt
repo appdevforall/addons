@@ -536,13 +536,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun pythonInstallFailureMessage(result: CommandResult.Failure): String {
         val text = listOfNotNull(result.error, result.stderr, result.stdout).joinToString("\n")
         // Match only apt and dpkg error lines: stdout also names packages such as ca-certificates.
+        // The fallback below shows the last line, so the likeliest causes come last.
         val errors = listOfNotNull(
-            result.error,
-            result.stderr,
             result.stdout.lineSequence().filter { line ->
                 val l = line.trimStart()
                 APT_ERROR_PREFIXES.any { l.startsWith(it) }
             }.joinToString("\n"),
+            result.stderr,
+            result.error,
         ).joinToString("\n")
         fun has(vararg needles: String) = needles.any { errors.contains(it, ignoreCase = true) }
         return when {
@@ -561,7 +562,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             has("Could not resolve", "Failed to fetch", "Temporary failure", "Unable to connect") ->
                 "Installing Python needs an internet connection once. Connect, then restart Code on the Go."
             else -> "Failed to install Python: " +
-                (text.lineSequence().lastOrNull { it.isNotBlank() } ?: "exit ${result.exitCode}")
+                (errors.lineSequence().lastOrNull { it.isNotBlank() } ?: "exit ${result.exitCode}")
         }
     }
 
