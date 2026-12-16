@@ -15,8 +15,8 @@ android {
         applicationId = "org.appdevforall.codeonthego.layouteditor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.1.0"
     }
 
     buildTypes {
@@ -89,6 +89,8 @@ dependencies {
     implementation("io.github.Rosemoe.sora-editor:editor")
     implementation("io.github.Rosemoe.sora-editor:language-textmate")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 // application-as-library packaging trips AAR metadata checks; disabling is intentional
