@@ -89,6 +89,9 @@ dependencies {
     implementation("io.github.Rosemoe.sora-editor:editor")
     implementation("io.github.Rosemoe.sora-editor:language-textmate")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
+
+    testImplementation(files("../../libs/plugin-api.jar"))
+    testImplementation("junit:junit:4.13.2")
 }
 
 // application-as-library packaging trips AAR metadata checks; disabling is intentional
