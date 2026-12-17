@@ -158,6 +158,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             if (ensurePython()) {
                 pythonSetupFailed = false
                 finishPythonSetup()
+            } else {
+                // Let the next toolbar refresh look again, even in a project that was synced before this start.
+                requirementsSyncedRoot.set(null)
             }
         }
         Log.i(TAG, "Python Tools activated")
