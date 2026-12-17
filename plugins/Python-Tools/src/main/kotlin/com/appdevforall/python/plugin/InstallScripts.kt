@@ -67,33 +67,6 @@ internal object InstallScripts {
     internal const val PYTHON_CHECK = "python -c ''"
     internal const val PIP_CHECK = "python -m pip --version"
 
-    // Runs after the repair steps and picks what to install. If they were enough (an interrupted install
-    // that dpkg could finish), nothing is left to do, so it ends here, which also works offline. If only
-    // pip is still broken, python is not named, so apt does not upgrade it for its own sake. A package
-    // that dpkg lists as installed but that does not work has damaged files: a plain install would do
-    // nothing and exit 0, so it is reinstalled. apt downloads before it unpacks, so offline nothing changes.
-    internal const val CHOOSE_PACKAGES =
-        "pkgs='python python-pip'\n" +
-            "if $PYTHON_CHECK >/dev/null 2>&1; then\n" +
-            "  if $PIP_CHECK >/dev/null 2>&1; then exit 0; fi\n" +
-            "  pkgs=python-pip\n" +
-            "fi\n" +
-            "reflag=\n" +
-            "if dpkg -s \"\${pkgs%% *}\" 2>/dev/null | grep -q '^Status: install ok installed'; then reflag=--reinstall; fi\n"
-
-    // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
-    // that is down or a repo the student added, gave a warning. A real outage still fails the install
-    // step, and the message then comes from apt's own error line.
-    internal val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + CHOOSE_PACKAGES +
-        marker(InstallDiagnostics.STEP_UPDATE) +
-        "apt-get $APT_OPTS update\n" +
-        marker(InstallDiagnostics.STEP_INSTALL) +
-        "out=\$(apt-get $APT_OPTS \$reflag install \$pkgs 2>&1) || " +
-        "{ printf '%s\\n' \"\$out\" >&2; exit 1; }\n" +
-        "printf '%s\\n' \"\$out\" >&2\n" +
-        CANNOT_DOWNLOAD_CHECK_OUT +
-        "apt-get clean || true\n"
-
     // pip only. A working Python must not change: a new minor version drops the student's
     // site-packages, and --no-upgrade stops only the named package, not a dependency. So the install
     // is simulated first (-s), and is not run if the plan installs, upgrades or removes python,
@@ -123,9 +96,9 @@ internal object InstallScripts {
         "if printf '%s\\n' \"\$out\" | grep -q '${InstallDiagnostics.UPGRADE_NOT_SET}'; then\n" +
             "  echo 'E: ${InstallDiagnostics.NOT_REINSTALLED}' >&2; exit 1\n" +
             "fi\n"
-    // dpkg is configured first (INSTALL_SCRIPT_BASE), then the lists are refreshed, then the guarded
-    // repair runs under its own step tag, then pip is planned and installed.
-    internal val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_BASE +
+    // After dpkg is configured (INSTALL_SCRIPT_BASE): the lists are refreshed, then the guarded repair
+    // runs under its own step tag, then pip is planned and installed.
+    internal val PIP_STEPS =
         marker(InstallDiagnostics.STEP_UPDATE) +
         "apt-get $APT_OPTS update\n" +
         marker(InstallDiagnostics.STEP_REPAIR) +
@@ -141,5 +114,35 @@ internal object InstallScripts {
         "printf '%s\\n' \"\$out\" >&2\n" +
         CANNOT_DOWNLOAD_CHECK_OUT +
         NOT_REINSTALLED_CHECK +
+        "apt-get clean || true\n"
+    internal val PIP_INSTALL_SCRIPT = INSTALL_SCRIPT_BASE + PIP_STEPS
+
+    // Runs after the repair steps of the Python install, which may have been enough (an interrupted
+    // install that dpkg could finish). If pip works too, nothing is left to do, so it ends here, which also
+    // works offline. If only pip is left, Python works, so it must not change: the guarded pip steps run.
+    internal val STOP_IF_PYTHON_WORKS =
+        "if $PYTHON_CHECK >/dev/null 2>&1; then\n" +
+            "if $PIP_CHECK >/dev/null 2>&1; then exit 0; fi\n" +
+            PIP_STEPS +
+            "exit 0\n" +
+            "fi\n"
+
+    // A Python that dpkg lists as installed but that does not work has damaged files: a plain install would
+    // do nothing and exit 0, so it is reinstalled. apt downloads before it unpacks, so offline nothing changes.
+    internal const val REINSTALL_FLAG_SETUP =
+        "reflag=\n" +
+            "if dpkg -s python 2>/dev/null | grep -q '^Status: install ok installed'; then reflag=--reinstall; fi\n"
+
+    // update has no Error-Mode=any: that failed the whole install when one source, such as a mirror
+    // that is down or a repo the student added, gave a warning. A real outage still fails the install
+    // step, and the message then comes from apt's own error line.
+    internal val PYTHON_INSTALL_SCRIPT = INSTALL_SCRIPT_PREAMBLE + STOP_IF_PYTHON_WORKS + REINSTALL_FLAG_SETUP +
+        marker(InstallDiagnostics.STEP_UPDATE) +
+        "apt-get $APT_OPTS update\n" +
+        marker(InstallDiagnostics.STEP_INSTALL) +
+        "out=\$(apt-get $APT_OPTS \$reflag install python python-pip 2>&1) || " +
+        "{ printf '%s\\n' \"\$out\" >&2; exit 1; }\n" +
+        "printf '%s\\n' \"\$out\" >&2\n" +
+        CANNOT_DOWNLOAD_CHECK_OUT +
         "apt-get clean || true\n"
 }

@@ -160,9 +160,11 @@ class InstallDiagnosticsTest {
     @Test fun pythonInstallScriptKeepsItsPlainRepair() {
         val script = InstallScripts.PYTHON_INSTALL_SCRIPT
         assertTrue(script.contains("\napt-get ${InstallScripts.REPAIR_FLAGS} || true\n"))
-        assertFalse(script.contains("apt-get -s"))
-        assertFalse(script.contains(D.PYTHON_CHANGE_MARKER))
-        assertEquals(InstallScripts.INSTALL_SCRIPT_PREAMBLE + InstallScripts.CHOOSE_PACKAGES + "echo '${D.STEP_UPDATE}'\n", script.substringBefore("apt-get ${InstallScripts.APT_OPTS} update\n"))
+        // Only the part for a working Python simulates and refuses; a missing or damaged one is just installed.
+        assertTrue(script.startsWith(InstallScripts.INSTALL_SCRIPT_PREAMBLE + InstallScripts.STOP_IF_PYTHON_WORKS))
+        val install = script.removePrefix(InstallScripts.INSTALL_SCRIPT_PREAMBLE + InstallScripts.STOP_IF_PYTHON_WORKS)
+        assertFalse(install.contains("apt-get -s"))
+        assertFalse(install.contains(D.PYTHON_CHANGE_MARKER))
     }
 
     @Test fun pythonChangeMarkerIsThePythonChangeMessageWhateverStepTagCameLast() {
@@ -194,7 +196,7 @@ class InstallDiagnosticsTest {
         val updateTag = script.indexOf("echo '${D.STEP_UPDATE}'")
         val update = script.indexOf("apt-get ${InstallScripts.APT_OPTS} update\n")
         val installTag = script.indexOf("echo '${D.STEP_INSTALL}'")
-        val install = script.indexOf("apt-get ${InstallScripts.APT_OPTS} \$reflag install \$pkgs")
+        val install = script.indexOf("apt-get ${InstallScripts.APT_OPTS} \$reflag install python python-pip")
         val all = listOf(repairTag, dpkg, repair, updateTag, update, installTag, install)
         assertTrue(all.all { it >= 0 })
         assertEquals(all.sorted(), all)
@@ -282,7 +284,7 @@ class InstallDiagnosticsTest {
             pb.environment()["INSTALL"] = installOutput
             val proc = pb.start()
             val out = proc.inputStream.bufferedReader().readText()
-            return ScriptRun(proc.waitFor(), out, log.readLines().map { it.removePrefix(InstallScripts.APT_OPTS).trim() })
+            return ScriptRun(proc.waitFor(), out, log.readLines().map { it.replace(InstallScripts.APT_OPTS, "").replace(Regex(" +"), " ").trim() })
         } finally {
             dir.deleteRecursively()
         }
@@ -308,9 +310,22 @@ class InstallDiagnosticsTest {
         assertEquals(listOf(repairCall), run.aptCalls)
     }
 
-    @Test fun pythonFixedByTheRepairIsNotNamedWhenOnlyPipIsLeft() {
+    @Test fun pythonFixedByTheRepairGetsOnlyPip() {
         val run = runPythonInstall(pythonWorks = true, pipWorks = false, listed = setOf("python"))
-        assertEquals(listOf(repairCall, "update", "install python-pip", "clean"), run.aptCalls)
+        assertEquals(0, run.code)
+        assertEquals(
+            listOf(repairCall, "update", "-s $repairCall", repairCall,
+                "-s --no-install-recommends install python-pip", "--no-install-recommends install python-pip", "clean"),
+            run.aptCalls,
+        )
+    }
+
+    @Test fun pythonFixedByTheRepairIsNotUpgradedForPip() {
+        val run = runPythonInstall(pythonWorks = true, pipWorks = false, listed = setOf("python"),
+            installOutput = "Inst python [3.12.12-1] (3.13.1 stable)\nInst python-pip (26.0 stable)")
+        assertEquals(3, run.code)
+        assertEquals("-s --no-install-recommends install python-pip", run.aptCalls.last())
+        assertEquals(D.Messages.PIP_WOULD_UPGRADE_PYTHON, failure(stderr = run.output))
     }
 
     // apt exits 0 here, having done nothing.
