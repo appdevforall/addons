@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.Toast
+import com.appdevforall.python.plugin.InstallDiagnostics.Check
 import org.appdevforall.codeonthego.plugins.IPlugin
 import org.appdevforall.codeonthego.plugins.PluginContext
 import org.appdevforall.codeonthego.plugins.extensions.BuildActionCategory
@@ -82,6 +83,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // false during the probe, and while an install repairs only pip, so a run failure then is reported.
     @Volatile
     private var pythonInstalling = false
+
+    // True from the start of an install until ensurePython succeeds. A sync that waited for the install
+    // does not run pip if it is still true, because pip cannot work without Python.
+    @Volatile
+    private var pythonSetupFailed = false
+
     // The in-flight requirements install, set only by compareAndSet so two failures cannot start two pips.
     private val requirementsInstall = AtomicReference<RequirementsInstall?>(null)
     private var toolbarContainer: WeakReference<ViewGroup>? = null
@@ -116,6 +123,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // Run current file taps in the order the student made them, counted on the main thread before any file check.
     private val currentFileTaps = AtomicLong()
 
+    // One sync or Python check at a time: each check starts Python and can take over a minute, and the
+    // toolbar refreshes often.
+    private val syncInFlight = AtomicBoolean(false)
+
     override fun initialize(context: PluginContext): Boolean {
         pluginContext = context
         templateService = context.services.get(IdeTemplateService::class.java)
@@ -143,9 +154,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         previous?.cancel()
         installJob = scope.launch {
             previous?.join()
+            pythonSetupFailed = true
             if (ensurePython()) {
-                ensureInterruptibleInput()
-                ensureBundledPackages()
+                pythonSetupFailed = false
+                finishPythonSetup()
+            } else {
+                // Let the next toolbar refresh look again, even in a project that was synced before this start.
+                requirementsSyncedRoot.set(null)
             }
         }
         Log.i(TAG, "Python Tools activated")
@@ -316,8 +331,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (terminalService != null && isRunAction(actionId)) return
         when (result) {
             is CommandResult.Failure -> {
-                if (installJob?.isActive == true && pythonInstalling) {
-                    notify("Python is still installing. Try again when it says \"Installed Python\".")
+                // Only a run that failed because python is missing: "still installing" would hide a real
+                // error such as no entry point or a failing script.
+                if (installJob?.isActive == true &&
+                    InstallDiagnostics.isMissingInterpreter(
+                        result.exitCode, result.stderr, result.stdout, pythonMissing = pythonInstalling,
+                    )
+                ) {
+                    notify(InstallDiagnostics.Messages.STILL_INSTALLING)
                     return
                 }
                 // Captured at the failure so the recovery install runs in this project even if another opens meanwhile.
@@ -612,7 +633,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (!File(root, "requirements.txt").exists()) {
             onNotInstalled()
             onDone()
-            notify("$retryLabel failed: a dependency is missing and no requirements.txt was found.")
+            notify("$retryLabel failed: a package is missing and no requirements.txt.")
             return
         }
         if (requirementsInstall.get()?.job?.isActive == true) {
@@ -654,24 +675,51 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         val cmd = commandService ?: return
         val root = projectService?.getCurrentProject()?.rootDir ?: return
         val path = root.absolutePath
-        if (requirementsSyncedRoot.getAndSet(path) == path) return
+        // Another check or sync is running: the next toolbar refresh tries again.
+        if (!syncInFlight.compareAndSet(false, true)) return
+        if (requirementsSyncedRoot.getAndSet(path) == path) {
+            syncInFlight.set(false)
+            return
+        }
         scope.launch {
-            installJob?.join()
-            if (!File(root, "requirements.txt").exists()) return@launch
-            // Pass the root: the install can wait on pipLock, and the current project may change meanwhile.
-            val result = pipInstallRequirements(cmd, root) ?: return@launch
-            when (result) {
-                is CommandResult.Success ->
-                    if (result.stdout.contains("Successfully installed")) notify("Project dependencies installed.")
-                is CommandResult.Failure -> {
-                    Log.e(TAG, "pip install -r requirements.txt failed: ${result.stderr.take(2000)}")
-                    notify(
-                        "Could not install project dependencies (exit ${result.exitCode}). It needs a network " +
-                            "connection; tap ${actionLabel(ACTION_SYNC_DEPS)} to try again.",
-                    )
+            var retry = false
+            try {
+                installJob?.join()
+                if (pythonSetupFailed) {
+                    // Python may have been fixed since (by the student, or another start): look again, so
+                    // setup finishes and the sync resumes without a reactivation.
+                    if (pythonAvailable(cmd)) {
+                        pythonSetupFailed = false
+                        finishPythonSetup()
+                    } else {
+                        // The failure was already shown. Let the next toolbar refresh try again.
+                        Log.i(TAG, "Skipping the requirements sync: Python is not set up")
+                        retry = true
+                        return@launch
+                    }
                 }
-                is CommandResult.Cancelled -> Log.i(TAG, "pip install -r requirements.txt cancelled")
+                runRequirementsSync(cmd, root)
+            } finally {
+                syncInFlight.set(false)
+                if (retry) requirementsSyncedRoot.compareAndSet(path, null)
             }
+        }
+    }
+
+    private suspend fun runRequirementsSync(cmd: IdeCommandService, root: File) {
+        if (!File(root, "requirements.txt").exists()) return
+        // Pass the root: the install can wait on pipLock, and the current project may change meanwhile.
+        val result = pipInstallRequirements(cmd, root) ?: return
+        when (result) {
+            is CommandResult.Success ->
+                if (result.stdout.contains("Successfully installed")) notify("Project dependencies installed.")
+            is CommandResult.Failure -> {
+                Log.e(TAG, "pip install -r requirements.txt failed: ${result.stderr.take(2000)}")
+                notify(
+                    "Install failed. Check internet, tap ${actionLabel(ACTION_SYNC_DEPS)}.",
+                )
+            }
+            is CommandResult.Cancelled -> Log.i(TAG, "pip install -r requirements.txt cancelled")
         }
     }
 
@@ -822,28 +870,47 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return false
         }
 
-        if (pythonAvailable(cmd)) {
+        val pythonAndPip = check(cmd, PYTHON_AND_PIP_CHECK)
+        if (pythonAndPip == Check.WORKS) {
             Log.i(TAG, "Python is already installed")
             return true
         }
+        // The full install can upgrade Python, which drops the student's packages, so it needs proof that
+        // Python doesn't work. A slow or failed check is not proof.
+        val python = if (pythonAndPip == Check.UNKNOWN) Check.UNKNOWN else check(cmd, InstallScripts.PYTHON_CHECK)
+        if (python == Check.UNKNOWN) {
+            notify(InstallDiagnostics.Messages.PYTHON_CHECK_FAILED)
+            return false
+        }
 
-        pythonInstalling = !probe(cmd, "python --version")
-        notify("Python not found. Downloading it once (needs internet: about 100 MB to download, 750 MB of free space)…")
+        // python works but pip does not: install only pip, so apt does not touch a working Python.
+        val pipOnly = python == Check.WORKS
+        pythonInstalling = !pipOnly
+        val label = if (pipOnly) "pip" else "Python"
+        // No early refusal here: the package lists may be stale. PIP_INSTALL_SCRIPT updates first, then
+        // simulates and refuses with exit 3 if Python would change, which maps to PIP_WOULD_UPGRADE_PYTHON.
+        notify(if (pipOnly) InstallDiagnostics.Messages.PIP_MISSING else InstallDiagnostics.Messages.DOWNLOADING)
+        // The script itself waits for another apt or dpkg, up to 5 minutes; say so, or it looks hung.
+        if (probe(cmd, InstallScripts.APT_BUSY_CHECK)) notify(InstallDiagnostics.Messages.WAITING_FOR_APT)
         try {
             // "Installed Python." waits for the check, so a failed check is not announced as a success.
             val installed = runInstall(
-                cmd, "Python", PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS, ::pythonInstallFailureMessage,
+                cmd, label, if (pipOnly) InstallScripts.PIP_INSTALL_SCRIPT else InstallScripts.PYTHON_INSTALL_SCRIPT, PYTHON_INSTALL_TIMEOUT_MS,
+                ::pythonInstallFailureMessage,
                 announceSuccess = false,
             )
             if (!installed) return false
             if (!pythonAvailable(cmd)) {
                 notify(
-                    "Python installed, but pip isn't working. Restart Code on the Go, or disable and enable " +
-                        "Python Tools in the Plugin Manager, to try again.",
+                    when (check(cmd, InstallScripts.PYTHON_CHECK)) {
+                        Check.WORKS -> InstallDiagnostics.Messages.PIP_NOT_WORKING
+                        Check.FAILS -> InstallDiagnostics.Messages.PYTHON_NOT_WORKING
+                        Check.UNKNOWN -> InstallDiagnostics.Messages.PYTHON_CHECK_FAILED
+                    },
                 )
                 return false
             }
-            notify("Installed Python.")
+            notify(InstallDiagnostics.Messages.installed(label))
             return true
         } finally {
             pythonInstalling = false
@@ -871,10 +938,18 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (copied) Log.i(TAG, "$READLINE_HOOK is in place") else Log.w(TAG, "Could not install $READLINE_HOOK")
     }
 
-    private suspend fun ensureBundledPackages() {
+    /** What follows once Python works: at activation, or when a later check finds that it was repaired. */
+    private suspend fun finishPythonSetup() {
+        ensureInterruptibleInput()
+        ensureBundledPackages()
+    }
+
+    // All under pipLock: activation and a repaired Python can both get here, and the second then finds the
+    // packages already installed.
+    private suspend fun ensureBundledPackages() = pipLock.withLock {
         val cmd = commandService ?: return
         if (!extractWheelhouse()) {
-            notify("Could not unpack the bundled Python packages.")
+            notify(InstallDiagnostics.Messages.BUNDLED_UNPACK_FAILED)
             return
         }
         if (probe(cmd, "command -v $LANGUAGE_SERVER_COMMAND >/dev/null && python -c 'import flask, gunicorn'")) {
@@ -882,17 +957,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             return
         }
 
-        notify("Installing the Python language server, Flask, and gunicorn. This runs once.")
+        notify(InstallDiagnostics.Messages.BUNDLED_INSTALLING)
         val wheelhouse = quote(wheelhouseDir().absolutePath)
-        pipLock.withLock {
-            runInstall(
-                cmd,
-                "the Python language server, Flask, and gunicorn",
-                "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
-                    "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
-                INSTALL_TIMEOUT_MS,
-            )
-        }
+        runInstall(
+            cmd,
+            "Python packages",
+            "python -m pip install --disable-pip-version-check --no-index --find-links $wheelhouse " +
+                "\"$LANGUAGE_SERVER_PACKAGE\" $BUNDLED_PACKAGES",
+            INSTALL_TIMEOUT_MS,
+        )
+        Unit
     }
 
     private suspend fun runInstall(
@@ -900,14 +974,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         label: String,
         script: String,
         timeoutMs: Long,
-        failureMessage: ((CommandResult.Failure) -> String)? = null,
+        failureMessage: ((String, CommandResult.Failure) -> String)? = null,
         announceSuccess: Boolean = true,
     ): Boolean {
         val execution = try {
             cmd.executeCommand(shell(script), timeoutMs = timeoutMs)
         } catch (t: Throwable) {
             Log.e(TAG, "Could not start the $label install", t)
-            notify("Could not start the $label install.")
+            notify(InstallDiagnostics.Messages.couldNotStart(label))
             return false
         }
         val result = try {
@@ -916,13 +990,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             execution.cancel()
             throw e
         } catch (t: Throwable) {
+            // The command did start; it is the wait for its result that failed.
             Log.e(TAG, "The $label install did not finish", t)
-            notify("Could not start the $label install.")
+            notify(InstallDiagnostics.Messages.didNotFinish(label))
             return false
         }
         return when (result) {
             is CommandResult.Success -> {
-                if (announceSuccess) notify("Installed $label.")
+                if (announceSuccess) notify(InstallDiagnostics.Messages.installed(label))
                 true
             }
             is CommandResult.Failure -> {
@@ -930,8 +1005,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 Log.e(TAG, "$label install failed: $detail")
                 Log.e(TAG, "$label install stderr: ${result.stderr.takeLast(4000)}")
                 notify(
-                    failureMessage?.invoke(result)
-                        ?: "Failed to install $label: ${detail.lineSequence().lastOrNull { it.isNotBlank() } ?: detail}",
+                    failureMessage?.invoke(label, result)
+                        ?: InstallDiagnostics.Messages.installFailed(
+                            label,
+                            InstallDiagnostics.errorLine(result.error, result.stderr, result.stdout) ?: detail,
+                        ),
                 )
                 false
             }
@@ -942,38 +1020,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    private fun pythonInstallFailureMessage(result: CommandResult.Failure): String {
-        val text = listOfNotNull(result.error, result.stderr, result.stdout).joinToString("\n")
-        // Match only apt and dpkg error lines: stdout also names packages such as ca-certificates.
-        // The fallback below shows the last line, so the likeliest causes come last.
-        val errors = listOfNotNull(
-            result.stdout.lineSequence().filter { line ->
-                val l = line.trimStart()
-                APT_ERROR_PREFIXES.any { l.startsWith(it) }
-            }.joinToString("\n"),
-            result.stderr,
-            result.error,
-        ).joinToString("\n")
-        fun has(vararg needles: String) = needles.any { errors.contains(it, ignoreCase = true) }
-        return when {
-            result.error?.contains("timed out") == true ->
-                "Installing Python took too long and was stopped. Check your connection, then restart Code on the Go."
-            has("No space left", "enough free space") || text.contains("No space left on device") ->
-                "Not enough storage to install Python. Free up about 750 MB, then restart Code on the Go."
-            has("Could not get lock", "Unable to acquire the dpkg frontend lock", "dpkg frontend lock", "is locked by another process") ->
-                "Another install is running. Restart Code on the Go when it finishes."
-            // apt reports a missing file as "404  Not Found"; a bare "not found" is the shell's missing command.
-            has("Unable to locate package", "404  Not Found", "404 Not Found", "Hash Sum mismatch") ->
-                "Python isn't available from the Code on the Go package server right now. Try again later."
-            has("NOSPLIT", "Clearsigned file isn't valid",
-                "certificate verif", "server certificate", "SSL certificate") ->
-                "The Wi-Fi may need you to sign in. Sign in with a web browser, then restart Code on the Go."
-            has("Could not resolve", "Failed to fetch", "Temporary failure", "Unable to connect") ->
-                "Installing Python needs an internet connection once. Connect, then restart Code on the Go."
-            else -> "Failed to install Python: " +
-                (errors.lineSequence().lastOrNull { it.isNotBlank() } ?: "exit ${result.exitCode}")
-        }
-    }
+    private fun pythonInstallFailureMessage(label: String, result: CommandResult.Failure): String =
+        InstallDiagnostics.pythonInstallFailureMessage(label, result.error, result.stderr, result.stdout, result.exitCode)
 
     private suspend fun probe(cmd: IdeCommandService, script: String): Boolean = try {
         val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
@@ -1023,20 +1071,37 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     // pip is checked too: an install stopped after python was set up but before python-pip leaves
     // python working without pip, and only the install path repairs that.
-    private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = try {
-        val result = cmd.executeCommand(shell("python --version && python -m pip --version"), timeoutMs = 20_000L).await()
-        result is CommandResult.Success && result.exitCode == 0
+    private suspend fun pythonAvailable(cmd: IdeCommandService): Boolean = check(cmd, PYTHON_AND_PIP_CHECK) == Check.WORKS
+
+    /** Runs a check [script]. Without an answer it tries once more, with longer for a slow first start of Python. */
+    private suspend fun check(cmd: IdeCommandService, script: String): Check {
+        val first = checkOnce(cmd, script, PROBE_TIMEOUT_MS)
+        if (first != Check.UNKNOWN) return first
+        delay(CHECK_RETRY_DELAY_MS)
+        return checkOnce(cmd, script, CHECK_RETRY_TIMEOUT_MS)
+    }
+
+    private suspend fun checkOnce(cmd: IdeCommandService, script: String, timeoutMs: Long): Check = try {
+        when (val result = cmd.executeCommand(shell(script), timeoutMs = timeoutMs).await()) {
+            is CommandResult.Success -> Check.WORKS
+            is CommandResult.Failure -> InstallDiagnostics.checkResult(result.exitCode, result.error)
+            is CommandResult.Cancelled -> Check.UNKNOWN
+        }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
-        false
+        Log.w(TAG, "Could not run a Python check", t)
+        Check.UNKNOWN
     }
 
     private fun notify(message: String, long: Boolean = false) {
         Log.i(TAG, message)
-        val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity() ?: return
+        // The same advice on every start would only nag: once per IDE launch.
+        val activity = uiService?.takeIf { it.isUIAvailable() }?.getCurrentActivity()
+        if (!InstallDiagnostics.mayShow(message, activity != null, pipChangeNotified)) return
+        activity ?: return
         activity.runOnUiThread {
-            Toast.makeText(activity, "Python Tools: $message", if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, InstallDiagnostics.TOAST_PREFIX + message, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1054,6 +1119,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
         private val COLLECTION_MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
         private const val TAG = "PythonToolsPlugin"
+
+        // Static, so it lasts for the IDE launch even if the plugin is activated again.
+        private val pipChangeNotified = AtomicBoolean(false)
         private const val RUN_APP_SCRIPT =
             "if [ -f app.py ]; then exec python app.py; " +
                 "elif [ -f main.py ]; then exec python main.py; " +
@@ -1072,6 +1140,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val LANGUAGE_SERVER_COMMAND = "pylsp"
         private const val LANGUAGE_SERVER_PACKAGE = "python-lsp-server[pyflakes,yapf]"
         private const val PROBE_TIMEOUT_MS = 20_000L
+        private const val CHECK_RETRY_TIMEOUT_MS = 60_000L
+        private const val CHECK_RETRY_DELAY_MS = 3_000L
+        private const val PYTHON_AND_PIP_CHECK = "${InstallScripts.PYTHON_CHECK} && ${InstallScripts.PIP_CHECK}"
         private const val READLINE_HOOK = "python_tools_readline.pth"
 
         // A .pth line that starts with "import" runs at every Python start. Any error is swallowed, so a Python without
@@ -1080,41 +1151,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             """import os; exec("try:\n if os.isatty(0) and os.isatty(1): import readline\nexcept Exception: pass")"""
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
         private const val PYTHON_INSTALL_TIMEOUT_MS = 60 * 60_000L
-        private const val APT_OPTS =
-            "-q -y -o DPkg::Lock::Timeout=120 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-        private val APT_ERROR_PREFIXES = listOf("E:", "W:", "Err:", "dpkg: error")
-
-        // POSIX sh. The two repair steps never stop the chain; update and install decide the outcome.
-        // A stopped install kills only its shell, so first wait (up to 60 x 5 s) for any apt or dpkg
-        // it left running, found by name in /proc since pgrep may be missing; then the lock retries report.
-        // dpkg has no lock timeout, so a held lock is retried (12 x 10 s) and then fails as a lock error.
-        // stdin is the IDE's pipe, which never closes, so a config-file prompt would wait forever: read
-        // from /dev/null, and have dpkg keep the existing config files, as APT_OPTS does for apt-get.
-        private const val PYTHON_INSTALL_SCRIPT =
-            "export DEBIAN_FRONTEND=noninteractive\n" +
-                "exec </dev/null\n" +
-                "w=0\n" +
-                "while cat /proc/[0-9]*/comm 2>/dev/null | grep -qxE 'apt|apt-get|dpkg'; do\n" +
-                "  w=\$((w+1))\n" +
-                "  if [ \"\$w\" -gt 60 ]; then break; fi\n" +
-                "  sleep 5\n" +
-                "done\n" +
-                "n=0\n" +
-                "while :; do\n" +
-                "  out=\$(dpkg --force-confdef --force-confold --configure -a 2>&1) && break\n" +
-                "  case \"\$out\" in\n" +
-                "    *\"locked by another process\"*|*\"Could not get lock\"*)\n" +
-                "      n=\$((n+1))\n" +
-                "      if [ \"\$n\" -ge 12 ]; then printf '%s\\n' \"\$out\" >&2; exit 1; fi\n" +
-                "      sleep 10;;\n" +
-                "    *) break;;\n" +
-                "  esac\n" +
-                "done\n" +
-                "printf '%s\\n' \"\$out\"\n" +
-                "apt-get $APT_OPTS -f install || true\n" +
-                "apt-get $APT_OPTS -o APT::Update::Error-Mode=any update && " +
-                "apt-get $APT_OPTS install python python-pip && " +
-                "{ apt-get clean || true; }\n"
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"
         private const val QUICK_BUILD_ACTION_ID = "ide.editor.build.quickBuild"
