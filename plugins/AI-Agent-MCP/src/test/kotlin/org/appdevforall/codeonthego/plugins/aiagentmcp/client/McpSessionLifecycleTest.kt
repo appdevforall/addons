@@ -6,11 +6,13 @@ import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpExchangeLog
 import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpHttpClient
 import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpHttpException
 import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpRedactor
+import java.io.InterruptedIOException
 import java.net.HttpURLConnection
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,6 +30,8 @@ class McpSessionLifecycleTest {
         const val NOTIFICATION = "notifications/initialized"
         const val INITIALIZE = "initialize"
         const val LIST_TOOLS = "tools/list"
+        const val CALL_TOOL = "tools/call"
+        const val SECOND_SESSION = "s-2"
         const val SESSION = "s-1"
         const val TOOL = "search"
 
@@ -69,6 +73,14 @@ class McpSessionLifecycleTest {
         /** How many more times [expiringMethod] answers `404` before it starts working. */
         var expiriesLeft = 0
 
+        /** Sessions to assign, in turn, to the handshakes after the first. */
+        val laterSessions = ArrayDeque<String>()
+
+        /** Runs just before [expiringMethod] answers `404`, standing in for another caller's work. */
+        var onExpiry: () -> Unit = {}
+
+        private var current = sessionId
+
         val methods: List<String> get() = requests.map { it.method }
 
         override fun post(
@@ -79,28 +91,33 @@ class McpSessionLifecycleTest {
             protocolVersion: String?,
             extraHeaders: Map<String, String>,
             onConnected: (HttpURLConnection) -> Unit,
+            beforeSend: () -> Unit,
             exchangeListener: McpExchangeListener,
         ): Response {
             val method = body.optString("method")
             requests += Request(method, sessionId)
+            beforeSend()
             exchangeListener.onExchange(exchangeFor(url, body), McpRedactor(emptyList(), emptyList()))
             if (method == expiringMethod && expiriesLeft > 0) {
                 expiriesLeft--
+                onExpiry()
                 throw McpHttpException(HttpURLConnection.HTTP_NOT_FOUND, "session expired")
             }
+            if (method == INITIALIZE) laterSessions.removeFirstOrNull()?.let { current = it }
             val result = when (method) {
                 INITIALIZE -> JSONObject().put("protocolVersion", this.protocolVersion)
+                CALL_TOOL -> JSONObject().put("content", JSONArray())
                 LIST_TOOLS -> JSONObject().put(
                     "tools",
                     JSONArray().put(JSONObject().put("name", TOOL))
                 )
-                else -> return Response(null, this.sessionId)
+                else -> return Response(null, current)
             }
             val document = JSONObject()
                 .put("jsonrpc", "2.0")
                 .put("id", body.opt("id"))
                 .put("result", result)
-            return Response(document.toString(), this.sessionId)
+            return Response(document.toString(), current)
         }
 
         override fun deleteSession(
@@ -193,6 +210,53 @@ class McpSessionLifecycleTest {
             http.methods
         )
         assertEquals(listOf(TOOL), tools.map { it.name })
+    }
+
+    /**
+     * A call sent on [SESSION] that is answered `404` only after another caller has recovered to
+     * [SECOND_SESSION]: that caller's `close` then `initialize` stands in for its own 404 recovery.
+     */
+    private fun sessionRecoveredByAnotherCallerDuring404(
+        onLate404: (McpCallHandle) -> Unit = {},
+    ): Triple<FakeHttpClient, McpSession, McpCallHandle> {
+        val http = FakeHttpClient(McpSession.PREFERRED_PROTOCOL_VERSION, sessionId = SESSION)
+        val session = sessionOn(http)
+        val handle = McpCallHandle()
+        session.initialize()
+        http.laterSessions += SECOND_SESSION
+        http.expiringMethod = CALL_TOOL
+        http.expiriesLeft = 1
+        http.onExpiry = {
+            session.close()
+            session.initialize()
+            onLate404(handle)
+        }
+        return Triple(http, session, handle)
+    }
+
+    @Test
+    fun givenACancelledCallWhoseLate404FollowsAnotherCallersRecovery_thenTheNewSessionIsKept() {
+        val (http, session, handle) = sessionRecoveredByAnotherCallerDuring404 { it.cancel() }
+
+        assertThrows(InterruptedIOException::class.java) { session.callTool(TOOL, emptyMap(), handle) }
+        session.listTools()
+
+        assertEquals("no handshake beyond the first and the other caller's", 2, http.methods.count { it == INITIALIZE })
+        assertEquals(SECOND_SESSION, http.requests.last { it.method == LIST_TOOLS }.sessionId)
+        assertEquals(listOf(SESSION), http.deletedSessions)
+    }
+
+    @Test
+    fun givenACallWhoseLate404FollowsAnotherCallersRecovery_thenItResendsOnTheNewSessionWithoutAnotherHandshake() {
+        val (http, session, handle) = sessionRecoveredByAnotherCallerDuring404()
+
+        session.callTool(TOOL, emptyMap(), handle)
+
+        assertEquals(2, http.methods.count { it == INITIALIZE })
+        assertEquals(
+            listOf(SESSION, SECOND_SESSION),
+            http.requests.filter { it.method == CALL_TOOL }.map { it.sessionId }
+        )
     }
 
     @Test
