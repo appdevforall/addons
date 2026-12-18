@@ -63,11 +63,11 @@ internal class TestImportRecovery(
     private fun passKey(label: String, root: File) = "$label|${root.path}"
 
     /**
-     * Acts on a missing module found while collecting tests in [root]. Only two cases get a specific message: the
-     * module's path exists in the project folder, or a submodule of a package there is missing. A requirements.txt
-     * install runs only when nothing in the project has the module's top name, so it can only be a package; every
-     * other case gets the generic message. One install runs per project and module; the key is released when the
-     * module still isn't installed, and an installed key is tried again once requirements.txt changes or the module is gone.
+     * Acts on a missing module found while collecting tests in [root]. Only two cases name a path: the module's path
+     * exists in the project folder, or a submodule of a package there is missing. A requirements.txt install runs only
+     * when nothing in the project has the module's top name, so it can only be a package. One install runs per project
+     * and module; the key is released when the module still isn't installed, and an installed key is tried again once
+     * requirements.txt changes or the module is gone.
      */
     fun recover(error: CollectionImportError, root: File, label: String) {
         when (val found = TestRecovery.resolve(root, error.module)) {
@@ -75,9 +75,13 @@ internal class TestImportRecovery(
             is TestRecovery.Resolution.MissingPart -> return notify(TestRecovery.missingPartMessage(error.module, found.path))
             null -> Unit
         }
-        if (!TestRecovery.mayBeAPackage(root, error.module) || !File(root, "requirements.txt").isFile) {
-            return notify(TestRecovery.genericMessage(error.module))
-        }
+        val search = TestRecovery.locations(root, error.module.substringBefore('.'))
+        // Something in the project has the name and may be the student's own, so nothing is installed. Which match is
+        // meant can't be told (src/, another test folder, a data folder), so no path is named.
+        if (search.matches.isNotEmpty()) return notify(TestRecovery.elsewhereMessage(error.module))
+        // A search that hit its cap can't tell whether the module is the student's, so nothing is installed.
+        if (search.capped) return notify(TestRecovery.genericMessage(error.module))
+        if (!File(root, "requirements.txt").isFile) return notify(TestRecovery.noRequirementsMessage(error.module))
         claimAndStart(error, root, label, recheck = true)
     }
 

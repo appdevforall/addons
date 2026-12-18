@@ -130,13 +130,6 @@ internal object TestRecovery {
     /** Entries visited before the project-tree search gives up and the answer is "unsure". */
     const val MAX_ENTRIES = 5000
 
-    /**
-     * True when nothing in the project has the module's top name, so it can only come from an installed package.
-     * False when something does, or when the search hit its cap and can't tell.
-     */
-    fun mayBeAPackage(root: File, module: String, maxEntries: Int = MAX_ENTRIES): Boolean =
-        locations(root, module.substringBefore('.'), maxEntries).let { !it.capped && it.matches.isEmpty() }
-
     /** Longest text the messages below may produce: `notify` adds the prefix, and the whole toast must fit. */
     const val MAX_MESSAGE = InstallDiagnostics.MAX_TOAST_BODY
 
@@ -169,9 +162,20 @@ internal object TestRecovery {
         return "Can't import $m: $p is missing."
     }
 
-    /** For every case the project's files don't settle, and when requirements.txt didn't provide the module. */
+    /** When the project search hit its cap, and when the requirements.txt install didn't provide the module. */
     fun genericMessage(module: String): String =
         "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Is it in requirements.txt?".length)}. Is it in requirements.txt?"
+
+    /**
+     * When a file or folder elsewhere in the project has the module's top name: under `src/`, in another test folder, a
+     * namespace folder, or a data folder that happens to share a package's name. Which one is meant can't be told.
+     */
+    fun elsewhereMessage(module: String): String =
+        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Check its name and folder.".length)}. Check its name and folder."
+
+    /** When nothing in the project has the module's name and there is no requirements.txt to install it from. */
+    fun noRequirementsMessage(module: String): String =
+        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Add it to requirements.txt.".length)}. Add it to requirements.txt."
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =

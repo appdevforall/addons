@@ -288,17 +288,25 @@ class TestImportRecoveryTest {
     }
 
     @Test
-    fun aMisspelledSubmoduleInASrcLayoutGetsTheGenericMessageWithoutInstalling() {
+    fun aMisspelledSubmoduleInASrcLayoutSaysToCheckTheNameWithoutInstalling() {
         val root = project()
         write(root, "src/shop/__init__.py", "src/shop/cart.py")
-        assertEquals(listOf("Can't import shop.crat. Is it in requirements.txt?"), recoverWithoutInstall(root, "shop.crat"))
+        assertEquals(listOf("Can't import shop.crat. Check its name and folder."), recoverWithoutInstall(root, "shop.crat"))
     }
 
     @Test
-    fun aHelperInAnotherTestFolderGetsTheGenericMessageWithoutInstalling() {
+    fun aHelperInAnotherTestFolderSaysToCheckTheNameWithoutInstalling() {
         val root = project()
         write(root, "tests/helpers.py", "tests/unit/test_cart.py")
-        assertEquals(listOf("Can't import helpers. Is it in requirements.txt?"), recoverWithoutInstall(root, "helpers"))
+        assertEquals(listOf("Can't import helpers. Check its name and folder."), recoverWithoutInstall(root, "helpers"))
+    }
+
+    @Test
+    fun aDataFolderWithAPackagesNameAlsoStopsTheInstall() {
+        // The documented rule: any file or folder with the name may be the student's, so pip doesn't run.
+        val root = project("requests\n")
+        write(root, "docs/requests/notes.txt")
+        assertEquals(listOf("Can't import requests. Check its name and folder."), recoverWithoutInstall(root, "requests"))
     }
 
     @Test
@@ -322,8 +330,16 @@ class TestImportRecoveryTest {
     }
 
     @Test
-    fun noRequirementsFileGetsTheGenericMessageAndNoInstall() {
-        assertEquals(listOf("Can't import sympy. Is it in requirements.txt?"), recoverWithoutInstall(project(null), "sympy"))
+    fun noRequirementsFileSaysToAddItAndDoesNotInstall() {
+        assertEquals(listOf("Can't import sympy. Add it to requirements.txt."), recoverWithoutInstall(project(null), "sympy"))
+    }
+
+    @Test
+    fun aProjectTooBigToSearchGetsTheGenericMessageAndNoInstall() {
+        val root = project()
+        val data = File(root, "data").apply { mkdirs() }
+        repeat(TestRecovery.MAX_ENTRIES) { File(data, "f$it.csv").createNewFile() }
+        assertEquals(listOf("Can't import sympy. Is it in requirements.txt?"), recoverWithoutInstall(root, "sympy"))
     }
 
     @Test

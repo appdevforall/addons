@@ -96,7 +96,7 @@ class TestRecoveryTest {
         val root = tmp.newFolder()
         write(root, "src/shop/__init__.py", "src/shop/cart.py")
         assertNull(TestRecovery.resolve(root, "shop.crat"))
-        assertFalse(TestRecovery.mayBeAPackage(root, "shop.crat"))
+        assertFalse(mayBeAPackage(root, "shop.crat"))
     }
 
     @Test
@@ -104,7 +104,7 @@ class TestRecoveryTest {
         val root = tmp.newFolder()
         write(root, "tests/helpers.py", "tests/unit/test_cart.py")
         assertNull(TestRecovery.resolve(root, "helpers"))
-        assertFalse(TestRecovery.mayBeAPackage(root, "helpers"))
+        assertFalse(mayBeAPackage(root, "helpers"))
     }
 
     @Test
@@ -115,10 +115,14 @@ class TestRecoveryTest {
         File(root, "env").mkdir()
         write(root, "env/pyvenv.cfg", "env/lib/requests.py")
         for (module in listOf("yaml", "yaml.constructor", "sympy", "requests", "PIL")) {
-            assertTrue(module, TestRecovery.mayBeAPackage(root, module))
+            assertTrue(module, mayBeAPackage(root, module))
         }
-        assertFalse(TestRecovery.mayBeAPackage(root, "main"))
+        assertFalse(mayBeAPackage(root, "main"))
     }
+
+    /** What recover() checks before installing: nothing in the project has the top name, and the search could tell. */
+    private fun mayBeAPackage(root: File, module: String, maxEntries: Int = TestRecovery.MAX_ENTRIES): Boolean =
+        TestRecovery.locations(root, module.substringBefore('.'), maxEntries).let { !it.capped && it.matches.isEmpty() }
 
     @Test
     fun theGenericMessageFitsAToast() {
@@ -143,6 +147,8 @@ class TestRecoveryTest {
             "own" to TestRecovery.ownFileMessage(long, path),
             "ownShort" to TestRecovery.ownFileMessage("app.models", "app/models.py"),
             "missingPart" to TestRecovery.missingPartMessage(long, path),
+            "noRequirements" to TestRecovery.noRequirementsMessage(long),
+            "elsewhere" to TestRecovery.elsewhereMessage(long),
             "installed" to TestRecovery.installedButFailingMessage("a_very_long_top_level_package_name_that_goes_on_and_on_and_on.sub"),
         )
         for ((kind, msg) in messages) assertFitsAToast(kind, msg)
@@ -180,7 +186,7 @@ class TestRecoveryTest {
         val search = TestRecovery.locations(root, "helpers")
         assertFalse(search.capped)
         assertEquals(listOf(File(root, "app/helpers.py")), search.matches)
-        assertFalse(TestRecovery.mayBeAPackage(root, "helpers"))
+        assertFalse(mayBeAPackage(root, "helpers"))
     }
 
     @Test
@@ -188,10 +194,10 @@ class TestRecoveryTest {
         val root = tmp.newFolder()
         write(root, "main.py", *(1..20).map { "pkg/f$it.py" }.toTypedArray())
         assertFalse(TestRecovery.locations(root, "yaml", maxEntries = 50).capped)
-        assertTrue(TestRecovery.mayBeAPackage(root, "yaml", maxEntries = 50))
+        assertTrue(mayBeAPackage(root, "yaml", maxEntries = 50))
         assertTrue(TestRecovery.locations(root, "yaml", maxEntries = 10).capped)
         // Unsure: no install, as if a match might exist.
-        assertFalse(TestRecovery.mayBeAPackage(root, "yaml", maxEntries = 10))
+        assertFalse(mayBeAPackage(root, "yaml", maxEntries = 10))
     }
 
     @Test
