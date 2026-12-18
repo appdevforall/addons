@@ -274,8 +274,17 @@ object McpServerStore {
      * Whether the SQLite debugger entries offer their tools that change an app's database
      * (`ReadOnlyTrust.WRITE_TOOLS`, ADFA-7300). Off unless the user switched it on; every call of
      * such a tool still asks, and none is read-only, so "Always Allow" never covers one.
+     *
+     * Read under [lock], as [setAllowDatabaseWrites] stores it: a failed commit leaves its value in
+     * SharedPreferences' memory until the rollback, and a read in between offered the write tools on
+     * a switch that was never stored. Nothing run under [lock] waits for a lock that its holder may
+     * hold while waiting for [lock], so a caller holding its own may read this. It waits for the
+     * write in flight: a save of the switch holds [lock] for its commit, and for a rollback when the
+     * commit fails.
      */
-    fun allowDatabaseWrites(): Boolean = prefs()?.getBoolean(KEY_ALLOW_DATABASE_WRITES, false) ?: false
+    fun allowDatabaseWrites(): Boolean = synchronized(lock) {
+        prefs()?.getBoolean(KEY_ALLOW_DATABASE_WRITES, false) ?: false
+    }
 
     /**
      * Switches [allowDatabaseWrites], then tells the listeners, so the Agent's tool list follows.

@@ -1,21 +1,30 @@
 package org.appdevforall.codeonthego.plugins.aiagentmcp.settings
 
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import org.appdevforall.codeonthego.plugins.PluginContext
 import org.appdevforall.codeonthego.plugins.aiagentmcp.plugin.McpPlugin
 import org.appdevforall.codeonthego.plugins.aiagentmcp.testing.FakeSharedPreferences
 import io.mockk.every
 import io.mockk.mockk
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,7 +35,9 @@ import org.junit.Test
  * Each tap saved on its own coroutine on [Dispatchers.IO], a pool, so a tap's commit could land
  * after the next tap's: on then off stored on. And the store read the old value, committed, and on
  * failure wrote the old value back in three separate steps, so a failed save on one thread put back
- * a value another thread had just stored.
+ * a value another thread had just stored. A read between a failed commit and its rollback saw the
+ * value that was never stored; leaving the screen dropped a tap still waiting for the save before
+ * it; and a failure reported while no view collected was lost.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DatabaseWritesOrderTest {
@@ -36,6 +47,9 @@ class DatabaseWritesOrderTest {
         const val HOLD_MS = 300L
 
         const val TIMEOUT_MS = 10_000L
+
+        /** McpServerStore's preference key for the switch. */
+        const val SWITCH_KEY = "allowDatabaseWrites"
     }
 
     private val prefs = FakeSharedPreferences()
@@ -97,5 +111,85 @@ class DatabaseWritesOrderTest {
             "a failed save put back the value from before another thread's successful save",
             McpServerStore.allowDatabaseWrites(),
         )
+    }
+
+    @Test
+    fun `a read during a failed save waits for its rollback`() {
+        val rollingBack = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        prefs.onCommit = { puts ->
+            when (puts[SWITCH_KEY]) {
+                true -> false // The save of on fails, its value left in memory...
+                false -> {
+                    // ...and the rollback is held open, so a read can land before it.
+                    rollingBack.countDown()
+                    release.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    true
+                }
+                else -> true
+            }
+        }
+
+        var failed: Boolean? = null
+        val failing = thread { failed = McpServerStore.setAllowDatabaseWrites(true) }
+        assertTrue(rollingBack.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+        var read: Boolean? = null
+        val reader = thread { read = McpServerStore.allowDatabaseWrites() }
+        // Without the lock the read finishes here, with the value that was never stored.
+        reader.join(HOLD_MS)
+        release.countDown()
+        reader.join(TIMEOUT_MS)
+        failing.join(TIMEOUT_MS)
+
+        assertEquals(false, failed)
+        assertEquals("a read during a failed save saw its unstored value", false, read)
+    }
+
+    @Test
+    fun `a tap waiting behind a slower save is still stored after the screen closes`() {
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        prefs.onCommit = { puts ->
+            // The save of on is held open until the screen has closed.
+            if (puts.values.contains(true)) {
+                holding.countDown()
+                release.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            }
+            true
+        }
+        val store = ViewModelStore()
+        val viewModel = ViewModelProvider(store, object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = McpSettingsViewModel { null } as T
+        })[McpSettingsViewModel::class.java]
+
+        val on = viewModel.setAllowDatabaseWrites(true)
+        assertTrue(holding.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+        val off = viewModel.setAllowDatabaseWrites(false)
+        store.clear() // Leaving the screen, which cancels the view model's scope.
+        release.countDown()
+        runBlocking { withTimeout(TIMEOUT_MS) { on.join(); off.join() } }
+
+        assertFalse("leaving the screen dropped the tap that turned it off", McpServerStore.allowDatabaseWrites())
+    }
+
+    @Test
+    fun `a failure while no view collects reaches the next view, once`() {
+        prefs.failCommits = true
+        val viewModel = McpSettingsViewModel { null }
+
+        runBlocking {
+            // Nothing collects while the save fails, as between a rotation's old view and its new one.
+            withTimeout(TIMEOUT_MS) { viewModel.setAllowDatabaseWrites(true).join() }
+
+            assertNotNull(
+                "the failure was dropped while no view collected",
+                withTimeoutOrNull(TIMEOUT_MS) { viewModel.writesNotSaved.first() },
+            )
+            assertNull(
+                "a failure already shown came again",
+                withTimeoutOrNull(HOLD_MS) { viewModel.writesNotSaved.first() },
+            )
+        }
     }
 }

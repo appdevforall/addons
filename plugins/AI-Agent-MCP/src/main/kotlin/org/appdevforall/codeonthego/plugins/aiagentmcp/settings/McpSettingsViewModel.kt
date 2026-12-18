@@ -17,12 +17,13 @@ import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpExchangeLog
 import org.appdevforall.codeonthego.plugins.security.KeystoreSecretStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,13 +57,17 @@ class McpSettingsViewModel(
         _allowDatabaseWrites.value = McpServerStore.allowDatabaseWrites()
     }
 
-    private val _writesNotSaved = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _writesNotSaved = Channel<Unit>(Channel.CONFLATED)
 
     /**
      * Fires when the database-writes switch could not be stored. [allowDatabaseWrites] keeps the stored
      * value, which may equal what it held, so the screen sets the switch back itself.
+     *
+     * A channel, not a shared flow: a failure that lands while no view collects, as between a
+     * rotation's old view and its new one, waits for the next collector instead of being dropped,
+     * and one a view has taken is not shown again. Failures that pile up unseen come as one.
      */
-    val writesNotSaved: SharedFlow<Unit> = _writesNotSaved.asSharedFlow()
+    val writesNotSaved: Flow<Unit> = _writesNotSaved.receiveAsFlow()
 
     /**
      * Serialises the database-writes saves in tap order. Each tap saved on its own coroutine on
@@ -73,16 +78,22 @@ class McpSettingsViewModel(
     private val writesSaves = Mutex()
 
     /**
-     * Stores the database-writes switch off the main thread, then re-reads it.
+     * Stores the database-writes switch off the main thread, then re-reads it. A tap's save completes
+     * even when the screen closes first, in tap order with the others.
      * @return the save's job, for a test to wait on.
      */
     fun setAllowDatabaseWrites(allow: Boolean): Job =
         viewModelScope.launch {
-            val stored = writesSaves.withLock {
-                withContext(Dispatchers.IO) { McpServerStore.setAllowDatabaseWrites(allow) }
+            // The wait for the lock and the save are one non-cancellable step: leaving the screen
+            // cancels this scope, and a tap still waiting behind an earlier save was then never
+            // stored, so on, then off, then back stored on.
+            val stored = withContext(NonCancellable) {
+                writesSaves.withLock {
+                    withContext(Dispatchers.IO) { McpServerStore.setAllowDatabaseWrites(allow) }
+                }
             }
             reload()
-            if (!stored) _writesNotSaved.tryEmit(Unit)
+            if (!stored) _writesNotSaved.trySend(Unit)
         }
 
     /**
