@@ -63,11 +63,14 @@ internal object PythonToolsDocumentation {
             detail = """
                 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not
                 installed yet it is fetched with pip before the tests start, which needs an internet
-                connection. When the project has no tests yet, it says so instead of failing. If
-                pytest cannot even load a test file because a module is missing, and the project has a
-                <code>requirements.txt</code>, the dependencies are installed for you and you are
-                asked to tap Run tests again. If the module is still missing, you are told to check the name of
-                your own file or add the package to <code>requirements.txt</code>. If you tap Run tests
+                connection. When the project has no tests yet, it says so instead of failing, and when a test
+                file has no test functions it says that. If pytest cannot even load a test file because a module is
+                missing, Run tests first checks whether it is your own file (for example a renamed
+                <code>main.py</code>); if so it says so and installs nothing. Otherwise, when the project has a
+                <code>requirements.txt</code>, the dependencies are installed for you (once per module)
+                and you are asked to tap Run tests again. If the install fails, the message says why, and
+                that you need an internet connection when that is the cause. If the missing module is not in
+                <code>requirements.txt</code>, you are told to add the package that provides it. If you tap Run tests
                 while the install is still running, you are asked to wait. For any other missing-module problem, tap
                 <b>Install requirements</b>.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
