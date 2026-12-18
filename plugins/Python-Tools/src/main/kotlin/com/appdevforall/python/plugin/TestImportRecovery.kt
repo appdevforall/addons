@@ -105,7 +105,7 @@ internal class TestImportRecovery(
     ) {
         if (!File(root, "requirements.txt").exists()) {
             onFinished(false)
-            notify("$label failed: a dependency is missing and no requirements.txt was found.")
+            notify("$label failed: a package is missing and no requirements.txt.")
             return
         }
         startInstall(root, label, missing, onFinished)
