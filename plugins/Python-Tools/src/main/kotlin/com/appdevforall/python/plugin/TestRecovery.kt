@@ -20,6 +20,19 @@ internal object TestRecovery {
     private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
     private val MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
 
+    /** Starts of pip lines that don't say what failed: warnings, notes, hints, and the frame around a subprocess's output. */
+    private val PIP_ASIDES = listOf("WARNING", "note:", "hint:", "[notice]", "\u2570", "\u2502", "\u00d7")
+
+    /** Text in pip's ERROR: lines that only send the reader to a help page; the ERROR: line before says what failed. */
+    private val PIP_POINTERS = listOf("ResolutionImpossible", "for help visit")
+
+    /** [line] without its `ERROR:` or `error:` prefix, however many times it is repeated. */
+    private fun withoutErrorPrefix(line: String): String {
+        var rest = line
+        while (rest.startsWith("ERROR:", ignoreCase = true)) rest = rest.substring("ERROR:".length).trim()
+        return rest
+    }
+
     /** pip's line for a requirement no index or wheel folder has; group 1 is the requirement as written. */
     private val NO_DISTRIBUTION = Regex("No matching distribution found for (\\S+)")
 
@@ -244,8 +257,12 @@ internal object TestRecovery {
     /** What to tell the student when the recovery install failed. */
     fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String): String {
         val text = (error.orEmpty() + "\n" + stderr)
-        val detail = text.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() && !it.startsWith("WARNING") }
-            ?.removePrefix("ERROR:")?.trim()
+        val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        // pip can end a failure with note: and hint: lines that only point back; its ERROR: or error: line says what failed.
+        val detail = (lines.lastOrNull { it.startsWith("ERROR:") && PIP_POINTERS.none { p -> it.contains(p) } }
+            ?: lines.lastOrNull { it.startsWith("error:") }
+            ?: lines.lastOrNull { line -> PIP_ASIDES.none { line.startsWith(it) } })
+            ?.let(::withoutErrorPrefix)
         val offline = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
         val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
         return when {

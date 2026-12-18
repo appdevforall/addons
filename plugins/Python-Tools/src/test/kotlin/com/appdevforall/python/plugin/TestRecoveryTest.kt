@@ -272,6 +272,73 @@ class TestRecoveryTest {
     }
 
     @Test
+    fun aFailureThatEndsInNotesAndHintsShowsPipsErrorLine() {
+        // The shape of pip's output when a package's metadata step fails.
+        val stderr = """
+            Collecting badpkg (from -r requirements.txt (line 1))
+              Preparing metadata (pyproject.toml): finished with status 'error'
+              error: subprocess-exited-with-error
+
+              × Preparing metadata (pyproject.toml) did not run successfully.
+              │ exit code: 1
+              ╰─> [1 lines of output]
+                  RuntimeError: no compiler
+                  [end of output]
+
+              note: This error originates from a subprocess, and is likely not a problem with pip.
+            error: metadata-generation-failed
+
+            × Encountered error while generating package metadata.
+            ╰─> See above for output.
+
+            note: This is an issue with the package mentioned above, not pip.
+            hint: See above for details.
+        """.trimIndent()
+        assertEquals("Install failed: metadata-generation-failed", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+    }
+
+    @Test
+    fun aFailedWheelBuildShowsTheLastErrorLine() {
+        val stderr = "  note: This error originates from a subprocess, and is likely not a problem with pip.\n" +
+            "  ERROR: Failed building wheel for numpy\n" +
+            "Failed to build numpy\n" +
+            "ERROR: ERROR: Failed to build installable wheels for some pyproject.toml based projects (numpy)"
+        val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
+        // The second ERROR: is removed too, and the middle cut keeps the package name at the end.
+        assertTrue(msg, msg.startsWith("Install failed: Failed to build "))
+        assertTrue(msg, msg.endsWith("(numpy)"))
+        assertFitsAToast("wheel", msg)
+    }
+
+    @Test
+    fun aVersionConflictShowsTheConflictNotTheHelpLink() {
+        // The shape of pip's output when two requirements can't be installed together.
+        val stderr = """
+            ERROR: Cannot install flask==2.0.0 and werkzeug==3.0.0 because these package versions have conflicting dependencies.
+
+            The conflict is caused by:
+                The user requested werkzeug==3.0.0
+                flask 2.0.0 depends on Werkzeug>=2.0
+
+            To fix this you could try to:
+            1. loosen the range of package versions you've specified
+            2. remove package versions to allow pip to attempt to solve the dependency conflict
+
+            ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts
+        """.trimIndent()
+        val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
+        assertTrue(msg, msg.startsWith("Install failed: Cannot install flask"))
+        assertTrue(msg, msg.endsWith("dependencies."))
+        assertFitsAToast("conflict", msg)
+    }
+
+    @Test
+    fun withNoErrorLineTheLastLineThatIsNotAnAsideIsShown() {
+        val msg = TestRecovery.installFailureMessage(1, null, "Killed\nhint: See above for details.", "Run tests")
+        assertEquals("Install failed: Killed", msg)
+    }
+
+    @Test
     fun offlineFailureGetsAnOfflineHint() {
         val stderr = "WARNING: Retrying (Retry(total=4)) after connection broken by 'NewConnectionError(Failed to establish a new connection)'\n" +
             "ERROR: No matching distribution found for sympy"
