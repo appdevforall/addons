@@ -114,7 +114,7 @@ Servers you add yourself keep the name prefix taken from their label.
 
 - It is held in memory only and is **not shown in the settings screen in this
   version**, so there is no switch to turn it off there.
-- Five tools start switched **on**: `list_databases`, `get_schema`, `query` and
+- Up to five tools start switched **on**: `list_databases`, `get_schema`, `query` and
   `get_events`, each only when the server declares MCP's `readOnlyHint: true` for
   it, and this plugin's own `read_sql_template`, added when the server has
   `get_template_variables`. Every other tool of that entry (today `list_connections`,

@@ -138,7 +138,9 @@
   <code>read_sql_template</code> call, whose template functions then send text from the
   template (a table name, or the SQL <code>suggest_indexes</code> analyses) to your app's
   SQLite debugger, on this device, without asking again. The SQL a template renders goes
-  to the Agent, not to a server, until the Agent runs it on your app's database.</p>
+  to the Agent. Like any argument the model writes, it reaches a server only in a call you
+  approve: when the Agent runs it on your app's database, or passes it to another server's
+  tool.</p>
 
   <h2>Usage</h2>
   <ol>
