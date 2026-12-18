@@ -112,6 +112,15 @@ class AnswerReviewTest {
     }
 
     @Test
+    fun givenABlankDraft_whenLocated_thenNoTurnIsChosen() {
+        val assistant = listOf(null, "\n\nEarlier answer", null)
+
+        assertEquals(-1, AnswerReview.draftTurnIndex(assistant, "", 2))
+        assertEquals(-1, AnswerReview.draftTurnIndex(assistant, "", -1))
+        assertEquals(-1, AnswerReview.draftTurnIndex(assistant, "  ", 1))
+    }
+
+    @Test
     fun givenAWebSearchThenManyLargeFileReads_whenJoined_thenTheSearchSurvivesAndTheOldestReadsGo() {
         val search = "✓ web_search(query=ktor)\nKtor 3.6.0 is current"
         val reads = (1..12).map { "✓ read_file(path=F$it.kt)\nF$it " + "x".repeat(12_000) }

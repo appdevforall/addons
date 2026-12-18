@@ -155,9 +155,11 @@ internal object AnswerReview {
      * @param assistantTurns the history's contents, null where the turn is not the assistant's.
      * @param draft what the model wrote in the draft's reply (its history text).
      * @param recordedAt where the draft's turn was appended, or -1 when unknown.
-     * @return the draft's index; the last matching turn when [recordedAt] no longer holds it; -1 when none does.
+     * @return the draft's index; the last matching turn when [recordedAt] no longer holds it; -1 when none does,
+     * and -1 for a blank draft, which has no stored turn.
      */
     fun draftTurnIndex(assistantTurns: List<String?>, draft: String, recordedAt: Int): Int {
+        if (draft.isBlank()) return -1
         val at = assistantTurns.getOrNull(recordedAt)
         if (at != null && correctedTurn(at, draft, "") != null) return recordedAt
         return assistantTurns.indexOfLast { it != null && correctedTurn(it, draft, "") != null }
