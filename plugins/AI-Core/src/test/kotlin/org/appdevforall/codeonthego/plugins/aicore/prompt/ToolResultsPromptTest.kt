@@ -228,4 +228,59 @@ class ToolResultsPromptTest {
 
         assertTrue(turn.contains("still pinging\n</tool_response>"))
     }
+
+    @Test
+    fun givenABareNativeReply_whenWorded_thenEachCallAndItsArgumentsArePlainWordsNotAnEnvelope() {
+        val text =
+            ToolResultsPrompt.renderBareCall(
+                shippedConfig,
+                listOf(
+                    ToolCall("db_p2check_read_sql_template", mapOf("template" to "sqlite/example.sql.peb")),
+                    ToolCall("list_files", emptyMap()),
+                ),
+            )
+
+        assertEquals("Calling db_p2check_read_sql_template with template=sqlite/example.sql.peb; list_files.", text)
+        assertFalse(text.contains("<tool_call>"))
+    }
+
+    @Test
+    fun givenABareCallWithALongArgument_whenWorded_thenTheValueIsCutToOneShortLine() {
+        val text =
+            ToolResultsPrompt.renderBareCall(
+                shippedConfig,
+                listOf(ToolCall("create_file", mapOf("path" to "A.kt", "content" to "line\n".repeat(100)))),
+            )
+
+        assertTrue(text, text.startsWith("Calling create_file with path=A.kt, content=line line "))
+        assertFalse(text.contains("\n"))
+        assertTrue(text, text.length < 140)
+    }
+
+    @Test
+    fun givenMoreCallsThanTheLimit_whenWorded_thenTheRestAreCounted() {
+        val calls = (1..13).map { ToolCall("tool$it", emptyMap()) }
+
+        val text = ToolResultsPrompt.renderBareCall(shippedConfig, calls)
+
+        assertEquals("Calling " + (1..10).joinToString("; ") { "tool$it" } + "; and 3 more.", text)
+    }
+
+    @Test
+    fun givenMoreArgumentsThanTheLimit_whenWorded_thenTheRestAreCounted() {
+        val args = (1..12).associate { "k$it" to "v$it" }
+
+        val text = ToolResultsPrompt.renderBareCall(shippedConfig, listOf(ToolCall("t", args)))
+
+        assertEquals("Calling t with " + (1..10).joinToString(", ") { "k$it=v$it" } + ", and 2 more.", text)
+    }
+
+    @Test
+    fun givenAValueWhoseCutFallsInASurrogatePair_whenWorded_thenThePairIsNotSplit() {
+        val emoji = "\uD83D\uDE00"
+
+        val text = ToolResultsPrompt.renderBareCall(shippedConfig, listOf(ToolCall("t", mapOf("v" to emoji.repeat(61)))))
+
+        assertEquals("Calling t with v=" + emoji.repeat(60) + "....", text)
+    }
 }
