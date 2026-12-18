@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.fragment.app.Fragment
 import com.google.android.material.appbar.MaterialToolbar
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.layouteditor.databinding.ActivityPreviewDrawableBinding
 import org.appdevforall.codeonthego.layouteditor.views.AlphaPatternDrawable
 

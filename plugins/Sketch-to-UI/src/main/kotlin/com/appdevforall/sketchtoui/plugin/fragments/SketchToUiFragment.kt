@@ -22,11 +22,11 @@ import com.appdevforall.sketchtoui.plugin.SketchToUiPlugin
 import com.appdevforall.sketchtoui.plugin.SketchToUiState
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeProjectService
-import com.itsaky.androidide.plugins.services.SelectionRange
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.SelectionRange
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

@@ -11,7 +11,7 @@
         <!-- Plugin metadata -->
         <meta-data
             android:name="plugin.id"
-            android:value="com.itsaky.androidide.plugins.aiagentmcp" />
+            android:value="org.appdevforall.codeonthego.plugins.aiagentmcp" />
 
         <meta-data
             android:name="plugin.name"
@@ -39,21 +39,20 @@
             android:name="plugin.author"
             android:value="App Dev for All" />
 
-        <!-- 26.49: the first release that can know the debugger.endpoints permission and carry
-             DebuggerEndpointService (ADFA-7139, CodeOnTheGo#2261, merged into stage on
-             2026-11-25). 26.48, released on 2026-11-24 before that merge, and every older release
-             have neither. Their PluginSecurityManager.validatePlugin rejects a manifest that
-             names a permission it does not know, so those IDEs cannot install this plugin version
-             at all. 26.49 assumes the next release is cut from stage after that merge: recheck it
-             against the real release number before merging, and raise it if the release that
-             ships ADFA-7139 is later. 26.43 made
+        <!-- 26.51: the first release with the renamed plugin API (org.appdevforall.codeonthego,
+             ADFA-174); a build against the renamed API does not load in an earlier release.
+             The debugger.endpoints permission and DebuggerEndpointService (ADFA-7139,
+             CodeOnTheGo#2261) first shipped in 26.49. 26.48 and every older release lack both,
+             and PluginSecurityManager.validatePlugin in those releases rejects a manifest that
+             names a permission it does not know, so those releases cannot install this plugin
+             version at all. 26.43 made
              plugin-api interface bodies Java default methods, which the bundled plugin-api.jar
              relies on; 26.42 brought ServerUrl, which McpUrlPolicy uses to allow http:// only to
              this device (ADFA-6314); 26.41 the capability-tag contract (ADFA-6278). Do not lower
              it. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.49" />
+            android:value="26.51" />
 
         <meta-data
             android:name="plugin.max_ide_version"
@@ -73,7 +72,7 @@
 
         <meta-data
             android:name="plugin.main_class"
-            android:value="com.itsaky.androidide.plugins.aiagentmcp.plugin.McpPlugin" />
+            android:value="org.appdevforall.codeonthego.plugins.aiagentmcp.plugin.McpPlugin" />
 
         <meta-data
             android:name="plugin.icon_day"

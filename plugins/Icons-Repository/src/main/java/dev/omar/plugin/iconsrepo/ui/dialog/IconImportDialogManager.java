@@ -17,8 +17,8 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputLayout;
-import com.itsaky.androidide.plugins.extensions.IModule;
-import com.itsaky.androidide.plugins.extensions.IProject;
+import org.appdevforall.codeonthego.plugins.extensions.IModule;
+import org.appdevforall.codeonthego.plugins.extensions.IProject;
 
 import java.util.ArrayList;
 import java.util.List;

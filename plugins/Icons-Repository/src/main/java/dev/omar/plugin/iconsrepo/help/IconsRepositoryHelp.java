@@ -7,11 +7,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.android.material.textfield.TextInputLayout;
-import com.itsaky.androidide.plugins.ServiceRegistry;
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper;
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton;
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry;
-import com.itsaky.androidide.plugins.services.IdeTooltipService;
+import org.appdevforall.codeonthego.plugins.ServiceRegistry;
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper;
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton;
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry;
+import org.appdevforall.codeonthego.plugins.services.IdeTooltipService;
 
 import dev.omar.plugin.iconsrepo.Main;
 

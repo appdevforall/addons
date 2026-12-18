@@ -23,7 +23,7 @@ what the Agent itself may touch.
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. This plugin uses the shared wrapper at the repo root:
 
 ```bash
@@ -73,7 +73,7 @@ For an app built in Code on the Go with `cogo.sqliteDebugger=true`, the plugin
 adds a server entry on its own, named "SQLite debugger (<application ID>)", with
 no URL or token to type. Code on the Go stores the port and token the running
 debug app reports; the plugin reads them through the `DebuggerEndpointService`
-(permission `debugger.endpoints`, so it needs Code on the Go 26.49 or later) and
+(permission `debugger.endpoints`; this version needs Code on the Go 26.51 or later) and
 points the entry at `http://127.0.0.1:<port>/mcp`. A relaunched app gets a new
 port and token, and the plugin reads them again after a refused connection. An
 app that has not reported yet has no entry, and no error is shown. An app that
@@ -244,11 +244,10 @@ Three rare session races, accepted for now:
   is listed with a warning and never contacted until it is switched to `https://`.
 - The plugin declares the `debugger.endpoints` permission, to offer the SQLite debugger of the
   open project's app without typing a port or token. Code on the Go 26.48 and older reject a
-  manifest that names a permission they do not know (`PluginSecurityManager.validatePlugin`), so this
-  version needs **26.49 or later**, the first release that ships `DebuggerEndpointService`
-  (`plugin.min_ide_version`); users on 26.48 or older cannot install it. 26.48 was released before
-  the API merged; 26.49 assumes the next release ships it; recheck it against the real release
-  number before merging.
+  manifest that names a permission they do not know (`PluginSecurityManager.validatePlugin`); 26.49
+  was the first release with the permission and `DebuggerEndpointService`. This version needs
+  **26.51 or later** (`plugin.min_ide_version`), the first release with the renamed plugin API
+  (`org.appdevforall.codeonthego`, ADFA-174); users on older releases cannot install it.
 - A server's token and headers go only to the URL it is saved with. A save
   writes the URL, token and headers in one step that a request's credential
   read waits for, so no request pairs the new URL with the old token, or the
