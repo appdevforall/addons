@@ -115,8 +115,9 @@ internal object TestRecovery {
 
     /**
      * Every `<name>.py` file and `<name>` folder in the project, at most [MAX_DEPTH] levels down, outside virtual
-     * environments and build folders. Symlinked folders are not entered, so a link to an ancestor can't loop. After
-     * [maxEntries] entries are visited the walk stops and the result is marked [Search.capped].
+     * environments and build folders; such a folder is itself a match only when it holds `__init__.py`. Symlinked
+     * folders are not entered, so a link to an ancestor can't loop. After [maxEntries] entries are visited the walk
+     * stops and the result is marked [Search.capped].
      */
     fun locations(root: File, name: String, maxEntries: Int = MAX_ENTRIES): Search {
         val found = mutableListOf<File>()
@@ -129,7 +130,13 @@ internal object TestRecovery {
             for (child in children) {
                 if (++visited > maxEntries) return Search(found, capped = true)
                 val isDir = child.isDirectory
-                if (child.name == "$name.py" && child.isFile || child.name == name && isDir) found += child
+                // A skipped folder matches only as a regular package: build/ holding output isn't the student's code, but
+                // build/ with an __init__.py is, and resolve() needs it found to say which part is missing.
+                if (child.name == "$name.py" && child.isFile ||
+                    child.name == name && isDir && (!skipped(child) || File(child, "__init__.py").isFile)
+                ) {
+                    found += child
+                }
                 if (isDir && depth + 1 < MAX_DEPTH && !java.nio.file.Files.isSymbolicLink(child.toPath()) && !skipped(child)) {
                     pending.addLast(child to depth + 1)
                 }

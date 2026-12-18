@@ -120,6 +120,29 @@ class TestRecoveryTest {
         assertFalse(mayBeAPackage(root, "main"))
     }
 
+    @Test
+    fun aBuildFolderIsNotTheStudentsPackageCalledBuild() {
+        // pypa's build package, imported by a project whose build/ and dist/ folders hold its own output.
+        val root = tmp.newFolder()
+        write(root, "main.py", "build/lib/main.py", "dist/app-1.0.tar.gz")
+        assertTrue(mayBeAPackage(root, "build"))
+        assertTrue(mayBeAPackage(root, "dist"))
+        // A build.py the student wrote is still theirs.
+        val own = tmp.newFolder()
+        write(own, "build.py", "build/lib/main.py")
+        assertFalse(mayBeAPackage(own, "build"))
+    }
+
+    @Test
+    fun aPackageTheStudentNamedBuildIsStillTheirs() {
+        val root = tmp.newFolder()
+        write(root, "build/__init__.py", "build/steps.py", "tests/test_steps.py")
+        assertFalse(mayBeAPackage(root, "build"))
+        val missing = TestRecovery.resolve(root, "build.stepz")
+        assertTrue(missing is TestRecovery.Resolution.MissingPart)
+        assertEquals("build/stepz.py", (missing as TestRecovery.Resolution.MissingPart).path)
+    }
+
     /** What recover() checks before installing: nothing in the project has the top name, and the search could tell. */
     private fun mayBeAPackage(root: File, module: String, maxEntries: Int = TestRecovery.MAX_ENTRIES): Boolean =
         TestRecovery.locations(root, module.substringBefore('.'), maxEntries).let { !it.capped && it.matches.isEmpty() }
