@@ -25,6 +25,13 @@ class AnswerReviewTest {
     }
 
     @Test
+    fun givenCodeAfterAFailedTool_whenChecked_thenItIsNotReviewed() {
+        // ADFA-7318: the bubble opens with the failure note, which a corrected draft could drop.
+        assertTrue(AnswerReview.reviews(draft, lastToolFailed = false))
+        assertFalse(AnswerReview.reviews("*The last action failed.*\n\n$draft", lastToolFailed = true))
+    }
+
+    @Test
     fun givenTheShippedConfig_whenBuildingTheSystemPrompt_thenItCarriesTheDateAndTheEndMarker() {
         val prompt = AnswerReview.systemPrompt(shippedConfig, "Tuesday, 29 September 2026, 10:00 (UTC, UTC+00:00)")
 
@@ -72,5 +79,29 @@ class AnswerReviewTest {
         val config = shippedWith("layout.yml") { it.replace("{{DRAFT}}", "{{DRAFTT}}") }
 
         assertEquals(listOf("layout.yml: layout.answer_review: unknown name {{DRAFTT}}"), AnswerReview.problems(config))
+    }
+
+    @Test
+    fun givenCodeAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
+        // CodeRabbit on #183: answer A holds code, a tool call fails, answer B holds code too. B is
+        // not reviewed, and A must not be either: its corrected draft would replace A's bubble.
+        val afterA = AnswerReview.candidateAfter(null, "A", draft, lastToolFailed = false)
+        assertEquals("A", afterA)
+        assertNull(AnswerReview.candidateAfter(afterA, "B", draft, lastToolFailed = true))
+    }
+
+    @Test
+    fun givenProseAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
+        assertNull(AnswerReview.candidateAfter("A", "B", "The build failed: the SDK is missing.", lastToolFailed = true))
+    }
+
+    @Test
+    fun givenProseWithoutAFailure_whenTheRunGoesOn_thenTheEarlierCodeReplyStaysUnderReview() {
+        assertEquals("A", AnswerReview.candidateAfter("A", "B", "That should do it.", lastToolFailed = false))
+    }
+
+    @Test
+    fun givenALaterReviewedCodeReply_whenTheRunGoesOn_thenItReplacesTheEarlierOne() {
+        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = false))
     }
 }
