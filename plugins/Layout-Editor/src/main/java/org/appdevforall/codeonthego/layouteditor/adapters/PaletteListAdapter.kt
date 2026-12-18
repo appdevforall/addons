@@ -14,6 +14,7 @@ import org.appdevforall.codeonthego.layouteditor.R
 import org.appdevforall.codeonthego.layouteditor.databinding.LayoutPaletteItemBinding
 import org.appdevforall.codeonthego.layouteditor.utils.InvokeUtil.getMipmapId
 import org.appdevforall.codeonthego.layouteditor.utils.InvokeUtil.getSuperClassName
+import org.appdevforall.codeonthego.layouteditor.utils.InvokeUtil.loadClass
 
 class PaletteListAdapter(private val drawerLayout: DrawerLayout) :
   RecyclerView.Adapter<PaletteListAdapter.ViewHolder>() {
@@ -36,7 +37,7 @@ class PaletteListAdapter(private val drawerLayout: DrawerLayout) :
     binding.root.contentDescription = widgetItem["name"].toString()
     binding.root.setupGestureHandling(
         onLongPress = { view ->
-            getSuperClassName(widgetItem["className"].toString())?.let { LayoutEditorDocs.show(view, it) }
+            loadClass(widgetItem["className"].toString())?.let { LayoutEditorDocs.showWidget(view, it) }
         },
         onDrag = { view ->
             if (ViewCompat.startDragAndDrop(view, null, DragShadowBuilder(view), widgetItem, 0)) {

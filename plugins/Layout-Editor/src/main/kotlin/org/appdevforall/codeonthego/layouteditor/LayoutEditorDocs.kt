@@ -7,6 +7,9 @@ import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 object LayoutEditorDocs {
 
     const val CATEGORY = "plugin_org.appdevforall.codeonthego.layouteditor"
+    private const val IDE_CATEGORY_JAVA = "java"
+    private const val IDE_CATEGORY_XML = "xml"
+    private const val PALETTE_DESIGN_PACKAGE = "org.appdevforall.codeonthego.layouteditor.editor.palette."
 
     const val TAG_OVERVIEW = "layouteditor.overview"
     const val TAG_HELP = "layouteditor.help"
@@ -25,6 +28,15 @@ object LayoutEditorDocs {
 
     fun show(anchor: View, tag: String) {
         service()?.showTooltip(anchor, tag)
+    }
+
+    fun showWidget(anchor: View, widgetClass: Class<*>) {
+        val documented = if (widgetClass.name.startsWith(PALETTE_DESIGN_PACKAGE)) widgetClass.superclass else widgetClass
+        service()?.showTooltip(anchor, IDE_CATEGORY_JAVA, documented.name)
+    }
+
+    fun showAttribute(anchor: View, attributeName: String) {
+        service()?.showTooltip(anchor, IDE_CATEGORY_XML, attributeName.substringAfterLast(":"))
     }
 
     fun bindLongPress(view: View, tag: String) {
