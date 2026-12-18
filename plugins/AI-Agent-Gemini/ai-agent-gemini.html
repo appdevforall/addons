@@ -67,6 +67,10 @@
     <li><b>Translated, safe error messages</b> — an API failure becomes one
       user-facing sentence; the raw HTTP error body stays in the log and never
       reaches the chat transcript.</li>
+    <li><b>Automatic retry on rate limits</b> — a request Gemini answers with
+      429, 408, 500, 502, 503 or 504 is sent again up to twice, after the wait
+      Gemini asks for, else after 1 s then 2 s. A message says how long. A wait
+      over a minute, or a spent daily quota, is reported at once.</li>
   </ul>
 
   <h2>Technical architecture</h2>
