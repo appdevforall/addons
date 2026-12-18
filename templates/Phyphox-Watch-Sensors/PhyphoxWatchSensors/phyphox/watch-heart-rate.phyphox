@@ -1,0 +1,44 @@
+<phyphox version="1.15" locale="en">
+    <title>Galaxy Watch heart rate</title>
+    <category>Bluetooth</category>
+    <description>
+Records heart rate from a Galaxy Watch running the Watch HR app.
+
+On the watch, open Watch HR and tap Start. Then press start here and pick the watch from the list of Bluetooth devices. Keep the Watch HR screen open while recording.
+
+Any Bluetooth heart rate sensor that sends its rate as a single byte works the same way.
+    </description>
+
+    <data-containers>
+        <container size="0">t</container>
+        <container size="0">hr</container>
+    </data-containers>
+
+    <input>
+        <!-- Standard Heart Rate Service. The watch app always sends flags 0x00, so byte 1 is the rate as uint8.
+             A sensor that sets flag bit 0 sends a 16-bit rate, which this experiment would misread. -->
+        <bluetooth uuid="0000180D-0000-1000-8000-00805F9B34FB" mode="notification">
+            <output char="00002A37-0000-1000-8000-00805F9B34FB" extra="time">t</output>
+            <output char="00002A37-0000-1000-8000-00805F9B34FB" offset="1" length="1" conversion="uInt8">hr</output>
+        </bluetooth>
+    </input>
+
+    <views>
+        <view label="Heart rate">
+            <value label="Heart rate" size="2" precision="0" unit="bpm">
+                <input>hr</input>
+            </value>
+            <graph label="Heart rate over time" labelX="t" unitX="s" labelY="Heart rate" unitY="bpm" partialUpdate="true">
+                <input axis="x">t</input>
+                <input axis="y">hr</input>
+            </graph>
+        </view>
+    </views>
+
+    <export>
+        <set name="Heart rate">
+            <data name="Time (s)">t</data>
+            <data name="Heart rate (bpm)">hr</data>
+        </set>
+    </export>
+</phyphox>

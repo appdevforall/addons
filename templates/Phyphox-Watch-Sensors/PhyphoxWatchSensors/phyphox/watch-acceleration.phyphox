@@ -1,0 +1,54 @@
+<phyphox version="1.15" locale="en">
+    <title>Galaxy Watch acceleration</title>
+    <category>Bluetooth</category>
+    <description>
+Records acceleration (gravity included) from a Galaxy Watch running the Watch HR app.
+
+On the watch, open Watch HR and tap Start. Then press start here and pick the watch from the list of Bluetooth devices. Keep the Watch HR screen open while recording.
+
+Times come from the watch's sensor clock and count from when phyphox connected, so they stay exact even when Bluetooth drops a sample.
+    </description>
+
+    <data-containers>
+        <container size="0">t</container>
+        <container size="0">ax</container>
+        <container size="0">ay</container>
+        <container size="0">az</container>
+    </data-containers>
+
+    <input>
+        <!-- Watch HR's acceleration service: each notification is four float32 little-endian values, t, x, y, z. -->
+        <bluetooth uuid="90A67D1A-24DB-4CFE-B0D8-E1C50D2BCC5C" mode="notification">
+            <output char="90A67D1B-24DB-4CFE-B0D8-E1C50D2BCC5C" offset="0" length="4" conversion="float32LittleEndian">t</output>
+            <output char="90A67D1B-24DB-4CFE-B0D8-E1C50D2BCC5C" offset="4" length="4" conversion="float32LittleEndian">ax</output>
+            <output char="90A67D1B-24DB-4CFE-B0D8-E1C50D2BCC5C" offset="8" length="4" conversion="float32LittleEndian">ay</output>
+            <output char="90A67D1B-24DB-4CFE-B0D8-E1C50D2BCC5C" offset="12" length="4" conversion="float32LittleEndian">az</output>
+        </bluetooth>
+    </input>
+
+    <views>
+        <view label="Graph">
+            <graph label="Acceleration x" labelX="t" unitX="s" labelY="a" unitY="m/s²" partialUpdate="true">
+                <input axis="x">t</input>
+                <input axis="y">ax</input>
+            </graph>
+            <graph label="Acceleration y" labelX="t" unitX="s" labelY="a" unitY="m/s²" partialUpdate="true">
+                <input axis="x">t</input>
+                <input axis="y">ay</input>
+            </graph>
+            <graph label="Acceleration z" labelX="t" unitX="s" labelY="a" unitY="m/s²" partialUpdate="true">
+                <input axis="x">t</input>
+                <input axis="y">az</input>
+            </graph>
+        </view>
+    </views>
+
+    <export>
+        <set name="Acceleration">
+            <data name="Time (s)">t</data>
+            <data name="Acceleration x (m/s^2)">ax</data>
+            <data name="Acceleration y (m/s^2)">ay</data>
+            <data name="Acceleration z (m/s^2)">az</data>
+        </set>
+    </export>
+</phyphox>
