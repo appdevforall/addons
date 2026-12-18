@@ -66,7 +66,7 @@ class TestRecoveryTest {
         assertEquals("pkg/", own(TestRecovery.resolve(root, "pkg")))
         assertEquals("pkg/sub.py", own(TestRecovery.resolve(root, "pkg.sub")))
         assertEquals(
-            "Can't import pkg.sub, though pkg/sub.py exists. See the error above.",
+            "Can't import pkg.sub, though pkg/sub.py exists.",
             TestRecovery.ownFileMessage("pkg.sub", "pkg/sub.py"),
         )
     }
@@ -123,8 +123,14 @@ class TestRecoveryTest {
     @Test
     fun theGenericMessageFitsAToast() {
         val msg = TestRecovery.genericMessage("helpers")
-        assertEquals("Can't import helpers. Check its name or add it to requirements.txt.", msg)
-        assertTrue(msg.length <= 72)
+        assertEquals("Can't import helpers. Is it in requirements.txt?", msg)
+        assertFitsAToast("generic", msg)
+    }
+
+    /** The whole toast, with the prefix `notify` adds, as InstallDiagnosticsTest checks its own messages. */
+    private fun assertFitsAToast(kind: String, msg: String) {
+        val toast = InstallDiagnostics.TOAST_PREFIX + msg
+        assertTrue("$kind (${toast.length}): $toast", toast.length <= InstallDiagnostics.MAX_TOAST_LENGTH)
     }
 
     @Test
@@ -139,12 +145,31 @@ class TestRecoveryTest {
             "missingPart" to TestRecovery.missingPartMessage(long, path),
             "installed" to TestRecovery.installedButFailingMessage("a_very_long_top_level_package_name_that_goes_on_and_on_and_on.sub"),
         )
-        for ((kind, msg) in messages) {
-            assertTrue("$kind (${msg.length}): $msg", msg.length <= TestRecovery.MAX_MESSAGE)
-        }
+        for ((kind, msg) in messages) assertFitsAToast(kind, msg)
         // The meaning survives: the last part of a long dotted name is kept.
         assertTrue(messages.getValue("generic").contains("registry") || messages.getValue("generic").contains("part"))
-        assertEquals("Can't import helpers. Check its name or add it to requirements.txt.", TestRecovery.genericMessage("helpers"))
+    }
+
+    @Test
+    fun commonPackageNamesAreNotCut() {
+        assertEquals("tensorflow is installed but fails to import. See above.", TestRecovery.installedButFailingMessage("tensorflow.keras"))
+        assertEquals("Can't import matplotlib.pyplot. Is it in requirements.txt?", TestRecovery.genericMessage("matplotlib.pyplot"))
+    }
+
+    @Test
+    fun everyInstallFailureFitsAToastWithTheLongestLabel() {
+        val longLine = "Could not install packages due to an OSError: [Errno 28] No space left on device: '/data/data/x/y/z'"
+        val cases = mapOf(
+            "offline" to "WARNING: Retrying after connection broken by 'NewConnectionError'\nERROR: No matching distribution found for sympy",
+            "notFound" to "ERROR: No matching distribution found for a-package-name-that-is-far-too-long-to-show==1.2.3",
+            "detail" to "ERROR: $longLine",
+            "exit" to "",
+        )
+        for (label in listOf("Run current file", "Install requirements")) {
+            for ((kind, stderr) in cases) assertFitsAToast("$kind/$label", TestRecovery.installFailureMessage(1, null, stderr, label))
+        }
+        // The cut is in the middle, so the cause at the end of pip's line stays.
+        assertTrue(TestRecovery.installFailureMessage(1, null, "ERROR: $longLine", "Run tests").endsWith("/x/y/z'"))
     }
 
     @Test
@@ -237,7 +262,7 @@ class TestRecoveryTest {
     @Test
     fun failureShowsLastPipErrorLine() {
         val msg = TestRecovery.installFailureMessage(1, null, "Collecting x\nERROR: Could not open requirements file", "Run tests")
-        assertEquals("Dependency install failed: Could not open requirements file", msg)
+        assertEquals("Install failed: Could not open requirements file", msg)
     }
 
     @Test
@@ -245,15 +270,13 @@ class TestRecoveryTest {
         val stderr = "WARNING: Retrying (Retry(total=4)) after connection broken by 'NewConnectionError(Failed to establish a new connection)'\n" +
             "ERROR: No matching distribution found for sympy"
         val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
-        assertTrue(msg, msg.contains("internet connection"))
-        assertTrue(msg, msg.contains("tap Run tests again"))
+        assertEquals("No internet. Connect, then tap Run tests again.", msg)
     }
 
     @Test
     fun unknownPackageSaysToCheckRequirements() {
         val msg = TestRecovery.installFailureMessage(1, null, "ERROR: No matching distribution found for sympyy", "Run tests")
-        assertTrue(msg, msg.contains("requirements.txt"))
-        assertFalse(msg, msg.contains("internet"))
+        assertEquals("Can't find sympyy. Check requirements.txt.", msg)
     }
 
     @Test

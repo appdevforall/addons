@@ -20,6 +20,9 @@ internal object TestRecovery {
     private val SECTION_END = Regex("(?m)^(?:_+ .+ _+|={3,}.*)$")
     private val MISSING_MODULE = Regex("(?m)^E\\s+(?:ModuleNotFoundError|ImportError): No module named '([^']+)'")
 
+    /** pip's line for a requirement no index or wheel folder has; group 1 is the requirement as written. */
+    private val NO_DISTRIBUTION = Regex("No matching distribution found for (\\S+)")
+
     private val OFFLINE_SIGNS = listOf(
         "Failed to establish a new connection",
         "Temporary failure in name resolution",
@@ -134,8 +137,8 @@ internal object TestRecovery {
     fun mayBeAPackage(root: File, module: String, maxEntries: Int = MAX_ENTRIES): Boolean =
         locations(root, module.substringBefore('.'), maxEntries).let { !it.capped && it.matches.isEmpty() }
 
-    /** Longest toast text the messages below may produce (the "Python Tools: " prefix is added on top). */
-    const val MAX_MESSAGE = 72
+    /** Longest text the messages below may produce: `notify` adds the prefix, and the whole toast must fit. */
+    const val MAX_MESSAGE = InstallDiagnostics.MAX_TOAST_BODY
 
     /** [text] cut to [max] characters with its middle replaced by an ellipsis, so both ends stay readable. */
     internal fun ellipsize(text: String, max: Int): String {
@@ -155,9 +158,9 @@ internal object TestRecovery {
 
     /** The message when the module's whole path exists in the project but Python still can't import it. */
     fun ownFileMessage(module: String, path: String): String {
-        val fixed = "Can't import , though  exists. See the error above.".length
+        val fixed = "Can't import , though  exists.".length
         val (m, p) = share(module, path, MAX_MESSAGE - fixed)
-        return "Can't import $m, though $p exists. See the error above."
+        return "Can't import $m, though $p exists."
     }
 
     fun missingPartMessage(module: String, path: String): String {
@@ -168,13 +171,12 @@ internal object TestRecovery {
 
     /** For every case the project's files don't settle, and when requirements.txt didn't provide the module. */
     fun genericMessage(module: String): String =
-        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Check its name or add it to requirements.txt.".length)}. " +
-            "Check its name or add it to requirements.txt."
+        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Is it in requirements.txt?".length)}. Is it in requirements.txt?"
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =
-        ellipsize(module.substringBefore('.'), MAX_MESSAGE - " is installed, but importing it still fails. Check the error above.".length) +
-            " is installed, but importing it still fails. Check the error above."
+        ellipsize(module.substringBefore('.'), MAX_MESSAGE - " is installed but fails to import. See above.".length) +
+            " is installed but fails to import. See above."
 
     /** Shell that prints why pytest found nothing to run (exit code 5). Skips the folders pytest skips. */
     fun noTestsShell(): String =
@@ -239,13 +241,16 @@ internal object TestRecovery {
     fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String): String {
         val text = (error.orEmpty() + "\n" + stderr)
         val detail = text.lineSequence().map { it.trim() }.lastOrNull { it.isNotEmpty() && !it.startsWith("WARNING") }
-            ?.removePrefix("ERROR:")?.trim()?.take(90)
+            ?.removePrefix("ERROR:")?.trim()
         val offline = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
+        val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
         return when {
-            offline -> "Dependency install failed. It needs an internet connection. Connect, then tap $retryLabel again."
-            text.contains("No matching distribution found") ->
-                "Dependency install failed: ${detail ?: "no matching package"}. Check the package names in requirements.txt."
-            detail != null -> "Dependency install failed: $detail"
+            // The label is a button name of at most 20 characters, so this fits without cutting it.
+            offline -> "No internet. Connect, then tap $retryLabel again."
+            notFound != null ->
+                "Can't find ${ellipsize(notFound, MAX_MESSAGE - "Can't find . Check requirements.txt.".length)}. Check requirements.txt."
+            // Not "Dependency install failed: ", which leaves pip's line only 31 characters.
+            detail != null -> "Install failed: ${ellipsize(detail, MAX_MESSAGE - "Install failed: ".length)}"
             else -> "Dependency install failed (exit $exitCode)."
         }
     }

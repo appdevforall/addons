@@ -98,11 +98,11 @@ first looks in your project folder, following the dotted name the way Python doe
 <code>app/models.py</code>). If that file is there, it says so, and the error above tells you more. If the
 <code>app</code> package is there but <code>models.py</code> is missing, it names the missing file. In every other case,
 for example when the module is under <code>src</code> or in another test folder, it says it can't import the module and
-asks you to check its name or add it to <code>requirements.txt</code>. Nothing is installed when any file or folder
+asks whether it is in <code>requirements.txt</code>. Nothing is installed when any file or folder
 in your project has the module's name. Otherwise, when the project has a <code>requirements.txt</code>, the
 dependencies are installed for you (once per module, and again after you edit <code>requirements.txt</code>) and you
-are asked to tap Run tests again. If the install fails, the message gives pip's error, and says you need an internet
-connection when that is the cause. If the module is still missing afterwards, you get the same check-the-name message.
+are asked to tap Run tests again. If the install fails, the message names the package pip could not find, says you need an
+internet connection when that is the cause, or else gives pip's error. If the module is still missing afterwards, you get the same can't-import message.
 If you tap Run tests while the install is still running, you are asked to wait. For
 any other missing-module problem, tap <b>Install requirements</b>.</p>
 

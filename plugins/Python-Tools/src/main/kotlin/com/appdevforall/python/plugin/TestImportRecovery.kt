@@ -87,7 +87,7 @@ internal class TestImportRecovery(
         when (tracker.claim(key, stamp)) {
             TestRecovery.Claim.CLAIMED ->
                 startInstall(root, label, error) { installed -> tracker.finish(key, stamp, installed) }
-            TestRecovery.Claim.INSTALLING -> notify("Still installing from requirements.txt. Tap $label again when it finishes.")
+            TestRecovery.Claim.INSTALLING -> notify("Still installing. Tap $label again when it finishes.")
             TestRecovery.Claim.INSTALLED ->
                 if (!recheck) {
                     notify(TestRecovery.installedButFailingMessage(error.module))
@@ -119,7 +119,8 @@ internal class TestImportRecovery(
     ) {
         if (!File(root, "requirements.txt").exists()) {
             onFinished(false)
-            notify("$label failed: a package is missing and no requirements.txt.")
+            // No label: "Run current file failed: ..." would not fit a toast.
+            notify("A package is missing, and there is no requirements.txt.")
             return
         }
         startInstall(root, label, missing, onFinished)

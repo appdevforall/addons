@@ -67,7 +67,7 @@ class TestImportRecoveryTest {
         recovery().installRequirements(project(), "Run tests", error()) { finished += it }
         runQueued()
         assertEquals(listOf(false), finished)
-        assertTrue("$messages", messages.any { it.startsWith("Dependency install failed") })
+        assertEquals("Install failed: Could not open requirements file", messages.last())
     }
 
     @Test
@@ -122,7 +122,7 @@ class TestImportRecoveryTest {
         val root = project()
         r.recover(error(), root, "Run tests")
         r.recover(error(), root, "Run tests")
-        assertEquals("Still installing from requirements.txt. Tap Run tests again when it finishes.", messages.last())
+        assertEquals("Still installing. Tap Run tests again when it finishes.", messages.last())
         runQueued()
         assertEquals(1, installs)
     }
@@ -140,6 +140,16 @@ class TestImportRecoveryTest {
         r.recover(error("numpy"), root, "Run tests")
         runQueued()
         assertEquals(2, installs)
+    }
+
+    @Test
+    fun aRunWithNoRequirementsFileSaysSoInAToast() {
+        val finished = mutableListOf<Boolean>()
+        recovery().installRequirements(project(requirements = null), "Run current file") { finished += it }
+        assertEquals(listOf(false), finished)
+        assertEquals("A package is missing, and there is no requirements.txt.", messages.last())
+        assertTrue((InstallDiagnostics.TOAST_PREFIX + messages.last()).length <= InstallDiagnostics.MAX_TOAST_LENGTH)
+        assertEquals(0, installs)
     }
 
     @Test
@@ -205,7 +215,7 @@ class TestImportRecoveryTest {
         val root = project()
         r.recover(error(), root, "Run tests")
         runQueued()
-        assertEquals("Can't import sympy. Check its name or add it to requirements.txt.", messages.last())
+        assertEquals("Can't import sympy. Is it in requirements.txt?", messages.last())
         r.recover(error(), root, "Run tests")
         runQueued()
         assertEquals(2, installs)
@@ -274,21 +284,21 @@ class TestImportRecoveryTest {
     fun aModuleWhoseFileExistsSaysSoWithoutInstalling() {
         val root = project()
         write(root, "helpers.py")
-        assertEquals(listOf("Can't import helpers, though helpers.py exists. See the error above."), recoverWithoutInstall(root, "helpers"))
+        assertEquals(listOf("Can't import helpers, though helpers.py exists."), recoverWithoutInstall(root, "helpers"))
     }
 
     @Test
     fun aMisspelledSubmoduleInASrcLayoutGetsTheGenericMessageWithoutInstalling() {
         val root = project()
         write(root, "src/shop/__init__.py", "src/shop/cart.py")
-        assertEquals(listOf("Can't import shop.crat. Check its name or add it to requirements.txt."), recoverWithoutInstall(root, "shop.crat"))
+        assertEquals(listOf("Can't import shop.crat. Is it in requirements.txt?"), recoverWithoutInstall(root, "shop.crat"))
     }
 
     @Test
     fun aHelperInAnotherTestFolderGetsTheGenericMessageWithoutInstalling() {
         val root = project()
         write(root, "tests/helpers.py", "tests/unit/test_cart.py")
-        assertEquals(listOf("Can't import helpers. Check its name or add it to requirements.txt."), recoverWithoutInstall(root, "helpers"))
+        assertEquals(listOf("Can't import helpers. Is it in requirements.txt?"), recoverWithoutInstall(root, "helpers"))
     }
 
     @Test
@@ -308,12 +318,12 @@ class TestImportRecoveryTest {
         recovery().recover(error("main"), project("flask\n"), "Run tests")
         runQueued()
         assertEquals(1, installs)
-        assertEquals("Can't import main. Check its name or add it to requirements.txt.", messages.last())
+        assertEquals("Can't import main. Is it in requirements.txt?", messages.last())
     }
 
     @Test
     fun noRequirementsFileGetsTheGenericMessageAndNoInstall() {
-        assertEquals(listOf("Can't import sympy. Check its name or add it to requirements.txt."), recoverWithoutInstall(project(null), "sympy"))
+        assertEquals(listOf("Can't import sympy. Is it in requirements.txt?"), recoverWithoutInstall(project(null), "sympy"))
     }
 
     @Test
@@ -338,7 +348,7 @@ class TestImportRecoveryTest {
         r.recover(error(), root, "Run tests")
         runQueued()
         assertEquals(1, installs)
-        assertEquals("sympy is installed, but importing it still fails. Check the error above.", messages.last())
+        assertEquals("sympy is installed but fails to import. See above.", messages.last())
     }
 
     @Test
