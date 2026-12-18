@@ -334,13 +334,9 @@ class SqlTemplateReadTest {
         assertTrue(junk.errorMessage, junk.errorMessage!!.startsWith("${SqlTemplateRead.VARIABLES_TOOL} answered something that is not JSON"))
     }
 
-    // AI Core keeps only the first PromptToolBudget.MAX_DESCRIPTION_CHARS (200) characters of a contributed description.
-    @Test fun theFirst200CharactersOfTheDescriptionCarryWhatTheModelNeeds() {
-        val head = SqlTemplateRead.TOOL.description.take(200)
-        for (word in listOf("nothing is run", "No template: lists", "query or execute", "one statement at a time", "args", "-- not read", "-- truncated", "incomplete", "database", "optional")) {
-            assertTrue("\"$word\" is not in the first 200 characters: $head", head.contains(word))
-        }
-        // The background follows, for the help page and any mode that shows the whole text.
+    // What the model sees of the description's head, with the app's prefix in front, is AppToolNamesTest's.
+    @Test fun theBackgroundFollowsTheHead() {
+        // For the help page and any mode that shows the whole text.
         assertTrue(SqlTemplateRead.TOOL.description.length > 200)
         assertTrue(SqlTemplateRead.TOOL.description.contains("Pebble"))
     }

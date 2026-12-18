@@ -67,10 +67,12 @@ class SqlTemplateRead(
             McpTool(
                 name = TOOL_NAME,
                 description =
-                    // AI Core keeps only the first 200 characters of a contributed description, so the first
-                    // sentences carry what the model needs most; a test holds them in that window.
-                    "Renders a SQL template; nothing is run. No template: lists. database: optional, default: app's only one. " +
-                        "Run via query or execute, one statement at a time, args. -- not read, -- truncated: incomplete. " +
+                    // AI Core keeps only the first 200 characters of a contributed description, and
+                    // McpToolSource.describe puts "<applicationId> (SQLite debugger): " in front of it, so the
+                    // sentences come in the order the model needs them; AppToolNamesTest holds them in that window.
+                    "Renders a SQL template; nothing is run. -- not read, -- truncated: incomplete. " +
+                        "Run via query or execute, one statement at a time, args. No template: lists. " +
+                        "database: optional, default: the only one read. " +
                         "The result's first line, -- database: <path>, names the database it read; pass database " +
                         "(a database file path from list_databases, not the app or package) only when the app has " +
                         "several; the app's own SQL goes through query or execute, with user values as args. " +

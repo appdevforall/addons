@@ -50,6 +50,10 @@ class FakeMcpServer(
 
     val requests = java.util.concurrent.CopyOnWriteArrayList<Seen>()
 
+    /** Serves requests when any call is [held], so a held call does not hold up the others; [stop] shuts it down. */
+    private val pool: java.util.concurrent.ExecutorService? =
+        if (held.isNotEmpty()) java.util.concurrent.Executors.newCachedThreadPool() else null
+
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/mcp") { exchange ->
             requests += Seen(
@@ -105,13 +109,21 @@ class FakeMcpServer(
             }
             exchange.close()
         }
-        if (held.isNotEmpty()) executor = java.util.concurrent.Executors.newCachedThreadPool()
+        if (pool != null) executor = pool
         start()
     }
 
     val port: Int get() = server.address.port
 
-    fun stop() = server.stop(0)
+    /** Stops the server, then its pool: stopping an HttpServer leaves the executor it was given running. */
+    fun stop() {
+        try {
+            server.stop(0)
+        } finally {
+            // A held call still waiting for [release] is interrupted rather than left for its 30 seconds.
+            pool?.shutdownNow()
+        }
+    }
 
     companion object {
         fun tool(name: String, readOnlyHint: Boolean?): JSONObject = JSONObject()
