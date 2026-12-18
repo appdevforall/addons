@@ -108,11 +108,14 @@ class McpSettingsFragment : Fragment() {
         }
 
         // The switch is set from the store before its listener goes on, so showing it writes nothing.
+        // It stays off and disabled until the stored value is read, off the main thread: a tap on a
+        // switch showing a guess would store the opposite of what the user meant.
         val writes = view.findViewById<SwitchMaterial>(R.id.mcpAllowDatabaseWrites)
         wireTooltip(writes, McpPlugin.TOOLTIP_TAG_ALLOW_DATABASE_WRITES)
-        fun showWrites(allow: Boolean) {
+        fun showWrites(allow: Boolean?) {
             writes.setOnCheckedChangeListener(null)
-            writes.isChecked = allow
+            writes.isEnabled = allow != null
+            writes.isChecked = allow == true
             writes.setOnCheckedChangeListener { _, isChecked -> viewModel.setAllowDatabaseWrites(isChecked) }
         }
         viewLifecycleOwner.lifecycleScope.launch {
