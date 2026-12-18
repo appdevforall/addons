@@ -46,15 +46,41 @@ class McpSettingsViewModel(
     /** The configured servers, re-read after every change. */
     val servers: StateFlow<List<McpServer>> = _servers.asStateFlow()
 
-    private val _allowDatabaseWrites = MutableStateFlow(McpServerStore.allowDatabaseWrites())
+    private val _allowDatabaseWrites = MutableStateFlow<Boolean?>(null)
 
-    /** The switch that lets the SQLite debugger entries offer their write tool (ADFA-7300). */
-    val allowDatabaseWrites: StateFlow<Boolean> = _allowDatabaseWrites.asStateFlow()
+    /**
+     * The switch that lets the SQLite debugger entries offer their write tool (ADFA-7300). Null
+     * until the first [reload] has read it.
+     */
+    val allowDatabaseWrites: StateFlow<Boolean?> = _allowDatabaseWrites.asStateFlow()
 
-    /** Re-reads the stored servers, e.g. after returning to the screen. */
+    /**
+     * Guards [writesReads]. The main thread is the only one in the app, but a test's unconfined
+     * main dispatcher resumes a read on the thread that finished it.
+     */
+    private val writesReadsLock = Any()
+
+    /** Numbers the reads of the switch, so only the latest one is shown. */
+    private var writesReads = 0
+
+    /** Re-reads the stored servers and the switch, e.g. after returning to the screen. */
     fun reload() {
         _servers.value = McpServerStore.servers()
-        _allowDatabaseWrites.value = McpServerStore.allowDatabaseWrites()
+        viewModelScope.launch { readWrites() }
+    }
+
+    /**
+     * Reads the database-writes switch on [Dispatchers.IO] and shows it. The store reads it under
+     * the lock a save holds for its commit and any rollback, so on the main thread a read during a
+     * slow save froze the screen. Reads can finish out of order, so one shows its value only if no
+     * read began after it.
+     */
+    private suspend fun readWrites() {
+        val read = synchronized(writesReadsLock) { ++writesReads }
+        val allow = withContext(Dispatchers.IO) { McpServerStore.allowDatabaseWrites() }
+        synchronized(writesReadsLock) {
+            if (read == writesReads) _allowDatabaseWrites.value = allow
+        }
     }
 
     private val _writesNotSaved = Channel<Unit>(Channel.CONFLATED)
@@ -80,7 +106,7 @@ class McpSettingsViewModel(
     /**
      * Stores the database-writes switch off the main thread, then re-reads it. A tap's save completes
      * even when the screen closes first, in tap order with the others.
-     * @return the save's job, for a test to wait on.
+     * @return the save's job, which ends once the switch is re-read, for a test to wait on.
      */
     fun setAllowDatabaseWrites(allow: Boolean): Job =
         viewModelScope.launch {
@@ -92,7 +118,8 @@ class McpSettingsViewModel(
                     withContext(Dispatchers.IO) { McpServerStore.setAllowDatabaseWrites(allow) }
                 }
             }
-            reload()
+            _servers.value = McpServerStore.servers()
+            readWrites()
             if (!stored) _writesNotSaved.trySend(Unit)
         }
 

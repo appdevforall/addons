@@ -37,7 +37,8 @@ import org.junit.Test
  * failure wrote the old value back in three separate steps, so a failed save on one thread put back
  * a value another thread had just stored. A read between a failed commit and its rollback saw the
  * value that was never stored; leaving the screen dropped a tap still waiting for the save before
- * it; and a failure reported while no view collected was lost.
+ * it; a failure reported while no view collected was lost; and returning to the screen read the
+ * switch on the main thread, under the lock a slow save held.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DatabaseWritesOrderTest {
@@ -84,7 +85,7 @@ class DatabaseWritesOrderTest {
         runBlocking { withTimeout(TIMEOUT_MS) { on.join(); off.join() } }
 
         assertFalse("the switch was left off, but on was stored", McpServerStore.allowDatabaseWrites())
-        assertFalse(viewModel.allowDatabaseWrites.value)
+        assertEquals(false, viewModel.allowDatabaseWrites.value)
     }
 
     @Test
@@ -135,14 +136,51 @@ class DatabaseWritesOrderTest {
         assertTrue(rollingBack.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
         var read: Boolean? = null
         val reader = thread { read = McpServerStore.allowDatabaseWrites() }
-        // Without the lock the read finishes here, with the value that was never stored.
-        reader.join(HOLD_MS)
-        release.countDown()
+        try {
+            // Without the lock the read finishes here, with the value that was never stored.
+            assertTrue("the read did not wait for the rollback", waitsAtMonitor(reader))
+        } finally {
+            // Also when the assertion fails, so the rollback is not left waiting.
+            release.countDown()
+        }
         reader.join(TIMEOUT_MS)
         failing.join(TIMEOUT_MS)
 
         assertEquals(false, failed)
         assertEquals("a read during a failed save saw its unstored value", false, read)
+    }
+
+    @Test
+    fun `returning to the screen during a save does not wait for it`() {
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        prefs.onCommit = { puts ->
+            // The save of on is held open, as a slow disk does, holding the store's lock.
+            if (puts[SWITCH_KEY] == true) {
+                holding.countDown()
+                release.await(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            }
+            true
+        }
+        val viewModel = McpSettingsViewModel { null }
+
+        val saving = thread { McpServerStore.setAllowDatabaseWrites(true) }
+        try {
+            assertTrue(holding.await(TIMEOUT_MS, TimeUnit.MILLISECONDS))
+            // The fragment's onResume, on the main thread. Reading the switch there waits for the commit.
+            val resuming = thread { viewModel.reload() }
+            resuming.join(TIMEOUT_MS / 2)
+            assertFalse("reload() waited for the save holding the store's lock", resuming.isAlive)
+        } finally {
+            release.countDown()
+        }
+        saving.join(TIMEOUT_MS)
+
+        // The read, off the main thread, still comes in once the save is done.
+        val shown = runBlocking {
+            withTimeoutOrNull(TIMEOUT_MS) { viewModel.allowDatabaseWrites.first { it != null } }
+        }
+        assertEquals(true, shown)
     }
 
     @Test
@@ -191,5 +229,20 @@ class DatabaseWritesOrderTest {
                 withTimeoutOrNull(HOLD_MS) { viewModel.writesNotSaved.first() },
             )
         }
+    }
+
+    /**
+     * Whether [reader] comes to wait at a monitor and is still waiting [HOLD_MS] later. A read
+     * without the store's lock finishes instead. The fake preferences take no monitor of their own,
+     * so the one it waits at is the store's lock, which the held save owns.
+     */
+    private fun waitsAtMonitor(reader: Thread): Boolean {
+        val deadline = System.currentTimeMillis() + TIMEOUT_MS
+        while (reader.state != Thread.State.BLOCKED) {
+            if (!reader.isAlive || System.currentTimeMillis() > deadline) return false
+            Thread.sleep(1)
+        }
+        Thread.sleep(HOLD_MS)
+        return reader.state == Thread.State.BLOCKED
     }
 }
