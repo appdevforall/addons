@@ -24,4 +24,10 @@
     <integer name="user_message_collapsed_lines">4</integer>
     <!-- One fade of the pulsing border on the prompt being edited, out or back. -->
     <integer name="chat_user_bubble_editing_pulse_ms">900</integer>
+
+    <!--
+      Longest custom instructions the settings field accepts. They go into every request's system
+      prompt, so a long text costs every reply, and an on-device model's small context most of all.
+    -->
+    <integer name="custom_instructions_max_length">1500</integer>
 </resources>
