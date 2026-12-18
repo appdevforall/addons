@@ -16,13 +16,24 @@ import org.json.JSONObject
  * @param tools the `tools/list` entries.
  * @param sessionId the `Mcp-Session-Id` to assign, or null for a server without sessions.
  * @param failing tools whose `tools/call` answers `isError` with the mapped text, by tool name.
+ * @param answers tools whose `tools/call` answers with the mapped text in place of "served by", by tool name.
+ * @param held tools whose `tools/call` counts down [entered], then waits for [release] before it answers, as a slow
+ *   app does. With any, requests are served on a pool, so a held call does not hold up the others.
  */
 class FakeMcpServer(
     val token: String,
     private val tools: List<JSONObject>,
     private val sessionId: String? = null,
     private val failing: Map<String, String> = emptyMap(),
+    private val answers: Map<String, String> = emptyMap(),
+    private val held: Set<String> = emptySet(),
 ) {
+
+    /** Counted down when a [held] tool's call arrives. */
+    val entered = java.util.concurrent.CountDownLatch(1)
+
+    /** Lets every [held] call answer; at the latest, each answers after 30 seconds. */
+    val release = java.util.concurrent.CountDownLatch(1)
 
     /**
      * One request as the server saw it.
@@ -38,6 +49,10 @@ class FakeMcpServer(
     )
 
     val requests = java.util.concurrent.CopyOnWriteArrayList<Seen>()
+
+    /** Serves requests when any call is [held], so a held call does not hold up the others; [stop] shuts it down. */
+    private val pool: java.util.concurrent.ExecutorService? =
+        if (held.isNotEmpty()) java.util.concurrent.Executors.newCachedThreadPool() else null
 
     private val server: HttpServer = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/mcp") { exchange ->
@@ -56,6 +71,10 @@ class FakeMcpServer(
             }
             val request = JSONObject(exchange.requestBody.use { String(it.readBytes()) })
             val id = request.opt("id")
+            if (request.optString("method") == "tools/call" && request.optJSONObject("params")?.optString("name") in held) {
+                entered.countDown()
+                release.await(30, java.util.concurrent.TimeUnit.SECONDS)
+            }
             if (token.isNotEmpty() && exchange.requestHeaders.getFirst("Authorization") != "Bearer $token") {
                 exchange.sendResponseHeaders(401, -1)
             } else if (id == null) {
@@ -72,7 +91,10 @@ class FakeMcpServer(
                             .put("isError", true)
                     } ?: JSONObject().put(
                         "content",
-                        JSONArray().put(JSONObject().put("type", "text").put("text", "served by $port")),
+                        JSONArray().put(
+                            JSONObject().put("type", "text")
+                                .put("text", answers[request.getJSONObject("params").optString("name")] ?: "served by $port"),
+                        ),
                     )
                     else -> JSONObject()
                 }
@@ -87,12 +109,21 @@ class FakeMcpServer(
             }
             exchange.close()
         }
+        if (pool != null) executor = pool
         start()
     }
 
     val port: Int get() = server.address.port
 
-    fun stop() = server.stop(0)
+    /** Stops the server, then its pool: stopping an HttpServer leaves the executor it was given running. */
+    fun stop() {
+        try {
+            server.stop(0)
+        } finally {
+            // A held call still waiting for [release] is interrupted rather than left for its 30 seconds.
+            pool?.shutdownNow()
+        }
+    }
 
     companion object {
         fun tool(name: String, readOnlyHint: Boolean?): JSONObject = JSONObject()
