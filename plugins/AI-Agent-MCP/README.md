@@ -41,7 +41,7 @@ Configuration → MCP servers**:
 1. **Add server** — name, endpoint URL, optional token.
 2. **Connect** — saves the server, performs the MCP handshake and lists the tools
    it offers, all in one step.
-3. Switch on the tools you want. **They start off** (except five read-only tools
+3. Switch on the tools you want. **They start off** (except up to five read-only tools
    of the automatic SQLite debugger entry, below): one popular GitHub server
    advertises around ninety tools, which would fill a phone-sized context window
    on its own.

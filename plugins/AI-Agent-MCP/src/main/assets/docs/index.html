@@ -81,10 +81,11 @@
   window on its own. Switch on the handful you actually want.</p>
   <p>The one exception is the <b>SQLite debugger</b> entry, which Code on the Go
   adds by itself for an app you build with the SQLite debugger, named
-  "SQLite debugger (<i>application ID</i>)". Five of its read-only tools start
+  "SQLite debugger (<i>application ID</i>)". Four of its read-only tools start
   switched on: <code>list_databases</code>, <code>get_schema</code>,
-  <code>query</code>, <code>get_events</code> and <code>read_sql_template</code>
-  (below). Its other tools start off. This
+  <code>query</code> and <code>get_events</code>. A debugger that also offers
+  <code>get_template_variables</code> switches on <code>read_sql_template</code>
+  (below) as a fifth. Its other tools start off. This
   version does not show the entry on the MCP servers screen, so it has no switches
   there yet.</p>
   <p>The one switch it has is <b>Let the Agent change app databases</b>, at the top
@@ -164,7 +165,7 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
   <h2>Approval</h2>
   <p>Every remote tool asks for your approval before it runs, showing the
   arguments it would send. The exception is a read-only tool of the SQLite
-  debugger, such as the five that start switched on: its dialog offers
+  debugger, such as those that start switched on: its dialog offers
   "Always Allow", which covers that tool for the rest of the chat. The grant is
   for that tool and that app only, it ends when you start or open another chat,
   and it ignores the arguments, so the Agent can then call the tool with any

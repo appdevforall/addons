@@ -401,7 +401,7 @@ class SqlTemplateReadTest {
         val result = read(reading("db"), two())
         assertFalse(result.success)
         assertEquals(
-            "db is set only when database is given or the app has one database; this app has: /data/a.db, /data/b.db. " +
+            "db is set only when database is given or only one database was read; these were read: /data/a.db, /data/b.db. " +
                 "Call again with database set to one of them.",
             result.errorMessage,
         )

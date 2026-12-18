@@ -81,7 +81,7 @@ class SqlTemplateRead(
                         "(each as $VARIABLES_TOOL returns it, plus schema_matches: true when the project's Room " +
                         "schema for its version has its identity hash, false when it differs, null when the project " +
                         "exports none for that version; and room_schema), db (the database named by database, or the " +
-                        "only one), room_schemas, project and render_time, and can call row_count(db, table), " +
+                        "only one read), room_schemas, project and render_time, and can call row_count(db, table), " +
                         "distinct_values(db, table, column, limit), sample_rows(db, table, n), integrity(db), " +
                         "suggest_indexes(db, sql) and lint_foreign_keys(db), and sees database_errors (a list of " +
                         "{database, error}, one per database not read) and truncated (true when a server list " +
@@ -108,7 +108,7 @@ class SqlTemplateRead(
                                     mapOf(
                                         "type" to "string",
                                         "description" to
-                                            "Optional. Omit it to use the app's only database; give a database file path from " +
+                                            "Optional. Omit it to use the only database read; give a database file path from " +
                                             "list_databases only when the app has more than one. It is a database file path, " +
                                             "not the app or its package.",
                                     ),
@@ -353,8 +353,8 @@ class SqlTemplateRead(
     }
 
     /**
-     * The failure for a template that read `db` when none is set: [database] was not given and the app has two or more
-     * databases. Null for any other failure, which keeps its own message. Matched on Pebble's strict-variables message,
+     * The failure for a template that read `db` when none is set: [database] was not given and two or more databases
+     * were read. Null for any other failure, which keeps its own message. Matched on Pebble's strict-variables message,
      * which SqlTemplateService passes on as it is: "Root attribute [db] does not exist or can not be accessed ...".
      */
     private fun missingDb(
@@ -370,7 +370,7 @@ class SqlTemplateRead(
         return McpCallResult(
             false,
             "",
-            "db is set only when database is given or the app has one database; this app has: $names. " +
+            "db is set only when database is given or only one database was read; these were read: $names. " +
                 "Call again with database set to one of them.",
         )
     }
