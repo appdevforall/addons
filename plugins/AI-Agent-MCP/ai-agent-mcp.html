@@ -137,11 +137,11 @@
   server only in a tool call the Agent makes, and each call asks you first unless you
   chose "Always Allow" for that SQLite debugger tool in this chat. Such a call can carry
   a tool argument the model wrote. A <code>read_sql_template</code> call also has its
-  template functions send text from the template (a table name, or the SQL
-  <code>suggest_indexes</code> analyses) to your app's SQLite debugger, on this device,
-  without asking again. The SQL a template renders goes to the Agent; it reaches a server
-  only if the Agent then runs it on your app's database, or passes it to another server's
-  tool, which always asks first.</p>
+  template functions send text from the template (a database path, a table or column
+  name, or the SQL <code>suggest_indexes</code> analyses) to your app's SQLite debugger,
+  on this device, without asking again. The SQL a template renders goes to the Agent; it
+  reaches a server only if the Agent then runs it on your app's database, or passes it to
+  another server's tool, which always asks first.</p>
 
   <h2>Usage</h2>
   <ol>
