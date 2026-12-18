@@ -69,7 +69,7 @@ def bucket_from_env() -> str:
     return os.environ.get("R2_BUCKET", "addons")
 
 
-def client_from_env():
+def client_from_env(config=None):
     account = os.environ["R2_ACCOUNT_ID"]
     return boto3.client(
         "s3",
@@ -77,4 +77,5 @@ def client_from_env():
         aws_access_key_id=os.environ["R2_ACCESS_KEY_ID"],
         aws_secret_access_key=os.environ["R2_SECRET_ACCESS_KEY"],
         region_name="auto",
+        config=config,
     )
