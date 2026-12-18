@@ -117,7 +117,8 @@ class AnswerReviewTest {
 
         assertEquals(-1, AnswerReview.draftTurnIndex(assistant, "", 2))
         assertEquals(-1, AnswerReview.draftTurnIndex(assistant, "", -1))
-        assertEquals(-1, AnswerReview.draftTurnIndex(assistant, "  ", 1))
+        // A whitespace draft would otherwise match a turn that starts with it and a blank line.
+        assertEquals(-1, AnswerReview.draftTurnIndex(listOf(null, " \n\nread_file(path=A.kt)"), " ", 1))
     }
 
     @Test
