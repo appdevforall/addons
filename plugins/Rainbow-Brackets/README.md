@@ -1,12 +1,12 @@
 # Rainbow Brackets
 
 A Code on the Go plugin that colors matching parentheses, brackets, and braces by
-nesting depth — an opening delimiter and its match share a color, cycling through six
+nesting depth. An opening delimiter and its match share a color, cycling through six
 colors (red, orange, yellow, green, blue, purple). Separate palettes are tuned for the
 editor's light and dark themes.
 
-It implements the generic `EditorDecorationProvider` API: the plugin computes the colored
-spans — bracket detection, nesting depth, theme palettes, and skipping strings/comments —
+Rainbow Brackets implements the generic `EditorDecorationProvider` API: the plugin computes the colored
+spans (bracket detection, nesting depth, theme palettes, and skipping strings/comments)
 and the editor merges them on top of the normal syntax highlighting. The IDE has no
 knowledge of brackets; it just merges plugin-provided spans. The plugin adds no UI, requests
 no permissions, makes no network calls, and reads no files.
