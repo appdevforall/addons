@@ -8,11 +8,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 class TestImportRecoveryTest {
 
@@ -86,11 +90,14 @@ class TestImportRecoveryTest {
             install = { awaitCancellation() },
             launch = { block -> job = scope.launch(start = CoroutineStart.ATOMIC) { block() } },
         )
-        r.installRequirements(project(), "Run tests", error()) { finished += it }
+        val root = project()
+        r.installRequirements(root, "Run tests", error()) { finished += it }
+        assertTrue(r.isInstallingIn(root))
         job.cancel()
         runBlocking { job.join() }
         assertEquals(listOf(false), finished)
         assertFalse("$messages", messages.any { it.startsWith("Dependencies installed") })
+        assertFalse(r.isInstallingIn(root))
     }
 
     @Test
@@ -102,9 +109,11 @@ class TestImportRecoveryTest {
             install = { awaitCancellation() },
             launch = { block -> job = scope.launch(start = CoroutineStart.ATOMIC) { block() } },
         )
-        r.installRequirements(project(), "Run tests", error()) { finished += it }
+        val root = project()
+        r.installRequirements(root, "Run tests", error()) { finished += it }
         runBlocking { job.join() }
         assertEquals(listOf(false), finished)
+        assertFalse(r.isInstallingIn(root))
     }
 
     @Test
@@ -116,6 +125,77 @@ class TestImportRecoveryTest {
         assertEquals("Still installing from requirements.txt. Tap Run tests again when it finishes.", messages.last())
         runQueued()
         assertEquals(1, installs)
+    }
+
+    @Test
+    fun anotherModuleDuringAnInstallIsToldToWaitThenInstallsLater() {
+        val r = recovery()
+        val root = project("sympy\nnumpy\n")
+        r.recover(error("sympy"), root, "Run tests")
+        r.recover(error("numpy"), root, "Run tests")
+        assertEquals(TestImportRecovery.stillInstallingMessage("Run tests"), messages.last())
+        runQueued()
+        assertEquals(1, installs)
+        // The refused module's claim was given back, so the next tap installs it.
+        r.recover(error("numpy"), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+    }
+
+    @Test
+    fun aRunInstallDuringAnotherIsToldToWait() {
+        val r = recovery()
+        val root = project()
+        val finished = mutableListOf<Boolean>()
+        r.installRequirements(root, "Run")
+        r.installRequirements(root, "Run") { finished += it }
+        assertEquals(listOf(false), finished)
+        assertEquals(TestImportRecovery.stillInstallingMessage("Run"), messages.last())
+        runQueued()
+        assertEquals(1, installs)
+    }
+
+    @Test
+    fun anInstallInAnotherProjectDoesNotReplaceTheRunningOne() {
+        val r = recovery()
+        val a = project()
+        val b = project()
+        r.installRequirements(a, "Run")
+        r.installRequirements(b, "Run")
+        assertTrue(r.isInstallingIn(a))
+        assertFalse(r.isInstallingIn(b))
+        runQueued()
+        assertFalse(r.isInstallingIn(a))
+        r.installRequirements(b, "Run")
+        assertTrue(r.isInstallingIn(b))
+        runQueued()
+        assertEquals(2, installs)
+    }
+
+    @Test
+    fun failuresAtTheSameMomentStartOneInstall() {
+        val launched = AtomicInteger()
+        // The body never runs, so the first install keeps its place for the whole test.
+        val r = TestImportRecovery(tracker, { _, _ -> true }, { InstallOutcome.Success }, {}, { launched.incrementAndGet() }, { 0L })
+        val root = project()
+        val go = CountDownLatch(1)
+        val threads = List(8) { thread { go.await(); r.installRequirements(root, "Run") } }
+        go.countDown()
+        threads.forEach { it.join() }
+        assertEquals(1, launched.get())
+    }
+
+    @Test
+    fun aFailingNoticeGivesThePlaceBack() {
+        val finished = mutableListOf<Boolean>()
+        val r = TestImportRecovery(tracker, { _, _ -> true }, { installs++; InstallOutcome.Success }, {
+            if (it.startsWith("Missing dependencies")) throw IllegalStateException("no screen") else messages += it
+        }, { queued += it }, { ++clock })
+        val root = project()
+        assertThrows(IllegalStateException::class.java) { r.installRequirements(root, "Run") { finished += it } }
+        assertEquals(listOf(false), finished)
+        assertFalse(r.isInstallingIn(root))
+        assertEquals(0, installs)
     }
 
     @Test

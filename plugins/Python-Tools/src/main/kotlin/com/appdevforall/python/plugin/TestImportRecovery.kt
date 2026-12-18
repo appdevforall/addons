@@ -2,6 +2,7 @@ package com.appdevforall.python.plugin
 
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 
 /** How the requirements.txt install ended, without the host's command types so this can be unit tested. */
 internal sealed class InstallOutcome {
@@ -17,6 +18,10 @@ internal sealed class InstallOutcome {
  *
  * [probe] is true or false when it settled whether the top-level module is installed, null when it could not tell.
  * [launch] starts a coroutine that must still run its body, and so its finish, if the scope is cancelled first.
+ *
+ * One recovery install (requirements.txt after a missing module) runs at a time, whichever project and action started
+ * it: a failure while one runs is told to wait, and [isInstallingIn] tells the Terminal runs which project's is running.
+ * The requirements sync on project open and the Install requirements action don't take part; pipLock orders them.
  */
 internal class TestImportRecovery(
     private val tracker: TestRecovery.InstallTracker,
@@ -34,6 +39,15 @@ internal class TestImportRecovery(
 
     /** When each action last passed in each project, so an install that ends after a passing run stays quiet. */
     private val lastPassAt = ConcurrentHashMap<String, Long>()
+
+    /**
+     * The project of the recovery install that is running, or null. Taken and given back with one atomic step each,
+     * so two quick failures can't both start an install, and a second install can't replace the first.
+     */
+    private val installingIn = AtomicReference<File?>(null)
+
+    /** True while a recovery install this started is running in [root]. */
+    fun isInstallingIn(root: File): Boolean = installingIn.get() == root
 
     fun started(actionId: String, root: File?) {
         if (root != null) startedRoots[actionId] = root else startedRoots.remove(actionId)
@@ -94,8 +108,8 @@ internal class TestImportRecovery(
     /**
      * Installs requirements.txt after a failure on a missing module; [label] names the button to tap again. [missing],
      * when known, is checked after a successful install: pip can succeed without installing it. [onFinished] runs
-     * exactly once, last, whatever the outcome (even if cancelled before it starts), with true only when the install
-     * succeeded and the module is now installed.
+     * exactly once, last, whatever the outcome (even if cancelled before it starts, or not started because another
+     * install is running), with true only when the install succeeded and the module is now installed.
      */
     fun installRequirements(
         root: File,
@@ -112,7 +126,19 @@ internal class TestImportRecovery(
     }
 
     private fun startInstall(root: File, label: String, missing: CollectionImportError?, onFinished: (Boolean) -> Unit) {
-        notify("Missing dependencies — installing from requirements.txt…")
+        if (!installingIn.compareAndSet(null, root)) {
+            onFinished(false)
+            notify(stillInstallingMessage(label))
+            return
+        }
+        try {
+            notify("Missing dependencies — installing from requirements.txt…")
+        } catch (t: Throwable) {
+            // Not started: give the place back, or every later install would be told to wait.
+            installingIn.compareAndSet(root, null)
+            onFinished(false)
+            throw t
+        }
         val startedAt = nanoTime()
         launch {
             var installed = false
@@ -143,8 +169,16 @@ internal class TestImportRecovery(
                     InstallOutcome.Cancelled -> Unit
                 }
             } finally {
+                // Given back before onFinished releases the module's claim, so a tap that claims it next isn't told to wait.
+                installingIn.compareAndSet(root, null)
                 onFinished(installed)
             }
         }
+    }
+
+    companion object {
+        /** For a failure while another install is running. */
+        fun stillInstallingMessage(label: String): String =
+            "Still installing dependencies. Tap $label again when it says \"Dependencies installed\"."
     }
 }

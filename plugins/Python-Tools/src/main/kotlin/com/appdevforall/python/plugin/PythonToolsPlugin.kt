@@ -37,9 +37,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -91,8 +89,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     @Volatile
     private var pythonSetupFailed = false
 
-    // The in-flight requirements install, set only by compareAndSet so two failures cannot start two pips.
-    private val requirementsInstall = AtomicReference<RequirementsInstall?>(null)
     private var toolbarContainer: WeakReference<ViewGroup>? = null
     private val tooltipBindingScheduled = AtomicBoolean(false)
     private val requirementsSyncedRoot = AtomicReference<String?>(null)
@@ -459,9 +455,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 }
                 // Checked after the stops above, so a tap still ends a server while pip runs. An install for
                 // another project doesn't hold this one back.
-                val install = requirementsInstall.get()
-                if (install?.job?.isActive == true && install.root == root) {
-                    notify(stillInstallingMessage("Run"))
+                if (root != null && testImport.isInstallingIn(root)) {
+                    notify(TestImportRecovery.stillInstallingMessage("Run"))
                     return@launch
                 }
                 val started = try {
@@ -570,18 +565,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         return false
     }
 
-    /** A requirements.txt install running for the project at [root]. */
-    private class RequirementsInstall(val root: File, val job: Job)
-
     /**
      * The collection error when pytest stopped loading a test file or conftest.py because a module is missing, or null
      * otherwise. A failing test that only mentions ImportError doesn't count.
      */
     private fun testCollectionImportFailure(result: CommandResult.Failure): CollectionImportError? =
         TestRecovery.collectionImportError(result.exitCode, result.stdout + "\n" + result.stderr)
-
-    private fun stillInstallingMessage(retryLabel: String): String =
-        "Still installing dependencies. Tap $retryLabel again when it says \"Dependencies installed\"."
 
     /**
      * Whether [module] is installed in [root]'s Python: true or false when the check settled it, null when it timed out
@@ -611,18 +600,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun installRequirements(retryLabel: String, failedRoot: File?) {
         if (commandService == null) return
         val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return
-        if (requirementsInstall.get()?.job?.isActive == true) return notify(stillInstallingMessage(retryLabel))
         testImport.installRequirements(root, retryLabel)
     }
 
-    /**
-     * Runs the requirements.txt install for [TestImportRecovery] and reports how it ended. It is recorded as the
-     * running install for [root], so a Terminal run in that project and another Run install wait for it; pipLock
-     * keeps two installs from writing site-packages at once.
-     */
+    /** Runs the requirements.txt install for [TestImportRecovery] and reports how it ended. */
     private suspend fun installOutcome(root: File): InstallOutcome {
         val cmd = commandService ?: return InstallOutcome.Cancelled
-        requirementsInstall.set(RequirementsInstall(root, currentCoroutineContext().job))
         return when (val result = pipInstallRequirements(cmd, root)) {
             is CommandResult.Success -> InstallOutcome.Success
             is CommandResult.Failure -> {
