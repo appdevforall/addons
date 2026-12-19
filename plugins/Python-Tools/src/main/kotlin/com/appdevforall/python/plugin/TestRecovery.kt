@@ -33,6 +33,20 @@ internal object TestRecovery {
         return rest
     }
 
+    /** Text in pip's stderr when requirements can't be installed together. */
+    private val CONFLICT_SIGNS = listOf("conflicting dependencies", "ResolutionImpossible")
+
+    /**
+     * pip's header, on stdout, above one indented line per requirement in a conflict, up to a blank line. Its stderr
+     * line can name only "-r requirements.txt (line 2)", so these lines are the ones that name the packages.
+     */
+    private const val CONFLICT_CAUSES = "The conflict is caused by:"
+
+    private const val DEPENDS_ON = " depends on "
+
+    /** The end of pip's "Cannot install X and Y" line; without it, both requirements fit a toast more often. */
+    private const val CONFLICT_REASON = " because these package versions have conflicting dependencies."
+
     /** pip's line for a requirement no index or wheel folder has; group 1 is the requirement as written. */
     private val NO_DISTRIBUTION = Regex("No matching distribution found for (\\S+)")
 
@@ -161,6 +175,13 @@ internal object TestRecovery {
         return text.take(max - 1 - tail) + "\u2026" + text.takeLast(tail)
     }
 
+    /** [text] cut to [max] characters at its end, for text whose start says the most. */
+    private fun endCut(text: String, max: Int): String = when {
+        text.length <= max -> text
+        max <= 1 -> "\u2026".take(maxOf(max, 0))
+        else -> text.take(max - 1) + "\u2026"
+    }
+
     /** Splits [budget] characters between two values, giving unused room to the longer one. */
     private fun share(a: String, b: String, budget: Int): Pair<String, String> {
         var ba = budget / 2
@@ -261,8 +282,31 @@ internal object TestRecovery {
         else -> null
     }
 
-    /** What to tell the student when the recovery install failed. */
-    fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String): String {
+    /** pip's first "X 1.0 depends on Y>=2" line under [CONFLICT_CAUSES] in [output], or null. */
+    private fun conflictCause(output: String): String? =
+        output.lines().dropWhile { it.trim() != CONFLICT_CAUSES }.drop(1)
+            .takeWhile { it.isNotBlank() }
+            .map { it.trim() }
+            .firstOrNull { it.contains(DEPENDS_ON) }
+
+    /**
+     * [cause] in at most [max] characters. Each side of "depends on" starts with a package name, so each is cut at its
+     * end, and the required package keeps at least half the room.
+     */
+    private fun fitCause(cause: String, max: Int): String {
+        if (cause.length <= max) return cause
+        val dependent = cause.substringBefore(DEPENDS_ON)
+        val required = cause.substringAfter(DEPENDS_ON)
+        val room = max - DEPENDS_ON.length
+        val forDependent = minOf(dependent.length, room - minOf(required.length, room / 2))
+        return endCut(dependent, forDependent) + DEPENDS_ON + endCut(required, room - forDependent)
+    }
+
+    /**
+     * What to tell the student when the recovery install failed. pip writes its ERROR: lines to [stderr] and the lines
+     * that say why requirements conflict to [stdout]; only those are read from [stdout].
+     */
+    fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String, stdout: String = ""): String {
         val text = (error.orEmpty() + "\n" + stderr)
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         // pip can end a failure with note: and hint: lines that only point back; its ERROR: or error: line says what failed.
@@ -270,15 +314,19 @@ internal object TestRecovery {
             ?: lines.lastOrNull { it.startsWith("error:") }
             ?: lines.lastOrNull { line -> PIP_ASIDES.none { line.startsWith(it) } })
             ?.let(::withoutErrorPrefix)
+            ?.removeSuffix(CONFLICT_REASON)
         val offline = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
         val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
+        val cause = if (CONFLICT_SIGNS.any { text.contains(it) }) conflictCause(stdout + "\n" + text) else null
+        val failed = "Install failed: "
         return when {
             // The label is a button name of at most 20 characters, so this fits without cutting it.
             offline -> "No internet. Connect, then tap $retryLabel again."
             notFound != null ->
                 "Can't find ${ellipsize(notFound, MAX_MESSAGE - "Can't find . Check requirements.txt.".length)}. Check requirements.txt."
+            cause != null -> failed + fitCause(cause, MAX_MESSAGE - failed.length)
             // Not "Dependency install failed: ", which leaves pip's line only 31 characters.
-            detail != null -> "Install failed: ${ellipsize(detail, MAX_MESSAGE - "Install failed: ".length)}"
+            detail != null -> failed + ellipsize(detail, MAX_MESSAGE - failed.length)
             else -> "Dependency install failed (exit $exitCode)."
         }
     }

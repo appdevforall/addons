@@ -62,12 +62,26 @@ class TestImportRecoveryTest {
 
     @Test
     fun finishRunsOnceOnFailure() {
-        installOutcome = InstallOutcome.Failure(1, null, "ERROR: Could not open requirements file")
+        installOutcome = InstallOutcome.Failure(1, null, "ERROR: Could not open requirements file", "")
         val finished = mutableListOf<Boolean>()
         recovery().installRequirements(project(), "Run tests", error()) { finished += it }
         runQueued()
         assertEquals(listOf(false), finished)
         assertEquals("Install failed: Could not open requirements file", messages.last())
+    }
+
+    @Test
+    fun aFailedInstallsStdoutReachesTheMessage() {
+        // pip names the packages in a version conflict only on stdout.
+        installOutcome = InstallOutcome.Failure(
+            1,
+            null,
+            "ERROR: Cannot install -r requirements.txt (line 2) and werkzeug==2.0.0 because these package versions have conflicting dependencies.",
+            "The conflict is caused by:\n    The user requested werkzeug==2.0.0\n    flask 3.1.0 depends on Werkzeug>=3.1\n",
+        )
+        recovery().installRequirements(project(), "Run tests", error()) { }
+        runQueued()
+        assertEquals("Install failed: flask 3.1.0 depends on Werkzeug>=3.1", messages.last())
     }
 
     @Test

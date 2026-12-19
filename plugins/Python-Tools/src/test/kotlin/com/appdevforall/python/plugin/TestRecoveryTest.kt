@@ -333,26 +333,110 @@ class TestRecoveryTest {
         assertFitsAToast("wheel", msg)
     }
 
+    /** pip 25.3's stderr for a version conflict, which names [first] and [second] as requirements.txt gives them. */
+    private fun conflictStderr(first: String, second: String) =
+        "ERROR: Cannot install $first and $second because these package versions have conflicting dependencies.\n" +
+            "ERROR: ResolutionImpossible: for help visit " +
+            "https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts\n"
+
+    /** pip 25.3's stdout for a version conflict, with [causes] as its lines under "The conflict is caused by:". */
+    private fun conflictStdout(vararg causes: String) = (
+        listOf(
+            "Collecting six (from -r requirements.txt (line 1))",
+            "  Downloading six-1.17.0-py2.py3-none-any.whl.metadata (1.7 kB)",
+            "INFO: pip is looking at multiple versions of flask to determine which version is compatible with " +
+                "other requirements. This could take a while.",
+            "",
+            "The conflict is caused by:",
+        ) + causes.map { "    $it" } + listOf(
+            "",
+            "Additionally, some packages in these conflicts have no matching distributions available for your environment:",
+            "    werkzeug",
+            "",
+            "To fix this you could try to:",
+            "1. loosen the range of package versions you've specified",
+            "2. remove package versions to allow pip to attempt to solve the dependency conflict",
+            "",
+        )
+        ).joinToString("\n")
+
     @Test
-    fun aVersionConflictShowsTheConflictNotTheHelpLink() {
-        // The shape of pip's output when two requirements can't be installed together.
-        val stderr = """
-            ERROR: Cannot install flask==2.0.0 and werkzeug==3.0.0 because these package versions have conflicting dependencies.
+    fun aVersionConflictNamesThePackagesFromPipsStdout() {
+        // requirements.txt: six, flask==3.1.0, werkzeug==2.0.0. stderr names flask only as its line in requirements.txt.
+        val msg = TestRecovery.installFailureMessage(
+            1, null, conflictStderr("-r requirements.txt (line 2)", "werkzeug==2.0.0"), "Run tests",
+            conflictStdout("The user requested werkzeug==2.0.0", "flask 3.1.0 depends on Werkzeug>=3.1"),
+        )
+        assertEquals("Install failed: flask 3.1.0 depends on Werkzeug>=3.1", msg)
+    }
 
-            The conflict is caused by:
-                The user requested werkzeug==3.0.0
-                flask 2.0.0 depends on Werkzeug>=2.0
-
-            To fix this you could try to:
-            1. loosen the range of package versions you've specified
-            2. remove package versions to allow pip to attempt to solve the dependency conflict
-
-            ERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/#dealing-with-dependency-conflicts
-        """.trimIndent()
-        val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
-        assertTrue(msg, msg.startsWith("Install failed: Cannot install flask"))
-        assertTrue(msg, msg.endsWith("dependencies."))
+    @Test
+    fun aLongConflictLineIsCutAtTheEndSoBothPackageNamesStay() {
+        // requirements.txt: requests==2.32.3, urllib3==1.20. A middle cut would drop urllib3.
+        val msg = TestRecovery.installFailureMessage(
+            1, null, conflictStderr("-r requirements.txt (line 1)", "urllib3==1.20"), "Run tests",
+            conflictStdout("The user requested urllib3==1.20", "requests 2.32.3 depends on urllib3<3 and >=1.21.1"),
+        )
+        assertEquals("Install failed: requests 2.32.3 depends on urllib3<3 and \u2026", msg)
         assertFitsAToast("conflict", msg)
+    }
+
+    @Test
+    fun aLongDependentPackageLeavesRoomForTheRequiredOne() {
+        val msg = TestRecovery.installFailureMessage(
+            1, null, conflictStderr("-r requirements.txt (line 1)", "werkzeug==2.0.0"), "Run tests",
+            conflictStdout("a-package-with-a-very-long-name-for-a-test 10.20.30 depends on Werkzeug>=3.1"),
+        )
+        assertEquals("Install failed: a-package-with-a\u2026 depends on Werkzeug>=3.1", msg)
+        assertFitsAToast("conflict", msg)
+    }
+
+    @Test
+    fun withSeveralCausesTheFirstDependsOnLineIsShown() {
+        val msg = TestRecovery.installFailureMessage(
+            1, null, conflictStderr("pkg-a==1.0", "pkg-b==2.0"), "Run tests",
+            conflictStdout("pkg-a 1.0 depends on six==1.15.0", "pkg-b 2.0 depends on six==1.16.0"),
+        )
+        assertEquals("Install failed: pkg-a 1.0 depends on six==1.15.0", msg)
+    }
+
+    @Test
+    fun aConflictBetweenTwoPinsShowsBothPins() {
+        // requirements.txt: six==1.15.0, six==1.16.0. pip has no "depends on" line, and its stderr line names both.
+        val msg = TestRecovery.installFailureMessage(
+            1, null, conflictStderr("six==1.15.0", "six==1.16.0"), "Run tests",
+            conflictStdout("The user requested six==1.15.0", "The user requested six==1.16.0"),
+        )
+        assertEquals("Install failed: Cannot install six==1.15.0 and six==1.16.0", msg)
+    }
+
+    @Test
+    fun withoutPipsStdoutAConflictShowsItsErrorLineNotTheHelpLink() {
+        val msg = TestRecovery.installFailureMessage(1, null, conflictStderr("-r requirements.txt (line 2)", "werkzeug==2.0.0"), "Run tests")
+        assertTrue(msg, msg.startsWith("Install failed: Cannot install -r req"))
+        assertTrue(msg, msg.endsWith("werkzeug==2.0.0"))
+        assertFitsAToast("conflict", msg)
+    }
+
+    @Test
+    fun conflictLinesInStderrAreReadToo() {
+        // For a pip, or a host, that puts the whole report in stderr.
+        val msg = TestRecovery.installFailureMessage(
+            1, null,
+            conflictStderr("-r requirements.txt (line 2)", "werkzeug==2.0.0") +
+                conflictStdout("The user requested werkzeug==2.0.0", "flask 3.1.0 depends on Werkzeug>=3.1"),
+            "Run tests",
+        )
+        assertEquals("Install failed: flask 3.1.0 depends on Werkzeug>=3.1", msg)
+    }
+
+    @Test
+    fun conflictLinesInStdoutAreIgnoredWhenStderrReportsNoConflict() {
+        val msg = TestRecovery.installFailureMessage(
+            1, null, "ERROR: Could not open requirements file", "Run tests",
+            conflictStdout("flask 3.1.0 depends on Werkzeug>=3.1"),
+        )
+        assertEquals("Install failed: Could not open requirements file", msg)
     }
 
     @Test
