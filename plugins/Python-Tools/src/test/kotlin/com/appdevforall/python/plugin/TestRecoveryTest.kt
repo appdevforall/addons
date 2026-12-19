@@ -3,7 +3,9 @@ package com.appdevforall.python.plugin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -143,14 +145,14 @@ class TestRecoveryTest {
         assertEquals("build/stepz.py", (missing as TestRecovery.Resolution.MissingPart).path)
     }
 
-    /** What recover() checks before installing: nothing in the project has the top name, and the search could tell. */
+    /** Nothing in the project has the top name, and the search saw the whole project. */
     private fun mayBeAPackage(root: File, module: String, maxEntries: Int = TestRecovery.MAX_ENTRIES): Boolean =
-        TestRecovery.locations(root, module.substringBefore('.'), maxEntries).let { !it.capped && it.matches.isEmpty() }
+        TestRecovery.locations(root, module.substringBefore('.'), maxEntries).let { !it.incomplete && it.matches.isEmpty() }
 
     @Test
     fun theGenericMessageFitsAToast() {
         val msg = TestRecovery.genericMessage("helpers")
-        assertEquals("Can't import helpers. Is it in requirements.txt?", msg)
+        assertEquals("Missing helpers. Check its name or requirements.txt.", msg)
         assertFitsAToast("generic", msg)
     }
 
@@ -170,9 +172,11 @@ class TestRecoveryTest {
             "own" to TestRecovery.ownFileMessage(long, path),
             "ownShort" to TestRecovery.ownFileMessage("app.models", "app/models.py"),
             "missingPart" to TestRecovery.missingPartMessage(long, path),
-            "noRequirements" to TestRecovery.noRequirementsMessage(long),
             "elsewhere" to TestRecovery.elsewhereMessage(long),
             "installed" to TestRecovery.installedButFailingMessage("a_very_long_top_level_package_name_that_goes_on_and_on_and_on.sub"),
+            "templateMain" to TestRecovery.templateFileMessage("main"),
+            "templateApp" to TestRecovery.templateFileMessage("app"),
+            "templateConfig" to TestRecovery.templateFileMessage("config"),
         )
         for ((kind, msg) in messages) assertFitsAToast(kind, msg)
         // The meaning survives: the last part of a long dotted name is kept.
@@ -182,14 +186,15 @@ class TestRecoveryTest {
     @Test
     fun commonPackageNamesAreNotCut() {
         assertEquals("tensorflow is installed but fails to import. See above.", TestRecovery.installedButFailingMessage("tensorflow.keras"))
-        assertEquals("Can't import matplotlib.pyplot. Is it in requirements.txt?", TestRecovery.genericMessage("matplotlib.pyplot"))
+        assertEquals("Missing tensorflow. Check its name or requirements.txt.", TestRecovery.genericMessage("tensorflow"))
+        assertEquals("Missing numpy.linalg. Check its name or requirements.txt.", TestRecovery.genericMessage("numpy.linalg"))
     }
 
     @Test
     fun everyInstallFailureFitsAToastWithTheLongestLabel() {
         val longLine = "Could not install packages due to an OSError: [Errno 28] No space left on device: '/data/data/x/y/z'"
         val cases = mapOf(
-            "offline" to "WARNING: Retrying after connection broken by 'NewConnectionError'\nERROR: No matching distribution found for sympy",
+            "offline" to pipOffline("sympy"),
             "notFound" to "ERROR: No matching distribution found for a-package-name-that-is-far-too-long-to-show==1.2.3",
             "detail" to "ERROR: $longLine",
             "exit" to "",
@@ -207,7 +212,8 @@ class TestRecoveryTest {
         write(root, "app/helpers.py")
         java.nio.file.Files.createSymbolicLink(File(root, "app/loop").toPath(), root.toPath())
         val search = TestRecovery.locations(root, "helpers")
-        assertFalse(search.capped)
+        // Not entered, so not searched: incomplete, though the walk ends.
+        assertTrue(search.incomplete)
         assertEquals(listOf(File(root, "app/helpers.py")), search.matches)
         assertFalse(mayBeAPackage(root, "helpers"))
     }
@@ -216,11 +222,74 @@ class TestRecoveryTest {
     fun aSearchThatHitsTheCapIsUnsure() {
         val root = tmp.newFolder()
         write(root, "main.py", *(1..20).map { "pkg/f$it.py" }.toTypedArray())
-        assertFalse(TestRecovery.locations(root, "yaml", maxEntries = 50).capped)
+        assertFalse(TestRecovery.locations(root, "yaml", maxEntries = 50).incomplete)
         assertTrue(mayBeAPackage(root, "yaml", maxEntries = 50))
-        assertTrue(TestRecovery.locations(root, "yaml", maxEntries = 10).capped)
-        // Unsure: no install, as if a match might exist.
+        assertTrue(TestRecovery.locations(root, "yaml", maxEntries = 10).incomplete)
         assertFalse(mayBeAPackage(root, "yaml", maxEntries = 10))
+    }
+
+    @Test
+    fun aFolderThatCantBeListedMakesTheSearchIncomplete() {
+        val root = tmp.newFolder()
+        write(root, "main.py", "data/a.csv", "locked/helpers.py")
+        val locked = File(root, "locked")
+        assertFalse(TestRecovery.locations(root, "helpers").incomplete)
+        lock(locked)
+        try {
+            val search = TestRecovery.locations(root, "helpers")
+            assertTrue(search.incomplete)
+            assertTrue(search.matches.isEmpty())
+        } finally {
+            locked.setReadable(true)
+        }
+        // An empty folder lists as empty, which isn't a failure.
+        File(root, "empty").mkdir()
+        assertFalse(TestRecovery.locations(root, "helpers").incomplete)
+    }
+
+    @Test
+    fun aFolderTooDeepToEnterMakesTheSearchIncomplete() {
+        val root = tmp.newFolder()
+        val eleven = (1..11).joinToString("/") { "d$it" }
+        write(root, "$eleven/x.txt")
+        // Folders 1 to 11 levels down are searched in full.
+        assertFalse(TestRecovery.locations(root, "helpers").incomplete)
+        write(root, "$eleven/d12/helpers.py")
+        val search = TestRecovery.locations(root, "helpers")
+        assertTrue(search.incomplete)
+        assertTrue(search.matches.isEmpty())
+    }
+
+    /** Makes [dir] unlistable, or skips the test where that can't be done (root can list any folder). */
+    private fun lock(dir: File) {
+        dir.setReadable(false)
+        if (dir.listFiles() != null) {
+            dir.setReadable(true)
+            assumeTrue("can't make a folder unreadable here (running as root?)", false)
+        }
+    }
+
+    @Test
+    fun aMissingPartIsNotReportedWhenAFolderCantBeListed() {
+        val root = tmp.newFolder()
+        write(root, "shop/__init__.py", "locked/notes.txt")
+        val locked = File(root, "locked")
+        assertTrue(TestRecovery.resolve(root, "shop.crat") is TestRecovery.Resolution.MissingPart)
+        lock(locked)
+        try {
+            // locked/ may hold another shop, so which part is missing can't be told.
+            assertNull(TestRecovery.resolve(root, "shop.crat"))
+        } finally {
+            locked.setReadable(true)
+        }
+    }
+
+    @Test
+    fun aStampOfAFileThatCantBeReadIsEmptyNotAnError() {
+        val root = tmp.newFolder()
+        assertEquals("", TestRecovery.requirementsStamp(File(root, "requirements.txt")))
+        File(root, "requirements.txt").mkdir()
+        assertEquals("", TestRecovery.requirementsStamp(File(root, "requirements.txt")))
     }
 
     @Test
@@ -231,30 +300,71 @@ class TestRecoveryTest {
         assertNull(TestRecovery.resolve(root, "shop.crat", maxEntries = 5))
     }
 
+    private fun TestRecovery.InstallTracker.claimed(key: String, stamp: String): TestRecovery.Claim.Claimed =
+        claim(key, stamp) as TestRecovery.Claim.Claimed
+
     @Test
     fun installTrackerRunsOneInstallPerKey() {
         val t = TestRecovery.InstallTracker()
-        assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "1"))
-        assertEquals(TestRecovery.Claim.INSTALLING, t.claim("k", "1"))
-        t.finish("k", "1", installed = true)
-        assertEquals(TestRecovery.Claim.INSTALLED, t.claim("k", "1"))
+        val c = t.claimed("k", "1")
+        assertSame(TestRecovery.Claim.Installing, t.claim("k", "1"))
+        t.finish("k", c, TestRecovery.Outcome.INSTALLED)
+        assertTrue(t.claim("k", "1") is TestRecovery.Claim.Installed)
     }
 
     @Test
     fun installedKeyRetriesWhenRequirementsChange() {
         val t = TestRecovery.InstallTracker()
-        t.claim("k", "1")
-        t.finish("k", "1", installed = true)
-        assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "2"))
-        assertEquals(TestRecovery.Claim.INSTALLING, t.claim("k", "2"))
+        t.finish("k", t.claimed("k", "1"), TestRecovery.Outcome.INSTALLED)
+        t.claimed("k", "2")
+        assertSame(TestRecovery.Claim.Installing, t.claim("k", "2"))
+    }
+
+    @Test
+    fun aTriedKeyStaysUntilRequirementsChange() {
+        val t = TestRecovery.InstallTracker()
+        t.finish("k", t.claimed("k", "1"), TestRecovery.Outcome.TRIED)
+        assertSame(TestRecovery.Claim.Tried, t.claim("k", "1"))
+        assertSame(TestRecovery.Claim.Tried, t.claim("k", "1"))
+        t.claimed("k", "2")
     }
 
     @Test
     fun notInstalledReleasesTheKey() {
         val t = TestRecovery.InstallTracker()
-        t.claim("k", "1")
-        t.finish("k", "1", installed = false)
-        assertEquals(TestRecovery.Claim.CLAIMED, t.claim("k", "1"))
+        t.finish("k", t.claimed("k", "1"), null)
+        t.claimed("k", "1")
+    }
+
+    @Test
+    fun aStaleReleaseLeavesANewerClaim() {
+        val t = TestRecovery.InstallTracker()
+        t.finish("k", t.claimed("k", "A"), TestRecovery.Outcome.INSTALLED)
+        val seen = t.claim("k", "A") as TestRecovery.Claim.Installed
+        // requirements.txt changed and another tap claimed the key while the recheck ran.
+        val newer = t.claimed("k", "B")
+        t.release("k", seen)
+        assertSame(TestRecovery.Claim.Installing, t.claim("k", "B"))
+        t.finish("k", newer, TestRecovery.Outcome.INSTALLED)
+        assertTrue(t.claim("k", "B") is TestRecovery.Claim.Installed)
+        // Equal stamps: a release still drops only the record it was handed.
+        val again = t.claim("k", "B") as TestRecovery.Claim.Installed
+        t.release("k", seen)
+        assertTrue(t.claim("k", "B") is TestRecovery.Claim.Installed)
+        t.release("k", again)
+        t.claimed("k", "B")
+    }
+
+    @Test
+    fun aFinishForAReleasedClaimChangesNothing() {
+        val t = TestRecovery.InstallTracker()
+        val first = t.claimed("k", "1")
+        t.finish("k", first, null)
+        val second = t.claimed("k", "1")
+        t.finish("k", first, TestRecovery.Outcome.INSTALLED)
+        assertSame(TestRecovery.Claim.Installing, t.claim("k", "1"))
+        t.finish("k", second, TestRecovery.Outcome.TRIED)
+        assertSame(TestRecovery.Claim.Tried, t.claim("k", "1"))
     }
 
     @Test
@@ -445,12 +555,84 @@ class TestRecoveryTest {
         assertEquals("Install failed: Killed", msg)
     }
 
+    /** One of pip 25.3's retry warnings; [total] is the retries left, 0 on its last try. */
+    private fun pipRetry(total: Int, cause: String, pkg: String) =
+        "WARNING: Retrying (Retry(total=$total, connect=None, read=None, redirect=None, status=None)) " +
+            "after connection broken by '$cause': /simple/$pkg/\n"
+
+    private fun noConnection() =
+        "NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x79105951ef00>: " +
+            "Failed to establish a new connection: [Errno -2] Name or service not known')"
+
+    private fun readTimeout() =
+        "ReadTimeoutError(\"HTTPSConnectionPool(host='pypi.org', port=443): Read timed out. (read timeout=15)\")"
+
+    /** pip 25.3's stderr with no network: five retries, then it finds no version. */
+    private fun pipOffline(pkg: String) =
+        (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), pkg) } +
+            "ERROR: Could not find a version that satisfies the requirement $pkg (from versions: none)\n" +
+            "ERROR: No matching distribution found for $pkg\n"
+
     @Test
     fun offlineFailureGetsAnOfflineHint() {
-        val stderr = "WARNING: Retrying (Retry(total=4)) after connection broken by 'NewConnectionError(Failed to establish a new connection)'\n" +
-            "ERROR: No matching distribution found for sympy"
-        val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
+        val msg = TestRecovery.installFailureMessage(1, null, pipOffline("sympy"), "Run tests")
         assertEquals("No internet. Connect, then tap Run tests again.", msg)
+    }
+
+    @Test
+    fun aRetryThatWorkedIsNotOffline() {
+        // pip 25.3 after one timed-out request that worked on the retry, for a version that doesn't exist.
+        val stderr = pipRetry(4, readTimeout(), "six") +
+            "ERROR: Could not find a version that satisfies the requirement six==9.9 (from versions: none)\n" +
+            "ERROR: No matching distribution found for six==9.9\n"
+        assertEquals("Can't find six==9.9. Check requirements.txt.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+        val build = pipRetry(4, readTimeout(), "numpy") + pipRetry(3, noConnection(), "numpy") +
+            "ERROR: Failed to build installable wheels for some pyproject.toml based projects (numpy)\n"
+        val msg = TestRecovery.installFailureMessage(1, null, build, "Run tests")
+        assertTrue(msg, msg.startsWith("Install failed: Failed to build") && msg.endsWith("(numpy)"))
+    }
+
+    @Test
+    fun aConnectTimeoutIsOffline() {
+        // Packets dropped: urllib3's text matches no "Connection timed out".
+        val timeout = "ConnectTimeoutError(<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7f00>, " +
+            "'Connection to pypi.org timed out. (connect timeout=15)')"
+        val stderr = (4 downTo 0).joinToString("") { pipRetry(it, timeout, "flask") } +
+            "ERROR: Could not find a version that satisfies the requirement flask (from versions: none)\n" +
+            "ERROR: No matching distribution found for flask\n"
+        assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+    }
+
+    @Test
+    fun aLastRetryThatWorkedForAnotherPackageIsNotOffline() {
+        // flask's page loaded on the last try; the failure is a typo in another requirement.
+        val stderr = (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), "flask") } +
+            "ERROR: Could not find a version that satisfies the requirement reqeusts (from versions: none)\n" +
+            "ERROR: No matching distribution found for reqeusts\n"
+        assertEquals("Can't find reqeusts. Check requirements.txt.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+    }
+
+    @Test
+    fun aLastRetryThatWorkedBeforeAConflictIsNotOffline() {
+        val stderr = (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), "six") } +
+            "ERROR: Cannot install six==1.15.0 and six==1.16.0 because these package versions have conflicting dependencies.\n"
+        val msg = TestRecovery.installFailureMessage(1, null, stderr, "Run tests")
+        assertTrue(msg, msg.startsWith("Install failed: "))
+    }
+
+    @Test
+    fun theIndexNameMatchesPipsSpelling() {
+        // pip's URL for "Flask_SQLAlchemy>=3" is /simple/flask-sqlalchemy/.
+        val stderr = (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), "flask-sqlalchemy") } +
+            "ERROR: No matching distribution found for Flask_SQLAlchemy>=3\n"
+        assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+    }
+
+    @Test
+    fun aNetworkErrorInTheFailingLineIsOffline() {
+        val stderr = "ERROR: Could not install packages due to an OSError: HTTPSConnectionPool(host='files.pythonhosted.org', " +
+            "port=443): Max retries exceeded with url: /packages/x.whl (Caused by ${noConnection()})\n"
+        assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
     }
 
     @Test

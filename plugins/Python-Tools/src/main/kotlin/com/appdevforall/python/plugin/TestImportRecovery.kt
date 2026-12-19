@@ -64,10 +64,10 @@ internal class TestImportRecovery(
 
     /**
      * Acts on a missing module found while collecting tests in [root]. Only two cases name a path: the module's path
-     * exists in the project folder, or a submodule of a package there is missing. A requirements.txt install runs only
-     * when nothing in the project has the module's top name, so it can only be a package. One install runs per project
-     * and module; the key is released when the module still isn't installed, and an installed key is tried again once
-     * requirements.txt changes or the module is gone.
+     * exists in the project folder, or a submodule of a package there is missing. Nothing is installed when something
+     * in the project has the module's top name, or for the templates' `main`, `app` and `config`. One install runs per
+     * project, module and requirements.txt content: a module pip didn't provide isn't installed again until
+     * requirements.txt changes, and an installed one is checked again, and reinstalled if it is gone.
      */
     fun recover(error: CollectionImportError, root: File, label: String) {
         when (val found = TestRecovery.resolve(root, error.module)) {
@@ -79,30 +79,40 @@ internal class TestImportRecovery(
         // Something in the project has the name and may be the student's own, so nothing is installed. Which match is
         // meant can't be told (src/, another test folder, a data folder), so no path is named.
         if (search.matches.isNotEmpty()) return notify(TestRecovery.elsewhereMessage(error.module))
-        // A search that hit its cap can't tell whether the module is the student's, so nothing is installed.
-        if (search.capped) return notify(TestRecovery.genericMessage(error.module))
-        if (!File(root, "requirements.txt").isFile) return notify(TestRecovery.noRequirementsMessage(error.module))
+        if (error.module in TestRecovery.TEMPLATE_MODULES) return notify(TestRecovery.templateFileMessage(error.module))
+        // The module may be the student's own, renamed, so the message names both causes rather than say to add it.
+        if (!File(root, "requirements.txt").isFile) return notify(TestRecovery.genericMessage(error.module))
+        // An incomplete search (a big or deep project, an unreadable folder) can't rule out the student's own module,
+        // but installing requirements.txt doesn't harm it, and the check after the install says when it's still missing.
         claimAndStart(error, root, label, recheck = true)
     }
 
     private fun claimAndStart(error: CollectionImportError, root: File, label: String, recheck: Boolean) {
         val key = "${root.path}:${error.module}"
         val stamp = TestRecovery.requirementsStamp(File(root, "requirements.txt"))
-        when (tracker.claim(key, stamp)) {
-            TestRecovery.Claim.CLAIMED ->
-                startInstall(root, label, error) { installed -> tracker.finish(key, stamp, installed) }
-            TestRecovery.Claim.INSTALLING -> notify("Still installing. Tap $label again when it finishes.")
-            TestRecovery.Claim.INSTALLED ->
+        when (val claim = tracker.claim(key, stamp)) {
+            is TestRecovery.Claim.Claimed ->
+                startInstall(root, label, error) { outcome -> tracker.finish(key, claim, outcome) }
+            TestRecovery.Claim.Installing -> notify(stillInstallingMessage(label))
+            // pip already ran with this requirements.txt and didn't provide it; running pip again wouldn't either.
+            TestRecovery.Claim.Tried -> notify(TestRecovery.genericMessage(error.module))
+            is TestRecovery.Claim.Installed ->
                 if (!recheck) {
                     notify(TestRecovery.installedButFailingMessage(error.module))
                 } else {
                     // Installed earlier: make sure it still is (it may have been uninstalled or the environment reset).
                     launch {
-                        if (probe(root, error.module) == false) {
-                            tracker.finish(key, stamp, false)
-                            claimAndStart(error, root, label, recheck = false)
-                        } else {
-                            notify(TestRecovery.installedButFailingMessage(error.module))
+                        when (probe(root, error.module)) {
+                            true -> notify(TestRecovery.installedButFailingMessage(error.module))
+                            false -> {
+                                tracker.release(key, claim)
+                                claimAndStart(error, root, label, recheck = false)
+                            }
+                            // Can't tell, so don't say it's installed; the record goes, and the next tap installs again.
+                            null -> {
+                                tracker.release(key, claim)
+                                notify("Tap $label again.")
+                            }
                         }
                     }
                 }
@@ -113,16 +123,16 @@ internal class TestImportRecovery(
      * Installs requirements.txt after a failure on a missing module; [label] names the button to tap again. [missing],
      * when known, is checked after a successful install: pip can succeed without installing it. [onFinished] runs
      * exactly once, last, whatever the outcome (even if cancelled before it starts, or not started because another
-     * install is running), with true only when the install succeeded and the module is now installed.
+     * install is running), with the [TestRecovery.Outcome] to keep, or null when the next tap may try again.
      */
     fun installRequirements(
         root: File,
         label: String,
         missing: CollectionImportError? = null,
-        onFinished: (installed: Boolean) -> Unit = {},
+        onFinished: (TestRecovery.Outcome?) -> Unit = {},
     ) {
         if (!File(root, "requirements.txt").exists()) {
-            onFinished(false)
+            onFinished(null)
             // No label: "Run current file failed: ..." would not fit a toast.
             notify("A package is missing, and there is no requirements.txt.")
             return
@@ -130,9 +140,14 @@ internal class TestImportRecovery(
         startInstall(root, label, missing, onFinished)
     }
 
-    private fun startInstall(root: File, label: String, missing: CollectionImportError?, onFinished: (Boolean) -> Unit) {
+    private fun startInstall(
+        root: File,
+        label: String,
+        missing: CollectionImportError?,
+        onFinished: (TestRecovery.Outcome?) -> Unit,
+    ) {
         if (!installingIn.compareAndSet(null, root)) {
-            onFinished(false)
+            onFinished(null)
             notify(stillInstallingMessage(label))
             return
         }
@@ -141,12 +156,12 @@ internal class TestImportRecovery(
         } catch (t: Throwable) {
             // Not started: give the place back, or every later install would be told to wait.
             installingIn.compareAndSet(root, null)
-            onFinished(false)
+            onFinished(null)
             throw t
         }
         val startedAt = nanoTime()
         launch {
-            var installed = false
+            var kept: TestRecovery.Outcome? = null
             try {
                 when (val outcome = install(root)) {
                     is InstallOutcome.Success -> {
@@ -154,17 +169,20 @@ internal class TestImportRecovery(
                         // A tap that passed while pip was unpacking needs no "tap again".
                         val passedMeanwhile = lastPassAt[passKey(label, root)]?.let { it - startedAt > 0 } ?: false
                         when {
-                            found == false && missing != null ->
+                            // Kept, so a later tap says so again without rerunning pip for the same requirements.txt.
+                            found == false && missing != null -> {
+                                kept = TestRecovery.Outcome.TRIED
                                 notify(TestRecovery.genericMessage(missing.module))
-                            // Unsettled check: not recorded as installed, so a later tap can try again.
-                            found == null -> if (!passedMeanwhile) notify("Tap $label again.")
-                            // Only the top-level package was looked up, so a dotted import isn't confirmed.
-                            missing != null && '.' in missing.module -> {
-                                installed = true
+                            }
+                            // The check couldn't tell, or (a dotted name) checked only the top-level package: the next
+                            // run is the check. Kept as tried, so if it fails the same way, pip doesn't run again for
+                            // this requirements.txt, and the failure isn't blamed on an installed package.
+                            found == null || missing != null && '.' in missing.module -> {
+                                kept = TestRecovery.Outcome.TRIED
                                 if (!passedMeanwhile) notify("Tap $label again.")
                             }
                             else -> {
-                                installed = true
+                                kept = TestRecovery.Outcome.INSTALLED
                                 if (!passedMeanwhile) notify("Dependencies installed. Tap $label again.")
                             }
                         }
@@ -176,14 +194,16 @@ internal class TestImportRecovery(
             } finally {
                 // Given back before onFinished releases the module's claim, so a tap that claims it next isn't told to wait.
                 installingIn.compareAndSet(root, null)
-                onFinished(installed)
+                onFinished(kept)
             }
         }
     }
 
     companion object {
-        /** For a failure while another install is running. */
-        fun stillInstallingMessage(label: String): String =
-            "Still installing dependencies. Tap $label again when it says \"Dependencies installed\"."
+        /**
+         * For a tap while an install runs. It doesn't promise "Dependencies installed": a dotted module, a failed or
+         * cancelled install, and a run that passed meanwhile all end without it. Fits a toast with every button name.
+         */
+        fun stillInstallingMessage(label: String): String = "Still installing. Tap $label again when done."
     }
 }

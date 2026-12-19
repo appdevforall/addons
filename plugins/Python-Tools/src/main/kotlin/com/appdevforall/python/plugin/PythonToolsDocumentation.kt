@@ -69,12 +69,14 @@ internal object PythonToolsDocumentation {
                 <code>app/models.py</code>). If that file is there it says so, and if <code>app</code> is there but
                 <code>models.py</code> is missing it names it. When a file or folder with the module's name is
                 elsewhere in the project, such as under <code>src</code> or in another test folder, it asks you to
-                check the module's name and folder, and nothing is installed. Otherwise, without a <code>requirements.txt</code>, it asks you to add
-                the module to one. When the project has a <code>requirements.txt</code>, the dependencies
+                check the module's name and folder, and nothing is installed. If <code>main</code>,
+                <code>app</code> or <code>config</code>, which the templates import, is missing, it asks you to check
+                the file name, and nothing is installed. Otherwise, without a <code>requirements.txt</code>, it asks
+                you to check the module's name or <code>requirements.txt</code>. When the project has a <code>requirements.txt</code>, the dependencies
                 are installed for you (once per module, and again after you edit it) and you are asked to tap Run
                 tests again. If the install fails, the message says why, and that you need an internet connection
-                when that is the cause. If the module is still missing, it asks whether it is in
-                <code>requirements.txt</code>. If
+                when that is the cause. If the module is still missing, it asks you to check its
+                name or <code>requirements.txt</code>. If
                 you tap Run tests while the install is still running, you are asked to wait. For any other
                 missing-module problem, tap
                 <b>Install requirements</b>.</p>

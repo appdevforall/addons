@@ -1,13 +1,16 @@
 package com.appdevforall.python.plugin
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,20 +56,20 @@ class TestImportRecoveryTest {
     @Test
     fun finishRunsOnceOnSuccess() {
         val r = recovery()
-        var finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         r.installRequirements(project(), "Run tests", error()) { finished += it }
         runQueued()
-        assertEquals(listOf(true), finished)
+        assertEquals(listOf(TestRecovery.Outcome.INSTALLED), finished)
         assertTrue("$messages", messages.contains("Dependencies installed. Tap Run tests again."))
     }
 
     @Test
     fun finishRunsOnceOnFailure() {
         installOutcome = InstallOutcome.Failure(1, null, "ERROR: Could not open requirements file", "")
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         recovery().installRequirements(project(), "Run tests", error()) { finished += it }
         runQueued()
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertEquals("Install failed: Could not open requirements file", messages.last())
     }
 
@@ -85,38 +88,41 @@ class TestImportRecoveryTest {
     }
 
     @Test
-    fun finishRunsOnceAndIsNotInstalledWhenTheProbeIsUnsettled() {
+    fun finishRunsOnceAndIsKeptAsTriedWhenTheProbeIsUnsettled() {
         probeResult = null
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         recovery().installRequirements(project(), "Run tests", error()) { finished += it }
         runQueued()
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf(TestRecovery.Outcome.TRIED), finished)
         assertTrue("$messages", messages.contains("Tap Run tests again."))
         assertFalse("$messages", messages.any { it.startsWith("Dependencies installed") })
     }
 
     @Test
     fun finishRunsOnceWhenCancelledDuringTheInstall() {
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         val scope = CoroutineScope(Job())
         lateinit var job: Job
+        val installing = CompletableDeferred<Unit>()
         val r = recovery(
-            install = { awaitCancellation() },
+            install = { installing.complete(Unit); awaitCancellation() },
             launch = { block -> job = scope.launch(start = CoroutineStart.ATOMIC) { block() } },
         )
         val root = project()
         r.installRequirements(root, "Run tests", error()) { finished += it }
         assertTrue(r.isInstallingIn(root))
+        // Cancelled inside the install, not before it starts (the next test covers that).
+        runBlocking { withTimeout(10_000) { installing.await() } }
         job.cancel()
         runBlocking { job.join() }
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertFalse("$messages", messages.any { it.startsWith("Dependencies installed") })
         assertFalse(r.isInstallingIn(root))
     }
 
     @Test
     fun finishRunsOnceWhenTheScopeIsCancelledBeforeTheBodyStarts() {
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         val scope = CoroutineScope(Job().apply { cancel() })
         lateinit var job: Job
         val r = recovery(
@@ -126,7 +132,7 @@ class TestImportRecoveryTest {
         val root = project()
         r.installRequirements(root, "Run tests", error()) { finished += it }
         runBlocking { job.join() }
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertFalse(r.isInstallingIn(root))
     }
 
@@ -136,7 +142,7 @@ class TestImportRecoveryTest {
         val root = project()
         r.recover(error(), root, "Run tests")
         r.recover(error(), root, "Run tests")
-        assertEquals("Still installing. Tap Run tests again when it finishes.", messages.last())
+        assertEquals("Still installing. Tap Run tests again when done.", messages.last())
         runQueued()
         assertEquals(1, installs)
     }
@@ -158,9 +164,9 @@ class TestImportRecoveryTest {
 
     @Test
     fun aRunWithNoRequirementsFileSaysSoInAToast() {
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         recovery().installRequirements(project(requirements = null), "Run current file") { finished += it }
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertEquals("A package is missing, and there is no requirements.txt.", messages.last())
         assertTrue((InstallDiagnostics.TOAST_PREFIX + messages.last()).length <= InstallDiagnostics.MAX_TOAST_LENGTH)
         assertEquals(0, installs)
@@ -170,10 +176,10 @@ class TestImportRecoveryTest {
     fun aRunInstallDuringAnotherIsToldToWait() {
         val r = recovery()
         val root = project()
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         r.installRequirements(root, "Run")
         r.installRequirements(root, "Run") { finished += it }
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertEquals(TestImportRecovery.stillInstallingMessage("Run"), messages.last())
         runQueued()
         assertEquals(1, installs)
@@ -211,25 +217,58 @@ class TestImportRecoveryTest {
 
     @Test
     fun aFailingNoticeGivesThePlaceBack() {
-        val finished = mutableListOf<Boolean>()
+        val finished = mutableListOf<TestRecovery.Outcome?>()
         val r = TestImportRecovery(tracker, { _, _ -> true }, { installs++; InstallOutcome.Success }, {
             if (it.startsWith("Missing dependencies")) throw IllegalStateException("no screen") else messages += it
         }, { queued += it }, { ++clock })
         val root = project()
         assertThrows(IllegalStateException::class.java) { r.installRequirements(root, "Run") { finished += it } }
-        assertEquals(listOf(false), finished)
+        assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertFalse(r.isInstallingIn(root))
         assertEquals(0, installs)
     }
 
     @Test
-    fun theClaimIsReleasedWhenTheModuleIsNotInstalled() {
+    fun aModulePipDidNotProvideIsNotInstalledAgainUntilRequirementsChange() {
         probeResult = false
         val r = recovery()
         val root = project()
         r.recover(error(), root, "Run tests")
         runQueued()
-        assertEquals("Can't import sympy. Is it in requirements.txt?", messages.last())
+        assertEquals("Missing sympy. Check its name or requirements.txt.", messages.last())
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Missing sympy. Check its name or requirements.txt.", messages.last())
+        File(root, "requirements.txt").writeText("sympy\nnumpy\n")
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+    }
+
+    @Test
+    fun anUnsettledCheckDoesNotRunPipOnEveryTap() {
+        // A slow phone: find_spec times out after each install. The next run is the check.
+        probeResult = null
+        val r = recovery()
+        val root = project()
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals("Tap Run tests again.", messages.last())
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Missing sympy. Check its name or requirements.txt.", messages.last())
+    }
+
+    @Test
+    fun aFailedInstallIsTriedAgain() {
+        installOutcome = InstallOutcome.Failure(1, null, "ERROR: No matching distribution found for sympy", "")
+        val r = recovery()
+        val root = project()
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        installOutcome = InstallOutcome.Success
         r.recover(error(), root, "Run tests")
         runQueued()
         assertEquals(2, installs)
@@ -335,25 +374,79 @@ class TestImportRecoveryTest {
     }
 
     @Test
-    fun aRenamedMainInstallsThenGetsTheGenericMessage() {
-        probeResult = false
-        recovery().recover(error("main"), project("flask\n"), "Run tests")
-        runQueued()
-        assertEquals(1, installs)
-        assertEquals("Can't import main. Is it in requirements.txt?", messages.last())
+    fun aRenamedMainSaysToCheckTheFileNameWithoutInstalling() {
+        // The Starter template's test_main.py does `from main import greet`.
+        val root = project("# no packages yet\n")
+        write(root, "greet.py", "test_main.py")
+        assertEquals(listOf("Can't find main.py. Check the file name."), recoverWithoutInstall(root, "main"))
     }
 
     @Test
-    fun noRequirementsFileSaysToAddItAndDoesNotInstall() {
-        assertEquals(listOf("Can't import sympy. Add it to requirements.txt."), recoverWithoutInstall(project(null), "sympy"))
+    fun aMissingAppWithNoRequirementsFileSaysToCheckTheFileName() {
+        assertEquals(listOf("Can't find app.py. Check the file name."), recoverWithoutInstall(project(null), "app"))
     }
 
     @Test
-    fun aProjectTooBigToSearchGetsTheGenericMessageAndNoInstall() {
+    fun aMainUnderSrcGetsTheElsewhereMessage() {
         val root = project()
+        write(root, "src/main.py")
+        assertEquals(listOf("Can't import main. Check its name and folder."), recoverWithoutInstall(root, "main"))
+    }
+
+    @Test
+    fun aRenamedConfigSaysToCheckTheFileNameWithoutInstalling() {
+        // The Flask template's app.py does `app.config.from_object("config")`, so a renamed config.py fails collection.
+        val root = project("flask\n")
+        write(root, "app.py", "settings.py", "test_app.py")
+        assertEquals(listOf("Can't find config.py. Check the file name."), recoverWithoutInstall(root, "config"))
+    }
+
+    @Test
+    fun noRequirementsFileNamesBothCausesAndDoesNotInstall() {
+        // The module may be the student's own, renamed: saying to add it to requirements.txt would fetch an unrelated
+        // package of that name.
+        assertEquals(listOf("Missing sympy. Check its name or requirements.txt."), recoverWithoutInstall(project(null), "sympy"))
+    }
+
+    private fun bigProject(requirements: String?): File {
+        val root = project(requirements)
         val data = File(root, "data").apply { mkdirs() }
         repeat(TestRecovery.MAX_ENTRIES) { File(data, "f$it.csv").createNewFile() }
-        assertEquals(listOf("Can't import sympy. Is it in requirements.txt?"), recoverWithoutInstall(root, "sympy"))
+        return root
+    }
+
+    @Test
+    fun aProjectTooBigToSearchStillInstalls() {
+        val root = bigProject("sympy\n")
+        recovery().recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Dependencies installed. Tap Run tests again.", messages.last())
+    }
+
+    @Test
+    fun aProjectTooBigToSearchWithNoRequirementsFileDoesNotInstall() {
+        assertEquals(listOf("Missing sympy. Check its name or requirements.txt."), recoverWithoutInstall(bigProject(null), "sympy"))
+    }
+
+    @Test
+    fun aFolderThatCantBeListedStillInstalls() {
+        val root = project()
+        write(root, "locked/notes.txt")
+        val locked = File(root, "locked")
+        locked.setReadable(false)
+        if (locked.listFiles() != null) {
+            // Root can list any folder; then there is nothing to test.
+            locked.setReadable(true)
+            org.junit.Assume.assumeTrue("can't make a folder unreadable here (running as root?)", false)
+        }
+        try {
+            recovery().recover(error(), root, "Run tests")
+            runQueued()
+        } finally {
+            locked.setReadable(true)
+        }
+        assertEquals(1, installs)
     }
 
     @Test
@@ -382,6 +475,50 @@ class TestImportRecoveryTest {
     }
 
     @Test
+    fun aRecheckThatCantTellDoesNotSayInstalledAndTheNextTapInstalls() {
+        val r = recovery()
+        val root = project()
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        probeResult = null
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals("Tap Run tests again.", messages.last())
+        assertFalse("$messages", messages.any { it.contains("is installed but") })
+        assertEquals(1, installs)
+        probeResult = true
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+    }
+
+    @Test
+    fun aStaleRecheckLeavesANewerInstallsClaim() {
+        val r = recovery()
+        val root = project()
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        // A tap's recheck is queued; requirements.txt changes and another tap starts an install before it runs.
+        r.recover(error(), root, "Run tests")
+        File(root, "requirements.txt").writeText("sympy\nnumpy\n")
+        r.recover(error(), root, "Run tests")
+        probeResult = false
+        val recheck = queued.removeAt(0)
+        runBlocking { recheck() }
+        // The recheck found the newer claim, so it waits rather than starting a second install, and the claim stays.
+        assertEquals(TestImportRecovery.stillInstallingMessage("Run tests"), messages.last())
+        val stamp = TestRecovery.requirementsStamp(File(root, "requirements.txt"))
+        assertSame(TestRecovery.Claim.Installing, tracker.claim("${root.path}:sympy", stamp))
+        probeResult = true
+        runQueued()
+        assertEquals(2, installs)
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+        assertEquals("sympy is installed but fails to import. See above.", messages.last())
+    }
+
+    @Test
     fun editingRequirementsInstallsAgain() {
         val r = recovery()
         val root = project()
@@ -400,5 +537,29 @@ class TestImportRecoveryTest {
         runQueued()
         assertEquals("Tap Run tests again.", messages.last())
         assertFalse("$messages", messages.any { it.startsWith("Dependencies installed") })
+    }
+
+    @Test
+    fun aDottedImportThatStillFailsNamesTheWholeModuleWithoutInstallingAgain() {
+        // flask.ext is gone from Flask, but find_spec("flask") is True.
+        val r = recovery()
+        val root = project("flask\n")
+        r.recover(error("flask.ext"), root, "Run tests")
+        runQueued()
+        r.recover(error("flask.ext"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Missing flask.ext. Check its name or requirements.txt.", messages.last())
+        assertFalse("$messages", messages.any { it.contains("is installed but") })
+    }
+
+    @Test
+    fun everyWaitMessageFitsAToast() {
+        // Run's own check passes "Run"; Run app, Run current file and Run tests pass their names. Install requirements
+        // runs its own install and is never told to wait here.
+        for (label in listOf("Run", "Run app", "Run current file", "Run tests")) {
+            val toast = InstallDiagnostics.TOAST_PREFIX + TestImportRecovery.stillInstallingMessage(label)
+            assertTrue("${toast.length}: $toast", toast.length <= InstallDiagnostics.MAX_TOAST_LENGTH)
+        }
     }
 }

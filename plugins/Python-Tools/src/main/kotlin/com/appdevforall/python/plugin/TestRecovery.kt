@@ -59,9 +59,22 @@ internal object TestRecovery {
         "Connection aborted",
         "NewConnectionError",
         "ReadTimeoutError",
+        // Dropped packets: "Connection to pypi.org timed out. (connect timeout=15)".
+        "ConnectTimeoutError",
+        // A Wi-Fi sign-in page answers in place of the server.
+        "SSLError",
         "Name or service not known",
         "ProxyError",
     )
+
+    /** In pip's "WARNING: Retrying (Retry(total=0, ...)) after connection broken by ..." line, logged before its last try. */
+    private const val LAST_RETRY = "Retry(total=0,"
+
+    private fun isOffline(text: String): Boolean = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
+
+    /** A requirement's project name as pip puts it in an index URL: lower case, each run of `-`, `_` or `.` as `-`. */
+    private fun indexName(requirement: String): String =
+        Regex("^[A-Za-z0-9][A-Za-z0-9._-]*").find(requirement)?.value.orEmpty().lowercase().replace(Regex("[-_.]+"), "-")
 
     fun isPlainModuleName(module: String): Boolean = MODULE_NAME.matches(module)
 
@@ -91,7 +104,8 @@ internal object TestRecovery {
      * Walks the dotted [module] from the project folder through regular packages (folders with `__init__.py`). Returns
      * null when unsure: the top name isn't in the project folder, a folder has no `__init__.py` (namespace packages can
      * merge with other folders), a part is a `.py` file, or a part is missing while the top name also exists elsewhere
-     * (for example under `src/`, which a pytest `pythonpath` setting can put first).
+     * (for example under `src/`, which a pytest `pythonpath` setting can put first). Names must match exactly, as
+     * Python's do: Android's shared storage finds `Utils.py` when only `utils.py` exists.
      */
     fun resolve(root: File, module: String, maxEntries: Int = MAX_ENTRIES): Resolution? {
         val parts = module.split('.')
@@ -99,18 +113,19 @@ internal object TestRecovery {
         var rel = ""
         for ((i, part) in parts.withIndex()) {
             val folder = File(dir, part)
-            val isPackage = File(folder, "__init__.py").isFile
+            val names = dir.list()?.toSet().orEmpty()
+            val isPackage = part in names && File(folder, "__init__.py").isFile
             val last = i == parts.lastIndex
             when {
                 // A package wins over a module of the same name, as in Python.
                 isPackage && last -> return Resolution.Own("$rel$part/")
-                last && File(dir, "$part.py").isFile -> return Resolution.Own("$rel$part.py")
+                last && "$part.py" in names && File(dir, "$part.py").isFile -> return Resolution.Own("$rel$part.py")
                 isPackage -> {
                     dir = folder
                     rel = "$rel$part/"
                 }
                 i > 0 && !folder.exists() && !File(dir, "$part.py").exists() &&
-                    locations(root, parts.first(), maxEntries).let { !it.capped && it.matches == listOf(File(root, parts.first())) } ->
+                    locations(root, parts.first(), maxEntries).let { !it.incomplete && it.matches == listOf(File(root, parts.first())) } ->
                     return Resolution.MissingPart("$rel$part.py")
                 else -> return null
             }
@@ -124,25 +139,35 @@ internal object TestRecovery {
     private fun skipped(dir: File): Boolean =
         dir.name in SKIPPED_DIRS || dir.name.startsWith(".") || dir.name.endsWith(".egg") || File(dir, "pyvenv.cfg").exists()
 
-    /** What [locations] found. [capped] means the walk stopped early, so [matches] may be incomplete. */
-    class Search(val matches: List<File>, val capped: Boolean)
+    /**
+     * What [locations] found. [incomplete] means part of the project wasn't searched (the entry cap, a folder that
+     * couldn't be listed, or one deeper than [MAX_DEPTH]), so [matches] may be missing some.
+     */
+    class Search(val matches: List<File>, val incomplete: Boolean)
 
     /**
      * Every `<name>.py` file and `<name>` folder in the project, at most [MAX_DEPTH] levels down, outside virtual
      * environments and build folders; such a folder is itself a match only when it holds `__init__.py`. Symlinked
      * folders are not entered, so a link to an ancestor can't loop. After [maxEntries] entries are visited the walk
-     * stops and the result is marked [Search.capped].
+     * stops. The result is marked [Search.incomplete] when the walk stopped, or a folder it would enter couldn't be
+     * listed, was too deep, or was a link.
      */
     fun locations(root: File, name: String, maxEntries: Int = MAX_ENTRIES): Search {
         val found = mutableListOf<File>()
         var visited = 0
+        var incomplete = false
         val pending = ArrayDeque<Pair<File, Int>>()
         pending.addLast(root to 0)
         while (pending.isNotEmpty()) {
             val (dir, depth) = pending.removeLast()
-            val children = dir.listFiles()?.sortedBy { it.name } ?: continue
-            for (child in children) {
-                if (++visited > maxEntries) return Search(found, capped = true)
+            // null when the folder can't be read, which isn't the same as an empty one.
+            val listed = dir.listFiles()
+            if (listed == null) {
+                incomplete = true
+                continue
+            }
+            for (child in listed.sortedBy { it.name }) {
+                if (++visited > maxEntries) return Search(found, incomplete = true)
                 val isDir = child.isDirectory
                 // A skipped folder matches only as a regular package: build/ holding output isn't the student's code, but
                 // build/ with an __init__.py is, and resolve() needs it found to say which part is missing.
@@ -151,12 +176,14 @@ internal object TestRecovery {
                 ) {
                     found += child
                 }
-                if (isDir && depth + 1 < MAX_DEPTH && !java.nio.file.Files.isSymbolicLink(child.toPath()) && !skipped(child)) {
-                    pending.addLast(child to depth + 1)
+                if (isDir && !skipped(child)) {
+                    // A linked folder isn't entered (a link to an ancestor would loop), so it wasn't searched either.
+                    val link = java.nio.file.Files.isSymbolicLink(child.toPath())
+                    if (!link && depth + 1 < MAX_DEPTH) pending.addLast(child to depth + 1) else incomplete = true
                 }
             }
         }
-        return Search(found, capped = false)
+        return Search(found, incomplete)
     }
 
     private const val MAX_DEPTH = 12
@@ -203,9 +230,25 @@ internal object TestRecovery {
         return "Can't import $m: $p is missing."
     }
 
-    /** When the project search hit its cap, and when the requirements.txt install didn't provide the module. */
+    /**
+     * When no file or folder in the project has the module's name and installing requirements.txt can't help: there is
+     * none, or its install didn't provide the module. Both causes are named, because a module the student renamed
+     * looks the same as a package missing from requirements.txt, and a line in requirements.txt for the student's own
+     * module would fetch an unrelated package of that name.
+     */
     fun genericMessage(module: String): String =
-        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Is it in requirements.txt?".length)}. Is it in requirements.txt?"
+        "Missing ${ellipsize(module, MAX_MESSAGE - "Missing . Check its name or requirements.txt.".length)}. Check its name or requirements.txt."
+
+    /**
+     * The modules the Starter and Flask templates import: their tests do `from main import greet` and
+     * `from app import app`, and the Flask `app.py` does `app.config.from_object("config")` when it loads. When the
+     * project has no such file, the student renamed or moved it: pip can't bring it back, and a line for it in
+     * requirements.txt would fetch an unrelated package of that name.
+     */
+    val TEMPLATE_MODULES = setOf("main", "app", "config")
+
+    /** When a module in [TEMPLATE_MODULES] is missing; short names, so it fits. requirements.txt isn't mentioned. */
+    fun templateFileMessage(module: String): String = "Can't find $module.py. Check the file name."
 
     /**
      * When a file or folder elsewhere in the project has the module's top name: under `src/`, in another test folder, a
@@ -213,10 +256,6 @@ internal object TestRecovery {
      */
     fun elsewhereMessage(module: String): String =
         "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Check its name and folder.".length)}. Check its name and folder."
-
-    /** When nothing in the project has the module's name and there is no requirements.txt to install it from. */
-    fun noRequirementsMessage(module: String): String =
-        "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Add it to requirements.txt.".length)}. Add it to requirements.txt."
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =
@@ -234,39 +273,83 @@ internal object TestRecovery {
             "else echo 'No tests yet. Add a file named test_<name>.py with functions " +
             "named test_<name>, then tap Run tests again.'; fi"
 
-    /** What a tap on a test failure should do for one module, tracked so one install runs per module and requirements.txt state. */
-    enum class Claim { CLAIMED, INSTALLING, INSTALLED }
+    /** What a tracked key holds. */
+    enum class Kind { INSTALLING, INSTALLED, TRIED }
 
     /**
-     * One entry per "project:module" key: installing, or installed as of one requirements.txt [stamp]. A key is claimed
-     * with one atomic put, and finished in one step, so no second install starts and no tap is told the wrong thing.
-     * An installed key is claimed again when requirements.txt has changed since.
+     * How a recovery install ended, to be kept for its requirements.txt: [INSTALLED] when the module was found after
+     * it, [TRIED] when pip succeeded but the module wasn't found or couldn't be confirmed (the check couldn't tell, or
+     * the name is dotted). Null when the install failed, was cancelled or refused: the next tap may try again.
+     */
+    enum class Outcome { INSTALLED, TRIED }
+
+    /**
+     * One key's state as of one requirements.txt [stamp]. Records are compared by identity, so a finish or a release
+     * changes only the record it was handed, never a newer one.
+     */
+    class Record internal constructor(internal val kind: Kind, internal val stamp: String)
+
+    /** What a tap on a test failure should do for one module, tracked so one install runs per module and requirements.txt content. */
+    sealed class Claim {
+        /** This tap holds the key: it installs, then ends the claim with [InstallTracker.finish]. */
+        class Claimed internal constructor(internal val record: Record) : Claim()
+
+        /** Another tap's install for this module is running. */
+        object Installing : Claim()
+
+        /** pip installed this requirements.txt and the module was found then; [InstallTracker.release] drops just this record. */
+        class Installed internal constructor(internal val record: Record) : Claim()
+
+        /** pip installed this requirements.txt but the module wasn't found or couldn't be confirmed. */
+        object Tried : Claim()
+    }
+
+    /**
+     * One record per "project:module" key: installing, installed, or tried, as of one requirements.txt stamp. A key is
+     * claimed with one atomic put; a record for older content is replaced unless its install is still running. So no
+     * second install starts, pip runs once per module and requirements.txt content, and no tap is told the wrong thing.
      */
     class InstallTracker {
-        private class State(val installing: Boolean, val stamp: String)
-
-        private val states = java.util.concurrent.ConcurrentHashMap<String, State>()
+        private val records = java.util.concurrent.ConcurrentHashMap<String, Record>()
 
         fun claim(key: String, stamp: String): Claim {
-            val mine = State(true, stamp)
-            val prev = states.putIfAbsent(key, mine) ?: return Claim.CLAIMED
-            if (prev.installing) return Claim.INSTALLING
-            return if (prev.stamp != stamp && states.replace(key, prev, mine)) Claim.CLAIMED else Claim.INSTALLED
+            val mine = Record(Kind.INSTALLING, stamp)
+            while (true) {
+                val prev = records.putIfAbsent(key, mine) ?: return Claim.Claimed(mine)
+                when {
+                    prev.kind == Kind.INSTALLING -> return Claim.Installing
+                    // requirements.txt changed since; if another tap replaced the record first, look again.
+                    prev.stamp != stamp -> if (records.replace(key, prev, mine)) return Claim.Claimed(mine)
+                    prev.kind == Kind.INSTALLED -> return Claim.Installed(prev)
+                    else -> return Claim.Tried
+                }
+            }
         }
 
-        /** Ends a claim: installed keeps the key until requirements.txt changes; otherwise the key is released for a retry. */
-        fun finish(key: String, stamp: String, installed: Boolean) {
-            if (installed) states[key] = State(false, stamp) else states.remove(key)
+        /** Ends [claim]: [outcome] is kept until requirements.txt changes; null releases the key for a retry. */
+        fun finish(key: String, claim: Claim.Claimed, outcome: Outcome?) {
+            val mine = claim.record
+            when (outcome) {
+                null -> records.remove(key, mine)
+                Outcome.INSTALLED -> records.replace(key, mine, Record(Kind.INSTALLED, mine.stamp))
+                Outcome.TRIED -> records.replace(key, mine, Record(Kind.TRIED, mine.stamp))
+            }
+        }
+
+        /** Drops the installed record a recheck found, unless the key holds a newer one by now. */
+        fun release(key: String, installed: Claim.Installed) {
+            records.remove(key, installed.record)
         }
     }
 
-    /** A content hash of requirements.txt, so an edit that keeps the size and time still counts; empty when there is none. */
+    /**
+     * A content hash of requirements.txt, so an edit that keeps the size and time still counts; empty when there is
+     * none, or it can't be read (deleted after the check, say): this runs in coroutines that must not throw.
+     */
     fun requirementsStamp(file: File): String =
-        if (file.isFile) {
+        runCatching {
             java.security.MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-        } else {
-            ""
-        }
+        }.getOrDefault("")
 
     /** Shell command that exits 0 when [module]'s top-level package is installed and [PROBE_NOT_FOUND] when it is not. Never imports it. */
     fun moduleCheckScript(root: File, module: String, singleQuote: (String) -> String): String {
@@ -315,8 +398,12 @@ internal object TestRecovery {
             ?: lines.lastOrNull { line -> PIP_ASIDES.none { line.startsWith(it) } })
             ?.let(::withoutErrorPrefix)
             ?.removeSuffix(CONFLICT_REASON)
-        val offline = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
         val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
+        // pip retries a broken connection (5 times by default) with a WARNING each time, "total=0" before the last try.
+        // A retry that then worked isn't being offline, so it counts only for the index page of the requirement pip
+        // then couldn't find. A network error in the host's error or in the line that says what failed counts too.
+        val offline = isOffline(error.orEmpty()) || detail?.let(::isOffline) == true ||
+            notFound != null && lines.any { it.contains(LAST_RETRY) && isOffline(it) && it.endsWith("/${indexName(notFound)}/") }
         val cause = if (CONFLICT_SIGNS.any { text.contains(it) }) conflictCause(stdout + "\n" + text) else null
         val failed = "Install failed: "
         return when {
