@@ -1,7 +1,7 @@
 package com.appdevforall.sketchtoui.plugin
 
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import java.io.File
 
 class GeneratedStringsWriter(

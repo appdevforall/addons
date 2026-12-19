@@ -1,14 +1,14 @@
 package org.appdevforall.rainbowbrackets
 
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DecorationSpan
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.EditorDecorationProvider
-import com.itsaky.androidide.plugins.extensions.FileOpenExtension
-import com.itsaky.androidide.plugins.extensions.FileTabMenuItem
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DecorationSpan
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.EditorDecorationProvider
+import org.appdevforall.codeonthego.plugins.extensions.FileOpenExtension
+import org.appdevforall.codeonthego.plugins.extensions.FileTabMenuItem
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 import java.io.File
 import java.util.TreeMap
 
