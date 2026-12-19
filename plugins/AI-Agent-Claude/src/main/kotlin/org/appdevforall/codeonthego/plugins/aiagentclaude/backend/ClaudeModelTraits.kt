@@ -57,10 +57,16 @@ internal object ClaudeModelTraits {
         "claude-mythos-5",
         "claude-opus-5",
         "claude-sonnet-5",
+        // Haiku 5.5 thinks before about half of 64-token inline suggestions, and the thinking
+        // used up the whole budget (ADFA-7286).
+        "claude-haiku-5",
     )
 
-    /** Models that take `output_config.effort`; it arrived with Opus 4.5. */
-    private val EFFORT_PREFIXES = ADAPTIVE_THINKING_PREFIXES + "claude-opus-4-5"
+    /**
+     * Models that take `output_config.effort`; it arrived with Opus 4.5. The models API lists it
+     * for Haiku 5.5 too, which the catalog only tells a backend that has fetched it.
+     */
+    private val EFFORT_PREFIXES = ADAPTIVE_THINKING_PREFIXES + "claude-opus-4-5" + "claude-haiku-5"
 
     /**
      * Models whose output cap is below [MAX_OUTPUT_CEILING]: Opus 4 and 4.1, by alias and by dated

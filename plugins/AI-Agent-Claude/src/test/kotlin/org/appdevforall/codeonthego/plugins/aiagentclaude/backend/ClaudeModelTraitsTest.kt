@@ -33,6 +33,7 @@ class ClaudeModelTraitsTest {
         listOf(
             "claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-1",
             "claude-opus-4-8", "claude-sonnet-4-6", "claude-opus-4-5", "claude-opus-4-5-20251101",
+            "claude-haiku-5-5",
         ).forEach { assertTrue("$it takes effort", ClaudeModelTraits.supportsEffort(it)) }
     }
 
@@ -73,6 +74,7 @@ class ClaudeModelTraitsTest {
     fun givenTheModelsThatAlwaysThink_whenAsked_thenOnlyThe5xLineSaysSo() {
         assertTrue(ClaudeModelTraits.thinksByDefault("claude-opus-5-5"))
         assertTrue(ClaudeModelTraits.thinksByDefault("claude-sonnet-5"))
+        assertTrue(ClaudeModelTraits.thinksByDefault("claude-haiku-5-5"))
         assertFalse(ClaudeModelTraits.thinksByDefault("claude-opus-4-8"))
         assertFalse(ClaudeModelTraits.thinksByDefault("claude-haiku-4-5"))
     }
