@@ -8,7 +8,7 @@ import android.view.animation.AnimationUtils
 import androidx.core.view.ViewCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.RecyclerView
-import com.itsaky.androidide.utils.setupGestureHandling
+import org.appdevforall.codeonthego.utils.setupGestureHandling
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorDocs
 import org.appdevforall.codeonthego.layouteditor.R
 import org.appdevforall.codeonthego.layouteditor.databinding.LayoutPaletteItemBinding

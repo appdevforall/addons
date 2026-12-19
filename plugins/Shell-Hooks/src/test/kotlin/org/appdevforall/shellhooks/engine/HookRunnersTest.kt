@@ -1,6 +1,6 @@
 package org.appdevforall.shellhooks.engine
 
-import com.itsaky.androidide.plugins.extensions.CommandResult
+import org.appdevforall.codeonthego.plugins.extensions.CommandResult
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope

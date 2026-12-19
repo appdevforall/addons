@@ -1,6 +1,6 @@
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {
@@ -8,15 +8,15 @@ pluginBuilder {
 }
 
 android {
-    namespace = "com.itsaky.androidide.plugins.aicodesuggestions"
+    namespace = "org.appdevforall.codeonthego.plugins.aicodesuggestions"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.itsaky.androidide.plugins.aicodesuggestions"
+        applicationId = "org.appdevforall.codeonthego.plugins.aicodesuggestions"
         minSdk = 33
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.1.2"
+        versionCode = 5
+        versionName = "2.0.2"
     }
 
     buildTypes {

@@ -30,7 +30,7 @@
              IdeEditorService.addFileSaveListener first ship there. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.48" />
+            android:value="26.51" />
 
         <meta-data
             android:name="plugin.max_ide_version"
