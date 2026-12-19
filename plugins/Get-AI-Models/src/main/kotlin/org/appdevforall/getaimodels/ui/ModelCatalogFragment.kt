@@ -14,8 +14,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeTooltipService
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 import kotlinx.coroutines.launch
 import org.appdevforall.getaimodels.GetAiModelsPlugin
 import org.appdevforall.getaimodels.GetAiModelsRuntime
