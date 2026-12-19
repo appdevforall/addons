@@ -63,12 +63,20 @@ internal object PythonToolsDocumentation {
             detail = """
                 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not
                 installed yet it is fetched with pip before the tests start, which needs an internet
-                connection. When the project has no tests yet, it says so instead of failing. If
-                pytest cannot even load a test file because a module is missing, and the project has a
-                <code>requirements.txt</code>, the dependencies are installed for you and you are
-                asked to tap Run tests again. If the module is still missing, you are told to check the name of
-                your own file or add the package to <code>requirements.txt</code>. If you tap Run tests
-                while the install is still running, you are asked to wait. For any other missing-module problem, tap
+                connection. When the project has no tests yet, it says so instead of failing, and when a test
+                file has no test functions it says that. If pytest cannot load a test file or <code>conftest.py</code>
+                because a module is missing, Run tests looks in your project folder (<code>app.models</code> is
+                <code>app/models.py</code>). If that file is there it says so, and if <code>app</code> is there but
+                <code>models.py</code> is missing it names it. When a file or folder with the module's name is
+                elsewhere in the project, such as under <code>src</code> or in another test folder, it asks you to
+                check the module's name and folder, and nothing is installed. Otherwise, without a <code>requirements.txt</code>, it asks you to add
+                the module to one. When the project has a <code>requirements.txt</code>, the dependencies
+                are installed for you (once per module, and again after you edit it) and you are asked to tap Run
+                tests again. If the install fails, the message says why, and that you need an internet connection
+                when that is the cause. If the module is still missing, it asks whether it is in
+                <code>requirements.txt</code>. If
+                you tap Run tests while the install is still running, you are asked to wait. For any other
+                missing-module problem, tap
                 <b>Install requirements</b>.</p>
                 <p>Results stream into <b>Build Output</b>. The run is stopped after 10 minutes.</p>
             """.trimIndent(),
