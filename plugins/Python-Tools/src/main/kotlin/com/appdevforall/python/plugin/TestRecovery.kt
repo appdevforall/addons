@@ -70,6 +70,9 @@ internal object TestRecovery {
     /** In pip's "WARNING: Retrying (Retry(total=0, ...)) after connection broken by ..." line, logged before its last try. */
     private const val LAST_RETRY = "Retry(total=0,"
 
+    /** pip's "Could not find a version that satisfies the requirement X (from versions: none)" when no index page loaded. */
+    private const val NO_VERSIONS = "(from versions: none)"
+
     private fun isOffline(text: String): Boolean = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
 
     /** A requirement's project name as pip puts it in an index URL: lower case, each run of `-`, `_` or `.` as `-`. */
@@ -114,7 +117,7 @@ internal object TestRecovery {
         for ((i, part) in parts.withIndex()) {
             val folder = File(dir, part)
             val names = dir.list()?.toSet().orEmpty()
-            val isPackage = part in names && File(folder, "__init__.py").isFile
+            val isPackage = part in names && isRegularPackage(folder)
             val last = i == parts.lastIndex
             when {
                 // A package wins over a module of the same name, as in Python.
@@ -132,6 +135,10 @@ internal object TestRecovery {
         }
         return null
     }
+
+    /** [dir] holds `__init__.py` spelled exactly, as Python needs; Android's shared storage also finds `__INIT__.py`. */
+    private fun isRegularPackage(dir: File): Boolean =
+        dir.list()?.contains("__init__.py") == true && File(dir, "__init__.py").isFile
 
     /** Folders pytest and Python tooling never hold the student's own modules in; a venv holds every installed package. */
     private val SKIPPED_DIRS = setOf("venv", ".venv", "build", "dist", "node_modules", "__pycache__", "site-packages", "CVS")
@@ -172,7 +179,7 @@ internal object TestRecovery {
                 // A skipped folder matches only as a regular package: build/ holding output isn't the student's code, but
                 // build/ with an __init__.py is, and resolve() needs it found to say which part is missing.
                 if (child.name == "$name.py" && child.isFile ||
-                    child.name == name && isDir && (!skipped(child) || File(child, "__init__.py").isFile)
+                    child.name == name && isDir && (!skipped(child) || isRegularPackage(child))
                 ) {
                     found += child
                 }
@@ -401,9 +408,11 @@ internal object TestRecovery {
         val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
         // pip retries a broken connection (5 times by default) with a WARNING each time, "total=0" before the last try.
         // A retry that then worked isn't being offline, so it counts only for the index page of the requirement pip
-        // then couldn't find. A network error in the host's error or in the line that says what failed counts too.
+        // then couldn't find, and only if pip found no versions: when the last try loads the page, pip lists them
+        // ("from versions: 1.16.0, 1.17.0"). A network error in the host's error or in the line that says what failed counts too.
         val offline = isOffline(error.orEmpty()) || detail?.let(::isOffline) == true ||
-            notFound != null && lines.any { it.contains(LAST_RETRY) && isOffline(it) && it.endsWith("/${indexName(notFound)}/") }
+            notFound != null && NO_VERSIONS in text &&
+            lines.any { it.contains(LAST_RETRY) && isOffline(it) && it.endsWith("/${indexName(notFound)}/") }
         val cause = if (CONFLICT_SIGNS.any { text.contains(it) }) conflictCause(stdout + "\n" + text) else null
         val failed = "Install failed: "
         return when {

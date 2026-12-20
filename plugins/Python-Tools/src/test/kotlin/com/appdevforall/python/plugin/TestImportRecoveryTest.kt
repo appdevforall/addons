@@ -247,6 +247,28 @@ class TestImportRecoveryTest {
     }
 
     @Test
+    fun anEditDuringTheInstallIsNotKeptForTheOldRequirements() {
+        // pip may have read the edited file, so changing it back runs pip again rather than say it already tried.
+        probeResult = false
+        val root = project()
+        val r = recovery(install = {
+            if (++installs == 1) File(root, "requirements.txt").writeText("numpy\n")
+            installOutcome
+        })
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals("Missing sympy. Check its name or requirements.txt.", messages.last())
+        File(root, "requirements.txt").writeText("sympy\n")
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+        // Unchanged during the second install, so its outcome is kept: a third tap doesn't run pip.
+        r.recover(error(), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+    }
+
+    @Test
     fun anUnsettledCheckDoesNotRunPipOnEveryTap() {
         // A slow phone: find_spec times out after each install. The next run is the check.
         probeResult = null

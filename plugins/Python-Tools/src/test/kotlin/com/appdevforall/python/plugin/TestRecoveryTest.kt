@@ -347,11 +347,14 @@ class TestRecoveryTest {
         assertSame(TestRecovery.Claim.Installing, t.claim("k", "B"))
         t.finish("k", newer, TestRecovery.Outcome.INSTALLED)
         assertTrue(t.claim("k", "B") is TestRecovery.Claim.Installed)
-        // Equal stamps: a release still drops only the record it was handed.
-        val again = t.claim("k", "B") as TestRecovery.Claim.Installed
-        t.release("k", seen)
-        assertTrue(t.claim("k", "B") is TestRecovery.Claim.Installed)
-        t.release("k", again)
+        // Equal stamps: B installed again after a release. Releasing the first record leaves the second.
+        val first = t.claim("k", "B") as TestRecovery.Claim.Installed
+        t.release("k", first)
+        t.finish("k", t.claimed("k", "B"), TestRecovery.Outcome.INSTALLED)
+        t.release("k", first)
+        val second = t.claim("k", "B")
+        assertTrue(second is TestRecovery.Claim.Installed)
+        t.release("k", second as TestRecovery.Claim.Installed)
         t.claimed("k", "B")
     }
 
@@ -579,11 +582,17 @@ class TestRecoveryTest {
         assertEquals("No internet. Connect, then tap Run tests again.", msg)
     }
 
+    /** pip's line when six's index page loaded but has no version 9.9 (pip 25.1.1 lists every version it found). */
+    private val sixHasNoVersion99 =
+        "ERROR: Could not find a version that satisfies the requirement six==9.9 (from versions: " +
+            "0.9.0, 0.9.1, 0.9.2, 1.0b1, 1.0.0, 1.1.0, 1.2.0, 1.3.0, 1.4.0, 1.4.1, 1.5.0, 1.5.1, 1.5.2, 1.6.0, " +
+            "1.6.1, 1.7.0, 1.7.1, 1.7.2, 1.7.3, 1.8.0, 1.9.0, 1.10.0, 1.11.0, 1.12.0, 1.13.0, 1.14.0, 1.15.0, " +
+            "1.16.0, 1.17.0)\n"
+
     @Test
     fun aRetryThatWorkedIsNotOffline() {
         // pip 25.3 after one timed-out request that worked on the retry, for a version that doesn't exist.
-        val stderr = pipRetry(4, readTimeout(), "six") +
-            "ERROR: Could not find a version that satisfies the requirement six==9.9 (from versions: none)\n" +
+        val stderr = pipRetry(4, readTimeout(), "six") + sixHasNoVersion99 +
             "ERROR: No matching distribution found for six==9.9\n"
         assertEquals("Can't find six==9.9. Check requirements.txt.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
         val build = pipRetry(4, readTimeout(), "numpy") + pipRetry(3, noConnection(), "numpy") +
@@ -613,6 +622,14 @@ class TestRecoveryTest {
     }
 
     @Test
+    fun aLastRetryThatLoadedThePageIsNotOffline() {
+        // Four retries failed and the last try loaded six's page: pip lists its versions, so it wasn't offline.
+        val stderr = (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), "six") } + sixHasNoVersion99 +
+            "ERROR: No matching distribution found for six==9.9\n"
+        assertEquals("Can't find six==9.9. Check requirements.txt.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+    }
+
+    @Test
     fun aLastRetryThatWorkedBeforeAConflictIsNotOffline() {
         val stderr = (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), "six") } +
             "ERROR: Cannot install six==1.15.0 and six==1.16.0 because these package versions have conflicting dependencies.\n"
@@ -624,6 +641,7 @@ class TestRecoveryTest {
     fun theIndexNameMatchesPipsSpelling() {
         // pip's URL for "Flask_SQLAlchemy>=3" is /simple/flask-sqlalchemy/.
         val stderr = (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), "flask-sqlalchemy") } +
+            "ERROR: Could not find a version that satisfies the requirement Flask_SQLAlchemy>=3 (from versions: none)\n" +
             "ERROR: No matching distribution found for Flask_SQLAlchemy>=3\n"
         assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
     }

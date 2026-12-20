@@ -92,7 +92,12 @@ internal class TestImportRecovery(
         val stamp = TestRecovery.requirementsStamp(File(root, "requirements.txt"))
         when (val claim = tracker.claim(key, stamp)) {
             is TestRecovery.Claim.Claimed ->
-                startInstall(root, label, error) { outcome -> tracker.finish(key, claim, outcome) }
+                startInstall(root, label, error) { outcome ->
+                    // pip reads requirements.txt after this tap, so an edit since may be what it installed. The outcome
+                    // is then not kept for the old content, or changing the file back would skip pip for good.
+                    val same = TestRecovery.requirementsStamp(File(root, "requirements.txt")) == stamp
+                    tracker.finish(key, claim, outcome.takeIf { same })
+                }
             TestRecovery.Claim.Installing -> notify(stillInstallingMessage(label))
             // pip already ran with this requirements.txt and didn't provide it; running pip again wouldn't either.
             TestRecovery.Claim.Tried -> notify(TestRecovery.genericMessage(error.module))
