@@ -2,9 +2,9 @@
     <title>Galaxy Watch heart rate</title>
     <category>Bluetooth</category>
     <description>
-Records heart rate from a Galaxy Watch running the Watch HR app.
+Records heart rate from a Galaxy Watch running the watch app built from the Phyphox Watch Sensors template.
 
-On the watch, open Watch HR and tap Start. Then press start here and pick the watch from the list of Bluetooth devices. Keep the Watch HR screen open while recording.
+On the watch, open that app and tap Start. Then press start here and pick the watch from the list of Bluetooth devices. Keep its screen open while recording.
 
 Any Bluetooth heart rate sensor that sends its rate as a single byte works the same way.
     </description>

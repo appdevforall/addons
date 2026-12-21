@@ -10,6 +10,7 @@
 	<string name="advertising">Waiting for phyphox</string>
 	<string name="sending">Sending to phyphox</string>
 	<string name="advertise_failed">Advertising failed (%d)</string>
+	<string name="service_failed">Bluetooth service setup failed (%d)</string>
 	<string name="status">%1$s\n%2$d connected</string>
 	<string name="bpm">%d bpm</string>
 	<string name="no_reading">-- bpm</string>

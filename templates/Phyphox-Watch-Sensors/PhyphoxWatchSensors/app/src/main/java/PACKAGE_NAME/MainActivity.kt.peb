@@ -110,6 +110,13 @@ class MainActivity : Activity(), SensorEventListener {
 		showStopped()
 	}
 
+	// Leaving the screen stops streaming; onDestroy alone would leave a hidden activity
+	// sensing and advertising.
+	override fun onStop() {
+		stop()
+		super.onStop()
+	}
+
 	override fun onDestroy() {
 		stop()
 		super.onDestroy()
@@ -178,12 +185,29 @@ class MainActivity : Activity(), SensorEventListener {
 		services += BluetoothGattService(ACCEL_SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
 			addCharacteristic(notifyingCharacteristic(ACCEL_SAMPLE))
 		}
+		// Advertising starts from onServiceAdded once both services are registered, so a client
+		// never connects to a database missing an advertised service.
 		pendingServices = services
-		gattServer.addService(services.removeFirst())
+		if (!gattServer.addService(services.removeFirst())) {
+			gattServer.close()
+			server = null
+			advertiser = null
+			characteristics.clear()
+			statusView.text = getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE)
+			return
+		}
+		heartRate?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+		accelerometer?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
 
+		running = true
+		button.setText(R.string.stop)
+		setState(getString(R.string.advertising))
+	}
+
+	private fun startAdvertising() {
 		// Flags, a 16-bit and a 128-bit UUID fill 25 of the 31 bytes, so the device name goes in
 		// the scan response.
-		leAdvertiser.startAdvertising(
+		advertiser?.startAdvertising(
 			AdvertiseSettings.Builder()
 				.setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
 				.setConnectable(true)
@@ -195,12 +219,6 @@ class MainActivity : Activity(), SensorEventListener {
 			AdvertiseData.Builder().setIncludeDeviceName(true).build(),
 			advertiseCallback,
 		)
-		heartRate?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-		accelerometer?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
-
-		running = true
-		button.setText(R.string.stop)
-		setState(getString(R.string.advertising))
 	}
 
 	private var pendingServices = ArrayDeque<BluetoothGattService>()
@@ -314,7 +332,17 @@ class MainActivity : Activity(), SensorEventListener {
 
 	private val gattCallback = object : BluetoothGattServerCallback() {
 		override fun onServiceAdded(status: Int, service: BluetoothGattService) {
-			pendingServices.removeFirstOrNull()?.let { server?.addService(it) }
+			if (!running) return
+			if (status != BluetoothGatt.GATT_SUCCESS) {
+				pendingServices.clear()
+				setState(getString(R.string.service_failed, status))
+				return
+			}
+			val next = pendingServices.removeFirstOrNull()
+			when {
+				next == null -> startAdvertising()
+				server?.addService(next) != true -> setState(getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE))
+			}
 		}
 
 		override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
@@ -332,6 +360,8 @@ class MainActivity : Activity(), SensorEventListener {
 			synchronized(lock) {
 				inFlight.remove(device)
 				val queue = waiting[device] ?: return
+				// Never submit a value queued before the client unsubscribed.
+				queue.keys.retainAll(subscriptions[device].orEmpty())
 				// Heart rate first: it is rare and each value matters more than one sample.
 				val uuid = if (HEART_RATE_MEASUREMENT in queue) HEART_RATE_MEASUREMENT else queue.keys.firstOrNull()
 				val value = uuid?.let { queue.remove(it) } ?: return
@@ -361,6 +391,7 @@ class MainActivity : Activity(), SensorEventListener {
 						subscribed += uuid
 					} else {
 						subscribed -= uuid
+						waiting[device]?.remove(uuid)
 					}
 				}
 				setState(state)
