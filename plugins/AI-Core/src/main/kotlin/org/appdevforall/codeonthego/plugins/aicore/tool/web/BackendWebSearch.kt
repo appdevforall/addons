@@ -20,12 +20,14 @@ import kotlinx.coroutines.future.await
  * @param backendId the backend the current run is against.
  * @param backend resolves that backend, or null when it cannot be reached.
  * @param currentTime the device's date and time as the prompt words it, so "latest" means today.
+ * @param beforeRequest suspends until the search request may be sent.
  */
 class BackendWebSearch(
     private val config: PromptConfigProvider<AgentPromptConfig>,
     private val backendId: () -> String,
     private val backend: () -> LlmBackend?,
     private val currentTime: () -> String = { SessionContext.current().currentTime },
+    private val beforeRequest: suspend () -> Unit = {},
 ) {
 
     /**
@@ -44,6 +46,7 @@ class BackendWebSearch(
             // A backend that cannot search must refuse on seeing this, not answer from memory.
             extraParams = mapOf(EXTRA_PARAM_WEB_SEARCH to true)
         }
+        beforeRequest()
         val response = backend.generate(query, request).await()
         if (!response.success) {
             return ToolResult.failure(response.error?.takeIf { it.isNotBlank() } ?: "Web search failed")

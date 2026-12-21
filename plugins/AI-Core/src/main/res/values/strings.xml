@@ -98,6 +98,7 @@
     <string name="state_run_step">Step %1$d of %2$d: %3$s</string>
     <string name="state_executing_timing">(%1$s of %2$s)</string>
     <string name="state_cancelling">Cancelling…</string>
+    <string name="state_waiting_rate_limit">Waiting %1$s for your requests-per-minute limit</string>
 
     <!-- Backend Status -->
     <string name="backend_not_available">No LLM backend available. Configure AI Core plugin.</string>
@@ -201,6 +202,9 @@
     <string name="cd_settings_back">Close settings</string>
     <string name="label_ai_backend">AI Backend</string>
     <string name="summary_web_search">The Agent can search the web and read pages you link. Searches use your API key and may be billed by your provider.</string>
+    <string name="label_requests_per_minute">Requests per minute</string>
+    <string name="hint_requests_per_minute">No limit</string>
+    <string name="summary_requests_per_minute">The most requests the Agent sends to the AI backend in any one minute. At the limit it waits, and the chat says so. Leave empty for no limit.</string>
 
     <string name="settings_backend">Backend</string>
     <string name="settings_model">Model</string>

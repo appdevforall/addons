@@ -168,6 +168,16 @@
   costs one more request, and is skipped when the agent changed your project
   or runs on the device.</p>
 
+  <h2>Limiting requests per minute</h2>
+  <p>Some providers, and most free tiers, refuse a backend that sends too many
+  requests in a minute. Set <b>Requests per minute</b> on the settings screen
+  and the agent stays under it. When it reaches the limit it waits until the
+  oldest request is a minute old, and the chat shows how long the wait is. Tap
+  Stop to cancel the run while it waits.</p>
+  <p>Every request counts toward the limit: each reply and tool turn, web
+  searches, the answer check, history summaries and chat titles. Leave the
+  field empty for no limit, which is the default.</p>
+
   <h2>Tools from other plugins</h2>
   <p>Other plugins can give the agent tools of their own. <b>AI Agent MCP</b> is
   one: it connects to Model Context Protocol servers — issue trackers,
