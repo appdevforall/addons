@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!-- Generated with http://android-holo-colors.com -->
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <style name="Theme.Phyphox.DayNight" parent="Theme.Phyphox"/>
+
+    <style name="Widget.Phyphox.DayNight" parent="Widget.Phyphox.Light"/>
+
+    <style name="Theme.Phyphox" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:textColor">@color/phyphox_black_60</item>
+        <item name="android:textColorPrimary">@color/phyphox_black_60</item>
+        <item name="android:textColorSecondary">@color/phyphox_black_60</item>
+        <item name="colorAccent">@color/phyphox_primary</item>
+        <item name="android:colorAccent" tools:ignore="NewApi">@color/phyphox_primary</item>
+        <item name="android:textColorHighlight">@color/phyphox_primary</item>
+        <item name="backgroundColor">@color/phyphox_white_100</item>
+        <item name="colorPrimary">@color/phyphox_primary</item>
+        <item name="colorPrimaryDark">@color/phyphox_black_80</item>
+        <item name="android:textSize">@dimen/font</item>
+
+        <!-- Adding this removed the default color in experiment activity while migrating to material design 3, which then creates the extra color padding in top and below-->
+        <item name="android:itemBackground">@color/phyphox_white_100</item>
+        <!-- Adding this replaced the extra top and bottom padding default color with white -->
+        <item name="colorSurfaceContainer">@color/phyphox_white_100</item>
+
+        <!-- Provides the icon color in whole application, like in toolbar icon, settings icon.
+        But some widgets are overwritten with its specific tint, for example, in BottomNavigationView-->
+        <item name="tint">@color/phyphox_white_100</item>
+
+        <item name="android:windowBackground">@color/phyphox_white_100</item>
+
+        <item name="textAppearanceLabelSmall">@style/TextAppearance.Phyphox.Small</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.Phyphox.Medium</item>
+
+        <item name="alertDialogTheme">@style/Theme.Phyphox.Dialog.Alert.Light</item>
+        <item name="dialogTheme">@style/Theme.Phyphox.Dialog.Alert.Light</item>
+
+        <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Phyphox.Light</item>
+
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.App.BottomSheetDialog</item>
+
+    </style>
+
+    <style name="ThemeOverlay.Phyphox.ActionBar" parent="">
+        <item name="actionMenuTextColor">@color/phyphox_white_90</item>
+    </style>
+
+    <style name="rwth" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:textColor">@color/phyphox_black_100</item>
+        <item name="colorPrimary">@color/phyphox_black_100</item>
+        <item name="colorAccent">@color/phyphox_rwth_primary</item>
+        <item name="alertDialogTheme">@style/rwthDialog</item>
+    </style>
+
+
+    <style name="Widget.Phyphox.Light" parent="Theme.Phyphox.DayNight">
+        <item name="android:textColor">@color/phyphox_black_100</item>
+        <item name="tint">@color/phyphox_black_100</item>
+        <item name="android:tint">@color/phyphox_black_100</item>
+    </style>
+
+    <style name="support_phyphox_hint_root" parent="Theme.Phyphox">
+        <item name="backgroundColor">@color/phyphox_white_80</item>
+    </style>
+
+    <style name="SliderMaterialTheme" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/phyphox_primary</item>
+    </style>
+
+    <style name="ThemeOverlay.App.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/BottomSheetDialog.Light</item>
+    </style>
+
+</resources>

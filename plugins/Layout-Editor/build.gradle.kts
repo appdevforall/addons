@@ -15,7 +15,7 @@ android {
         applicationId = "org.appdevforall.codeonthego.layouteditor"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = "2.1.0"
     }
 
@@ -90,6 +90,7 @@ dependencies {
     implementation("io.github.Rosemoe.sora-editor:language-textmate")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
 
+    testImplementation(files("../../libs/plugin-api.jar"))
     testImplementation("junit:junit:4.13.2")
 }
 

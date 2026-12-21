@@ -189,10 +189,16 @@ class LayoutEditorPlugin :
             return
         }
 
+        val resDir = resolveResDirectory(file)
+        if (resDir == null) {
+            context.logger.warn("Layout Editor could not resolve res directory for ${file.absolutePath}")
+            return
+        }
+
         editorService.saveCurrentFile()
 
         LayoutEditorState.set(
-            filePath = file.absolutePath.substringBefore("layout"),
+            filePath = resDir.absolutePath,
             layoutFileName = file.name.substringBefore("."),
         )
         uiService.openPluginScreen(PLUGIN_ID, LayoutEditorFragment::class.java.name, "Layout Editor")
@@ -356,5 +362,8 @@ class LayoutEditorPlugin :
         private const val PREVIEW_LAYOUT_ORDER = 7
         private const val DRAWABLE_PREVIEW_ACTION_ID = "drawable_preview"
         private const val DRAWABLE_PREVIEW_TAB_ID = "layout_editor_drawable_preview"
+
+        internal fun resolveResDirectory(layoutFile: File): File? =
+            layoutFile.absoluteFile.parentFile?.parentFile
     }
 }
