@@ -94,13 +94,19 @@ internal object TestRecovery {
         }
     }
 
-    /** The two cases where the project's files say for sure what is wrong. Anything else gets [genericMessage]. */
+    /** The cases where the project's files say for sure what is wrong. Anything else gets [genericMessage]. */
     sealed class Resolution {
         /** The whole dotted path exists in the project folder ([path] is a file, or a package folder ending in `/`). */
         class Own(val path: String) : Resolution()
 
         /** The packages exist in the project folder, but [path] (the next part) doesn't, and nothing else shares the top name. */
         class MissingPart(val path: String) : Resolution()
+
+        /**
+         * As [MissingPart], but the next part is there with its name in another case: [name] is that file, or that
+         * folder ending in `/`. Python matches names exactly.
+         */
+        class Case(val name: String) : Resolution()
     }
 
     /**
@@ -108,7 +114,8 @@ internal object TestRecovery {
      * null when unsure: the top name isn't in the project folder, a folder has no `__init__.py` (namespace packages can
      * merge with other folders), a part is a `.py` file, or a part is missing while the top name also exists elsewhere
      * (for example under `src/`, which a pytest `pythonpath` setting can put first). Names must match exactly, as
-     * Python's do: Android's shared storage finds `Utils.py` when only `utils.py` exists.
+     * Python's do, so they are looked up in the folder's listing: Android's shared storage finds `Utils.py` when only
+     * `utils.py` exists.
      */
     fun resolve(root: File, module: String, maxEntries: Int = MAX_ENTRIES): Resolution? {
         val parts = module.split('.')
@@ -127,9 +134,19 @@ internal object TestRecovery {
                     dir = folder
                     rel = "$rel$part/"
                 }
-                i > 0 && !folder.exists() && !File(dir, "$part.py").exists() &&
+                i > 0 && part !in names && "$part.py" !in names &&
                     locations(root, parts.first(), maxEntries).let { !it.incomplete && it.matches == listOf(File(root, parts.first())) } ->
-                    return Resolution.MissingPart("$rel$part.py")
+                    return when (val variant = caseVariant(dir, part)) {
+                        // A near name that isn't a module Python could use (CART.PY, a folder with no Python files): the
+                        // student would be told to make a file the storage already treats as that one, so unsure.
+                        null -> if (names.any { it.equals(part, ignoreCase = true) || it.equals("$part.py", ignoreCase = true) }) {
+                            null
+                        } else {
+                            Resolution.MissingPart("$rel$part.py")
+                        }
+                        // A module can't hold a submodule: unsure, as when the part is a .py file with its exact name.
+                        else -> if (!last && !variant.endsWith("/")) null else Resolution.Case(variant)
+                    }
                 else -> return null
             }
         }
@@ -140,6 +157,34 @@ internal object TestRecovery {
     private fun isRegularPackage(dir: File): Boolean =
         dir.list()?.contains("__init__.py") == true && File(dir, "__init__.py").isFile
 
+    /**
+     * [child] is a `.py` file or a folder Python could import whose name is [name] in another case. A `.PY` ending
+     * doesn't count: Python looks for `.py` exactly. A folder counts when it is a regular package or, outside the
+     * skipped folders, holds a `.py` file or a regular package (a namespace package).
+     */
+    private fun isCaseVariant(child: File, name: String, isDir: Boolean): Boolean =
+        if (isDir) {
+            child.name != name && child.name.equals(name, ignoreCase = true) &&
+                (isRegularPackage(child) || !skipped(child) && child.list()?.let { entries ->
+                    // A .py file by its name first; then a subpackage, among a few folders only, so a data folder of
+                    // thousands of entries costs one listing.
+                    entries.any { it.endsWith(".py") && File(child, it).isFile } ||
+                        entries.sorted().asSequence().filter { '.' !in it }.take(MAX_SUBPACKAGE_CHECKS).any { isRegularPackage(File(child, it)) }
+                } == true)
+        } else {
+            child.name.endsWith(".py") && child.name != "$name.py" &&
+                child.name.dropLast(".py".length).equals(name, ignoreCase = true) && child.isFile
+        }
+
+    /** The child of [dir] that is [part] in another case, a folder before a file as Python looks; a folder ends in `/`. */
+    private fun caseVariant(dir: File, part: String): String? {
+        // Names first, so only the few that match cost a look at the file itself.
+        val candidates = dir.listFiles { _, name -> name.equals(part, ignoreCase = true) || name.equals("$part.py", ignoreCase = true) }
+            ?.sortedBy { it.name }.orEmpty()
+        candidates.firstOrNull { it.isDirectory && isCaseVariant(it, part, isDir = true) }?.let { return it.name + "/" }
+        return candidates.firstOrNull { !it.isDirectory && isCaseVariant(it, part, isDir = false) }?.name
+    }
+
     /** Folders pytest and Python tooling never hold the student's own modules in; a venv holds every installed package. */
     private val SKIPPED_DIRS = setOf("venv", ".venv", "build", "dist", "node_modules", "__pycache__", "site-packages", "CVS")
 
@@ -148,9 +193,10 @@ internal object TestRecovery {
 
     /**
      * What [locations] found. [incomplete] means part of the project wasn't searched (the entry cap, a folder that
-     * couldn't be listed, or one deeper than [MAX_DEPTH]), so [matches] may be missing some.
+     * couldn't be listed, or one deeper than [MAX_DEPTH]), so [matches] and [caseMatches] may be missing some.
+     * [caseMatches] are the files and folders whose name differs from the module's only in case, nearest first.
      */
-    class Search(val matches: List<File>, val incomplete: Boolean)
+    class Search(val matches: List<File>, val incomplete: Boolean, val caseMatches: List<File> = emptyList())
 
     /**
      * Every `<name>.py` file and `<name>` folder in the project, at most [MAX_DEPTH] levels down, outside virtual
@@ -158,13 +204,21 @@ internal object TestRecovery {
      * folders are not entered, so a link to an ancestor can't loop. After [maxEntries] entries are visited the walk
      * stops. The result is marked [Search.incomplete] when the walk stopped, or a folder it would enter couldn't be
      * listed, was too deep, or was a link.
+     *
+     * The same walk collects [Search.caseMatches], in the project folder only: each `.py` file or folder Python could
+     * import whose name is [name] in another case (see [isCaseVariant]), by name. Names come from the folder's listing,
+     * as Python reads them: Android's shared storage would also find `Utils.py` by asking for it when only `utils.py`
+     * exists. The project folder is listed first, so the cap cuts them short only in a folder of more entries than it.
      */
     fun locations(root: File, name: String, maxEntries: Int = MAX_ENTRIES): Search {
         val found = mutableListOf<File>()
+        val caseFound = mutableListOf<File>()
         var visited = 0
         var incomplete = false
         val pending = ArrayDeque<Pair<File, Int>>()
         pending.addLast(root to 0)
+        fun result(stopped: Boolean) =
+            Search(found, stopped, caseFound.sortedBy { it.name })
         while (pending.isNotEmpty()) {
             val (dir, depth) = pending.removeLast()
             // null when the folder can't be read, which isn't the same as an empty one.
@@ -174,7 +228,7 @@ internal object TestRecovery {
                 continue
             }
             for (child in listed.sortedBy { it.name }) {
-                if (++visited > maxEntries) return Search(found, incomplete = true)
+                if (++visited > maxEntries) return result(stopped = true)
                 val isDir = child.isDirectory
                 // A skipped folder matches only as a regular package: build/ holding output isn't the student's code, but
                 // build/ with an __init__.py is, and resolve() needs it found to say which part is missing.
@@ -182,6 +236,8 @@ internal object TestRecovery {
                     child.name == name && isDir && (!skipped(child) || isRegularPackage(child))
                 ) {
                     found += child
+                } else if (depth == 0 && isCaseVariant(child, name, isDir)) {
+                    caseFound += child
                 }
                 if (isDir && !skipped(child)) {
                     // A linked folder isn't entered (a link to an ancestor would loop), so it wasn't searched either.
@@ -190,10 +246,13 @@ internal object TestRecovery {
                 }
             }
         }
-        return Search(found, incomplete)
+        return result(incomplete)
     }
 
     private const val MAX_DEPTH = 12
+
+    /** Folders in a case match looked into for a subpackage; a folder with more is judged by its first ones by name. */
+    private const val MAX_SUBPACKAGE_CHECKS = 50
 
     /** Entries visited before the project-tree search gives up and the answer is "unsure". */
     const val MAX_ENTRIES = 5000
@@ -263,6 +322,18 @@ internal object TestRecovery {
      */
     fun elsewhereMessage(module: String): String =
         "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Check its name and folder.".length)}. Check its name and folder."
+
+    /**
+     * When the project has a file or folder whose name differs from the module's, or from one of its parts, only in
+     * case ([name], a folder's ending in `/`). Python matches names exactly; the student sees the file and can't tell
+     * why the import fails.
+     */
+    fun caseMessage(module: String, name: String): String {
+        val budget = MAX_MESSAGE - "Can't import . Match the case of .".length
+        // The name is what to rename or retype, so it gets its room first; the module keeps at least a third.
+        val n = ellipsize(name, minOf(name.length, budget - minOf(module.length, budget / 3)))
+        return "Can't import ${ellipsize(module, budget - n.length)}. Match the case of $n."
+    }
 
     /** The message when the module is installed but importing it still fails. */
     fun installedButFailingMessage(module: String): String =

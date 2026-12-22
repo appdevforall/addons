@@ -145,6 +145,117 @@ class TestRecoveryTest {
         assertEquals("build/stepz.py", (missing as TestRecovery.Resolution.MissingPart).path)
     }
 
+    private fun caseMatches(root: File, name: String) =
+        TestRecovery.locations(root, name).caseMatches.map { it.relativeTo(root).path }
+
+    @Test
+    fun aNameThatDiffersOnlyInCaseIsACaseMatchNotAMatch() {
+        val root = tmp.newFolder()
+        write(root, "utils.py", "tests/Helpers.py", "Shop/__init__.py", "Models/user.py", "Data/scores.csv")
+        assertTrue(mayBeAPackage(root, "Utils"))
+        assertEquals(listOf("utils.py"), caseMatches(root, "Utils"))
+        // Only the project folder is searched for them.
+        assertEquals(emptyList<String>(), caseMatches(root, "helpers"))
+        // A regular package, and a folder holding Python files (a namespace package), can be imported.
+        assertEquals(listOf("Shop"), caseMatches(root, "shop"))
+        assertEquals(listOf("Models"), caseMatches(root, "models"))
+        // A folder with no Python file in it can't, so it isn't the module the student meant.
+        assertEquals(emptyList<String>(), caseMatches(root, "data"))
+        // An exact name is a match, not a case match.
+        assertEquals(emptyList<String>(), caseMatches(root, "utils"))
+    }
+
+    @Test
+    fun aCaseMatchInsideAVenvOrBuildOutputDoesNotCount() {
+        val root = tmp.newFolder()
+        write(root, ".venv/lib/Yaml.py", "Env/pyvenv.cfg", "Env/tool.py", "build/lib/Cart.py")
+        assertEquals(emptyList<String>(), caseMatches(root, "yaml"))
+        assertEquals(emptyList<String>(), caseMatches(root, "env"))
+        assertEquals(emptyList<String>(), caseMatches(root, "cart"))
+    }
+
+    @Test
+    fun aPyEndingInCapitalsIsNotAModule() {
+        // Python looks for .py exactly, so renaming UTILS.PY's stem wouldn't make it importable.
+        val root = tmp.newFolder()
+        write(root, "UTILS.PY")
+        assertEquals(emptyList<String>(), caseMatches(root, "utils"))
+    }
+
+    @Test
+    fun aFolderHoldingOnlyAFolderNamedLikeAPyFileIsNotACaseMatch() {
+        val root = tmp.newFolder()
+        File(root, "Scripts/old.py").mkdirs()
+        assertEquals(emptyList<String>(), caseMatches(root, "scripts"))
+    }
+
+    @Test
+    fun aSkippedFolderThatIsAPackageAndAFolderHoldingASubpackageAreCaseMatches() {
+        val root = tmp.newFolder()
+        write(root, "Env/pyvenv.cfg", "Env/__init__.py", "Shop/cart/__init__.py")
+        assertEquals(listOf("Env"), caseMatches(root, "env"))
+        assertEquals(listOf("Shop"), caseMatches(root, "shop"))
+    }
+
+    @Test
+    fun aCaseMatchFoundBeforeTheCapIsKept() {
+        val root = tmp.newFolder()
+        write(root, "Utils.py", "a.txt", "b.txt", "c.txt")
+        val search = TestRecovery.locations(root, "utils", maxEntries = 2)
+        assertTrue(search.incomplete)
+        assertEquals(listOf(File(root, "Utils.py")), search.caseMatches)
+    }
+
+    @Test
+    fun aSubmoduleInAnotherCaseResolvesToItsName() {
+        val root = tmp.newFolder()
+        write(root, "shop/__init__.py", "shop/cart.py", "shop/Sub/__init__.py")
+        assertEquals("cart.py", (TestRecovery.resolve(root, "shop.Cart") as? TestRecovery.Resolution.Case)?.name)
+        assertEquals("Sub/", (TestRecovery.resolve(root, "shop.sub.x") as? TestRecovery.Resolution.Case)?.name)
+        // A module can't hold a submodule, so cart.py isn't what shop.Cart.x meant: unsure, as for shop.cart.x.
+        assertNull(TestRecovery.resolve(root, "shop.Cart.x"))
+        assertNull(TestRecovery.resolve(root, "shop.cart.x"))
+    }
+
+    @Test
+    fun onlyTheProjectFolderIsSearchedForCaseMatches() {
+        // python -m pytest imports from the project folder; a deeper match may not be importable, and isn't named.
+        val root = tmp.newFolder()
+        write(root, "a/UTILS.py", "b/c/uTils.py", "uTILS.py", "Utils.py")
+        assertEquals(listOf("Utils.py", "uTILS.py"), caseMatches(root, "utils"))
+    }
+
+    @Test
+    fun aNearNameThatIsNotAModuleLeavesAMissingPartUnsure() {
+        // CART.PY isn't a module, but shared storage treats cart.py as the same file, so "cart.py is missing" won't do.
+        val root = tmp.newFolder()
+        write(root, "shop/__init__.py", "shop/CART.PY", "store/__init__.py", "store/Cart/data.txt")
+        assertNull(TestRecovery.resolve(root, "shop.cart"))
+        assertNull(TestRecovery.resolve(root, "store.cart"))
+        assertEquals("store/items.py", (TestRecovery.resolve(root, "store.items") as TestRecovery.Resolution.MissingPart).path)
+    }
+
+    @Test
+    fun aBigFolderIsJudgedByItsFirstFolders() {
+        val root = tmp.newFolder()
+        (0 until 60).forEach { File(root, "Data/d%02d".format(it)).mkdirs() }
+        write(root, "Data/d59/__init__.py")
+        assertEquals(emptyList<String>(), caseMatches(root, "data"))
+        write(root, "Data/d00/__init__.py")
+        assertEquals(listOf("Data"), caseMatches(root, "data"))
+    }
+
+    @Test
+    fun theCaseMessageNamesTheFileAndFitsAToast() {
+        assertEquals("Can't import Utils. Match the case of utils.py.", TestRecovery.caseMessage("Utils", "utils.py"))
+        assertEquals("Can't import shop.cart. Match the case of Shop/.", TestRecovery.caseMessage("shop.cart", "Shop/"))
+        assertFitsAToast("case", TestRecovery.caseMessage("Utils", "utils.py"))
+        // The name to rename or retype is kept whole; the long module is cut.
+        val long = TestRecovery.caseMessage("app.services.payments.providers.pay_gateway", "pay_gateway.py")
+        assertTrue(long, long.endsWith("Match the case of pay_gateway.py."))
+        assertFitsAToast("caseLong", long)
+    }
+
     /** Nothing in the project has the top name, and the search saw the whole project. */
     private fun mayBeAPackage(root: File, module: String, maxEntries: Int = TestRecovery.MAX_ENTRIES): Boolean =
         TestRecovery.locations(root, module.substringBefore('.'), maxEntries).let { !it.incomplete && it.matches.isEmpty() }
@@ -173,6 +284,7 @@ class TestRecoveryTest {
             "ownShort" to TestRecovery.ownFileMessage("app.models", "app/models.py"),
             "missingPart" to TestRecovery.missingPartMessage(long, path),
             "elsewhere" to TestRecovery.elsewhereMessage(long),
+            "case" to TestRecovery.caseMessage(long, "Sqlalchemy_with_a_very_long_folder_name/"),
             "installed" to TestRecovery.installedButFailingMessage("a_very_long_top_level_package_name_that_goes_on_and_on_and_on.sub"),
             "templateMain" to TestRecovery.templateFileMessage("main"),
             "templateApp" to TestRecovery.templateFileMessage("app"),

@@ -355,6 +355,7 @@ class TestImportRecoveryTest {
         assertEquals(listOf("Can't import app.models: app/models.py is missing."), recoverWithoutInstall(root, "app.models"))
     }
 
+
     @Test
     fun aModuleWhoseFileExistsSaysSoWithoutInstalling() {
         val root = project()
@@ -382,6 +383,207 @@ class TestImportRecoveryTest {
         val root = project("requests\n")
         write(root, "docs/requests/notes.txt")
         assertEquals(listOf("Can't import requests. Check its name and folder."), recoverWithoutInstall(root, "requests"))
+    }
+
+    @Test
+    fun aWrongCaseImportWithNoRequirementsFileSaysToMatchTheCase() {
+        // `from Utils import f` with only utils.py: Python matches names exactly.
+        val root = project(null)
+        write(root, "utils.py", "test_utils.py")
+        assertEquals(listOf("Can't import Utils. Match the case of utils.py."), recoverWithoutInstall(root, "Utils"))
+    }
+
+    @Test
+    fun aLowercaseImportNextToAFileInAnotherCaseKeepsTheUsualMessage() {
+        // `import pandas` next to the student's Pandas.py: the package, missing from requirements.txt, is as likely.
+        probeResult = false
+        val r = recovery()
+        val root = project("flask\n")
+        write(root, "Pandas.py", "test_data.py")
+        r.recover(error("pandas"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Missing pandas. Check its name or requirements.txt.", messages.last())
+    }
+
+    @Test
+    fun aLowercaseImportNextToAFileInAnotherCaseWithNoRequirementsFileKeepsTheUsualMessage() {
+        val root = project(null)
+        write(root, "Pandas.py")
+        assertEquals(listOf("Missing pandas. Check its name or requirements.txt."), recoverWithoutInstall(root, "pandas"))
+    }
+
+    @Test
+    fun aCaseMatchBelowTheProjectFolderIsNotNamed() {
+        // tests/utils.py may not be importable from the test that does `import Utils`, so it isn't named.
+        probeResult = false
+        val r = recovery()
+        val root = project("requests\n")
+        write(root, "tests/utils.py", "test_utils.py")
+        r.recover(error("Utils"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Missing Utils. Check its name or requirements.txt.", messages.last())
+    }
+
+    @Test
+    fun aFailedInstallIsFollowedByTheCaseMessage() {
+        // Offline, pip fails every time; renaming the file needs no network, so the case is still named.
+        installOutcome = InstallOutcome.Failure(1, null, "ERROR: Could not find a version that satisfies the requirement requests", "")
+        val r = recovery()
+        val root = project("requests\n")
+        write(root, "utils.py", "test_utils.py")
+        r.recover(error("Utils"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Can't import Utils. Match the case of utils.py.", messages.last())
+        val stderr = "ERROR: Could not find a version that satisfies the requirement requests"
+        assertEquals(TestRecovery.installFailureMessage(1, null, stderr, "Run tests"), messages[messages.size - 2])
+    }
+
+    @Test
+    fun aFailedInstallForALowercaseNameNextToAFileInAnotherCaseShowsOnlyTheFailure() {
+        installOutcome = InstallOutcome.Failure(1, null, "ERROR: Could not find a version that satisfies the requirement flask", "")
+        val r = recovery()
+        val root = project("flask\n")
+        write(root, "Pandas.py")
+        r.recover(error("pandas"), root, "Run tests")
+        runQueued()
+        assertEquals(2, messages.size)
+        assertFalse("$messages", messages.any { "Match the case" in it })
+    }
+
+    @Test
+    fun aFailedInstallWithNoCaseMatchShowsOnlyTheFailure() {
+        installOutcome = InstallOutcome.Failure(1, null, "ERROR: Could not find a version that satisfies the requirement requests", "")
+        val r = recovery()
+        val root = project("requests\n")
+        r.recover(error("requests"), root, "Run tests")
+        runQueued()
+        assertEquals(2, messages.size)
+        assertFalse("$messages", messages.any { "Match the case" in it })
+    }
+
+    @Test
+    fun aWrongCaseImportInstallsFirstThenSaysToMatchTheCase() {
+        probeResult = false
+        val r = recovery()
+        val root = project("requests\n")
+        write(root, "utils.py", "test_utils.py")
+        r.recover(error("Utils"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Can't import Utils. Match the case of utils.py.", messages.last())
+        // pip didn't provide it, so the next tap names the case again without running pip.
+        r.recover(error("Utils"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Can't import Utils. Match the case of utils.py.", messages.last())
+    }
+
+    @Test
+    fun aWrongCasePackageInADottedImportInstallsFirstThenNamesTheFolder() {
+        probeResult = false
+        val r = recovery()
+        val root = project()
+        // `import Shop.cart` with the student's shop package: pytest reports the first part, Shop.
+        write(root, "shop/__init__.py", "shop/cart.py")
+        r.recover(error("Shop"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Can't import Shop. Match the case of shop/.", messages.last())
+        r.recover(error("Shop"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Can't import Shop. Match the case of shop/.", messages.last())
+    }
+
+    @Test
+    fun aReinstallAfterTheModuleIsGoneAlsoNamesTheCase() {
+        val r = recovery()
+        val root = project()
+        write(root, "utils.py")
+        r.recover(error("Utils"), root, "Run tests")
+        runQueued()
+        assertEquals("Dependencies installed. Tap Run tests again.", messages.last())
+        // The environment lost it: the recheck installs again, and pip doesn't provide it this time.
+        probeResult = false
+        r.recover(error("Utils"), root, "Run tests")
+        runQueued()
+        assertEquals(2, installs)
+        assertEquals("Can't import Utils. Match the case of utils.py.", messages.last())
+    }
+
+    @Test
+    fun aPackageWhoseNameDiffersInCaseFromAStudentFileIsStillInstalled() {
+        // pycryptodome's Crypto, with the student's own crypto.py.
+        val root = project("pycryptodome\n")
+        write(root, "crypto.py", "test_cipher.py")
+        recovery().recover(error("Crypto"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Dependencies installed. Tap Run tests again.", messages.last())
+    }
+
+    @Test
+    fun aWrongCasePackageIsNamedAsAFolder() {
+        val root = project(null)
+        write(root, "shop/__init__.py", "shop/cart.py")
+        assertEquals(listOf("Can't import Shop. Match the case of shop/."), recoverWithoutInstall(root, "Shop"))
+    }
+
+    @Test
+    fun aLowercaseNameNextToAPackageInAnotherCaseKeepsTheUsualMessage() {
+        // `import shop.cart` with the student's Shop package: pytest reports shop, which a package on PyPI could be.
+        val root = project(null)
+        write(root, "Shop/__init__.py", "Shop/cart.py")
+        assertEquals(listOf("Missing shop. Check its name or requirements.txt."), recoverWithoutInstall(root, "shop"))
+    }
+
+    @Test
+    fun aTemplateNameInAnotherCaseBelowTheProjectFolderSaysToCheckTheFileName() {
+        val root = project(null)
+        write(root, "tests/Main.py")
+        assertEquals(listOf("Can't find main.py. Check the file name."), recoverWithoutInstall(root, "main"))
+    }
+
+    @Test
+    fun aSubmoduleInAnotherCaseIsNamedWithoutInstalling() {
+        val root = project()
+        write(root, "shop/__init__.py", "shop/cart.py")
+        assertEquals(listOf("Can't import shop.Cart. Match the case of cart.py."), recoverWithoutInstall(root, "shop.Cart"))
+    }
+
+    @Test
+    fun anExactMatchElsewhereWinsOverACaseMatch() {
+        val root = project()
+        write(root, "src/utils.py", "Utils.py")
+        assertEquals(listOf("Can't import utils. Check its name and folder."), recoverWithoutInstall(root, "utils"))
+    }
+
+    @Test
+    fun aDottedNameIsNotPointedAtAModuleFile() {
+        // utils.py can't hold utils.helpers, so matching its case wouldn't help.
+        val root = project(null)
+        write(root, "utils.py")
+        assertEquals(listOf("Missing Utils.helpers. Check its name or requirements.txt."), recoverWithoutInstall(root, "Utils.helpers"))
+    }
+
+    @Test
+    fun aTemplateNameInAnotherCaseGetsTheCaseMessage() {
+        // The Starter test does `from main import greet`; Main.py is the same file with the wrong case.
+        val root = project()
+        write(root, "Main.py", "test_main.py")
+        assertEquals(listOf("Can't import main. Match the case of Main.py."), recoverWithoutInstall(root, "main"))
+    }
+
+    @Test
+    fun aFolderInAnotherCaseWithNoPythonFilesStillInstalls() {
+        val root = project("requests\n")
+        write(root, "Requests/notes.txt")
+        recovery().recover(error("requests"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
     }
 
     @Test

@@ -69,7 +69,12 @@ internal object PythonToolsDocumentation {
                 <code>app/models.py</code>). If that file is there it says so, and if <code>app</code> is there but
                 <code>models.py</code> is missing it names it. When a file or folder with the module's name is
                 elsewhere in the project, such as under <code>src</code> or in another test folder, it asks you to
-                check the module's name and folder, and nothing is installed. If <code>main</code>,
+                check the module's name and folder, and nothing is installed. If the missing name has capital
+                letters and a Python file or folder in the project folder has it with different ones
+                (<code>utils.py</code> for <code>import Utils</code>), it names it and asks you to match the case:
+                at once for a submodule of your package and for <code>main</code>, <code>app</code> and
+                <code>config</code>; for any other name, with a <code>requirements.txt</code>, it installs that
+                first, since a package can have such a name too, and also says so if the install fails. If <code>main</code>,
                 <code>app</code> or <code>config</code>, which the templates import, is missing, it asks you to check
                 the file name, and nothing is installed. Otherwise, without a <code>requirements.txt</code>, it asks
                 you to check the module's name or <code>requirements.txt</code>. When the project has a <code>requirements.txt</code>, the dependencies

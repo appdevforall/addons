@@ -98,7 +98,12 @@ first looks in your project folder, following the dotted name the way Python doe
 <code>app/models.py</code>). If that file is there, it says so, and the error above tells you more. If the
 <code>app</code> package is there but <code>models.py</code> is missing, it names the missing file. When a file or
 folder with the module's name is somewhere else in the project, for example under <code>src</code> or in another test
-folder, it asks you to check the module's name and folder, and nothing is installed. If <code>main</code>,
+folder, it asks you to check the module's name and folder, and nothing is installed. If the missing name has
+capital letters and a Python file or folder in the project folder has it with different ones (<code>utils.py</code>
+for <code>import Utils</code>), it names that file or folder and asks you to match the case, because Python reads
+names exactly. For a submodule of your package and for <code>main</code>, <code>app</code> and <code>config</code>
+it says so at once; for any other name, when your project has a <code>requirements.txt</code>, it installs that
+first, since a package can have such a name too, and also says so if the install fails. If <code>main</code>,
 <code>app</code> or <code>config</code>, which the templates import, is missing, it asks you to check the file name,
 and nothing is installed. Otherwise, without a <code>requirements.txt</code>, it asks you to check the module's name
 or <code>requirements.txt</code>. When the project has a <code>requirements.txt</code>, the
