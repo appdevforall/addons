@@ -1,0 +1,748 @@
+<phyphox version="1.21" locale="en">
+  <title>Inclination</title>
+  <category>Tools</category>
+  <icon format="base64">
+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
+    </icon>
+  <description>
+        Measure the angle of the phone's inclination.
+
+        This tool uses the accelerometer to determine the inclination of the phone. When the phone is resting on a table, the inclination is zero. For non-zero inclination, the direction of the inclination is given as rotation.
+
+        Note that the definition of the angles has been chosen for the task of measuring an inclination (especially for inclined plane experiments) independent of the rotation (about the z axis) of the phone.
+    </description>
+  <link label="Wiki">http://phyphox.org/wiki/index.php?title=Experiment:_Inclination</link>
+  <translations>
+    <translation locale="de">
+      <title>Neigung</title>
+      <category>Werkzeuge</category>
+      <description>
+        Miss den Neigungswinkel des Smartphones.
+
+                Dieses Werkzeug nutzt den Beschleunigungssensor um die Neigung des Handys zu bestimmen. Wenn das Gerät flach auf einem Tisch liegt, ist die Neigung null. Bei höherer Neigung wird die Richtung der Neigung als Rotation angegeben.
+
+                Die Winkel wurden hier so festgelegt, dass Neigungen (insbesondere für Experimente an der schiefen Ebene) unabhängig von der Rotation (um die z-Achse) des Handys ermittelt werden können.
+    </description>
+      <string original="Inclination">Neigung</string>
+      <string original="Flat">Liegend</string>
+      <string original="Tilt up/down">Kippwinkel auf/ab</string>
+      <string original="Angle">Winkel</string>
+      <string original="Tilt left/right">Kippwinkel links/rechts</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Diese Seite misst den Neigungswinkel des Smartphones aus einer liegenden Position.</string>
+      <string original="Upright">Aufrecht</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Diese Seite misst den Neigungswinkel des Smartphones aus einer aufrechten Position.</string>
+      <string original="Side">Seite</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Diese Seite misst den Neigungswinkel des Smartphones aus einer seitlichen Position.</string>
+      <string original="Plane">Ebene</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Diese Seite misst die Neigung einer Ebene. Dazu muss das Smartphone auf dieser Ebene liegen, wobei die Neigung unabhängig von der Ausrichtung des Smartphones berechnet wird. Die Rotation gibt erst die Richtung der Neigung an.</string>
+    </translation>
+    <translation locale="cs">
+      <title>Náklon</title>
+      <category>Nástroje</category>
+      <description>
+        Měř úhel náklonu telefonu.
+
+        Tento nástroj využívá akcelerometr k určení náklonu telefonu. Když telefon leží na stole, náklon je nulový. Při nenulovém náklonu je směr náklonu uveden jako úhel otočení.
+
+        Pamatuj, že definice úhlů byla zvolena pro měření náklonu (zejména při experimentech s nakloněnou rovinou) nezávisle na otočení telefonu kolem osy z.
+    </description>
+      <string original="Inclination">Náklon</string>
+      <string original="Rotation">Rotace</string>
+      <string original="Flat">Vodorovně</string>
+      <string original="Tilt up/down">Náklon nahoru/dolů</string>
+      <string original="Angle">Úhel</string>
+      <string original="Tilt left/right">Náklon doleva/doprava</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Tato záložka pomáhá měřit úhel náklonu telefonu, počínaje vodorovnou polohou.</string>
+      <string original="Upright">Vzpřímeně</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Tato záložka pomáhá měřit úhel náklonu telefonu, počínaje vzpřímenou polohou.</string>
+      <string original="Side">Na boku</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Tato záložka pomáhá měřit úhel naklonění telefonu, počínaje polohou na boku.</string>
+      <string original="Plane">Rovina</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Tato záložka pomáhá měřit sklon roviny. Sklon roviny se měří, když telefon leží rovně na povrchu, bez ohledu na jeho orientaci. Rotace udává směr sklonu.</string>
+    </translation>
+    <translation locale="pl">
+      <title>Nachylenie</title>
+      <category>Narzędzia</category>
+      <description>
+        Zmierz kąt nachylenia urządzenia.
+
+        To narzędzie wykorzystuje akcelerometr do określenia nachylenia urządzenia względem poziomu. Jeśli urządzenie spoczywa na powierzchni równoległej do podłoża nachylenie wynosi zero. Dla innych położeń nachylenie jest wskazywane jako część obrotu.
+
+        Należy zaznaczyć, że kąta nachylenia został zdefiniowany (szczególnie dla eksperymentu z nachyloną powierzchnią) niezależnie od kąta obrotu (wokół osi z) urządzenia.
+    </description>
+      <string original="Inclination">Nachylenie</string>
+      <string original="Rotation">Obrót</string>
+      <string original="Flat">Płaski</string>
+      <string original="Tilt up/down">Pochyl w górę / w dół</string>
+      <string original="Angle">Kąt</string>
+      <string original="Tilt left/right">Pochyl w lewo / w prawo</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Ta zakładka pomaga zmierzyć kąt nachylenia telefonu, począwszy od poziomego położenia.</string>
+      <string original="Upright">Pionowo</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Ta zakładka pomaga zmierzyć kąt nachylenia telefonu, począwszy od pozycji pionowej.</string>
+      <string original="Side">Bok</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Ta zakładka pomaga zmierzyć kąt nachylenia telefonu, począwszy od pozycji na boku.</string>
+      <string original="Plane">Płaszczyzna</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Ta zakładka pomaga zmierzyć nachylenie płaszczyzny. Pochylenie płaszczyzny jest mierzone, gdy telefon spoczywa płasko na płaszczyźnie, niezależnie od jego na niej orientacji. Rotacja wskazuje kierunek nachylenia.</string>
+    </translation>
+    <translation locale="nl">
+      <title>Helling</title>
+      <category>Gereedschap</category>
+      <description>
+        Meet de hellingshoek van de telefoon.
+
+        Dit hulpmiddel gebruikt de versnellingsmeter om de hellingshoek van de telefoon te bepalen. Als de telefoon op een tafel ligt, is de hellingshoek nul. Bij een hellingshoek die niet nul is, wordt de richting van de helling als rotatie aangegeven.
+
+        Houd er rekening mee dat de definitie van de hoeken is gekozen om een hellingshoek te meten (vooral bij experimenten met een hellend vlak), onafhankelijk van de rotatie (om de z-as) van de telefoon.
+    </description>
+      <string original="Inclination">Helling</string>
+      <string original="Rotation">Rotatie</string>
+      <string original="Flat">Liggend</string>
+      <string original="Tilt up/down">Op/neer kanteling</string>
+      <string original="Angle">Hoek</string>
+      <string original="Tilt left/right">Links/rechts kanteling</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Op dit scherm kun je de kantelingshoek van de smartphone meten, vertrekkend van een horizontale stand.</string>
+      <string original="Upright">Rechtop</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Op dit scherm kun je de kantelingshoek van de smartphone meten, vertrekkend van een vertikale stand.</string>
+      <string original="Side">Zijde</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Op dit scherm kun je de kantelingshoek van de smartphone meten, vertrekkend van een zijdelingse stand.</string>
+      <string original="Plane">Vlak</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Op dit scherm kun je de helling van het vlak meten. De e helling van het vlak wordt bepaald terwijl de smartphone plat op het oppervlak ligt, onafhankelijk van zijn oriëntatie. De rotatie geeft de richting van de helling aan.</string>
+    </translation>
+    <translation locale="ru">
+      <title>Наклон</title>
+      <category>Измерительные инструменты</category>
+      <description>
+        Измерение угла наклона телефона.
+
+        Этот инструмент использует акселерометр для определения наклона телефона. Когда телефон лежит на столе, наклон равен нулю. При ненулевом наклоне его направление указывается как угол поворота.
+
+        Учти, что углы определены так, чтобы измерять наклон (особенно в экспериментах с наклонной плоскостью) независимо от поворота телефона вокруг оси z.
+    </description>
+      <string original="Inclination">Наклон</string>
+      <string original="Rotation">Вращение</string>
+      <string original="Flat">Ровный</string>
+      <string original="Tilt up/down">Наклон вверх/вниз</string>
+      <string original="Angle">Угол</string>
+      <string original="Tilt left/right">Наклон влево/вправо</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Эта вкладка позволяет измерять угол наклона телефона, начиная с горизонтального положения.</string>
+      <string original="Upright">Вертикальный</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Эта вкладка позволяет измерять угол наклона телефона, начиная с вертикального положения.</string>
+      <string original="Side">Боковая сторона</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Эта вкладка позволяет измерять угол наклона телефона, начиная с бокового положения.</string>
+      <string original="Plane">Плоскость</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Эта вкладка позволяет измерять наклон плоскости. Наклон плоскости измеряется по мере того, как телефон остается лежать на поверхности, независимо от его ориентации. Вращение дает направление наклона.</string>
+    </translation>
+    <translation locale="it">
+      <title>Inclinazione</title>
+      <category>Strumenti</category>
+      <description>
+        Misura l'angolo d'inclinazione del telefono.
+
+        Questo strumento usa l'accelerometro per misurare l'inclinazione del telefono. L'inclinazione restituisce l'angolo compreso tra un piano orizzontale e lo schermo del telefono. La rotazione, invece, è la misura dell'angolo di rotazione del telefono attorno all'asse z quando è in posizione verticale.
+    </description>
+      <string original="Inclination">Inclinazione</string>
+      <string original="Rotation">Rotazione</string>
+      <string original="Flat">In piano</string>
+      <string original="Tilt up/down">Inclinazione su/giù</string>
+      <string original="Angle">Angolo</string>
+      <string original="Tilt left/right">Inclinazione sinistra/destra</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">In questa scheda si misura l'angolo d'inclinazione del telefono, partendo dalla posizione orizzontale in piano.</string>
+      <string original="Upright">In piedi</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">In questa scheda si misura l'angolo d'inclinazione del telefono, a partire dalla posizione verticale, in piedi.</string>
+      <string original="Side">Laterale</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">In questa scheda si misura l'angolo d'inclinazione del telefono, quando si trova poggiato su un lato.</string>
+      <string original="Plane">Piano</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">In questa scheda si misura l'inclinazione di un piano. L'inclinazione del piano si ottiene col telefono fermo sulla sua superficie anteriore o posteriore, indipendentemente dall'orientazione. La rotazione fornisce la direzione dell'inclinazione.</string>
+    </translation>
+    <translation locale="el">
+      <title>Κλίση</title>
+      <category>Εργαλεία</category>
+      <description>
+        Μέτρηση της γωνίας κλίσης του τηλεφώνου.
+
+        Αυτό το εργαλείο χρησιμοποιεί το επιταχυνσιόμετρο για να προσδιορίσει την κλίση του τηλεφώνου. Όταν το τηλέφωνο είναι οριζόντιο σε ένα τραπέζι, η κλίση ειναι μηδέν. Στις μη μηδενικές κλίσεις ή κατεύθυνση της κλίσης δίνεται σαν περιστροφή.
+
+        Σημειώστε ότι ο ορισμός των γωνιών επιλέχθηκε με στόχο τη μέτρηση της κλίσης (ιδιαίτερα σε πειράματα με κεκλιμένο επίπεδο) ανεξάρτητα από την περιστροφή ως προς τον άξονα z του τηλεφώνου.
+    </description>
+      <string original="Inclination">Κλίση</string>
+      <string original="Rotation">Περιστροφή</string>
+      <string original="Flat">Επίπεδο</string>
+      <string original="Tilt up/down">Απόκλιση πάνω/κάτω</string>
+      <string original="Angle">Γωνία</string>
+      <string original="Tilt left/right">Απόκλιση δεξιά/αριστερά</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Αυτή η καρτέλα βοηθά τη μέτρηση της γωνίας απόκλισης του τηλεφώνου ξεκινώντας από οριζόντια θέση.</string>
+      <string original="Upright">Κατακόρυφο</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Αυτή η καρτέλα βοηθά τη μέτρηση της γωνίας απόκλισης του τηλεφώνου ξεκινώντας από κατακόρυφη θέση.</string>
+      <string original="Side">Πλευρά</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Αυτή η καρτέλα βοηθά τη μέτρηση της γωνίας απόκλισης του τηλεφώνου ξεκινώντας από πλαϊνή θέση.</string>
+      <string original="Plane">Επίπεδο</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Αυτή η καρτέλα βοηθά να μετρηθεί η κλίση του επιπέδου. Η κλίση του επιπέδου μετριέται καθώς το τηλέφωνο είναι στο επίπεδο της επιφάνειας, ανεξάρτητα από την περιστροφή του. Η περιστροφή δίνει την κατεύθυνση της κλίσης.</string>
+    </translation>
+    <translation locale="ja">
+      <title>傾斜</title>
+      <category>ツール</category>
+      <description>
+        スマートフォンの傾斜角を測定します。
+
+        このツールは加速度センサーを使ってスマートフォンの傾きを求めます。スマートフォンをテーブルの上に置くと、傾斜角はゼロになります。傾斜角がゼロでない場合、傾きの方向は回転角として示されます。
+
+        これらの角度は、スマートフォンの回転（z軸まわり）に関係なく傾斜を測定できるように定義されています（特に斜面を使う実験を想定しています）。
+    </description>
+      <string original="Flat">水平置き</string>
+      <string original="Tilt up/down">前後の傾き</string>
+      <string original="Angle">角度</string>
+      <string original="Tilt left/right">左右の傾き</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">”水平置き”タブは水平に置かれたスマートフォンからの傾斜角度の計測に役立ちます．</string>
+      <string original="Upright">垂直置き</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">”垂直置き”タブは垂直に置かれたスマートフォンからの傾斜角度の計測に役立ちます．</string>
+      <string original="Side">横置き</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">”横置き”タブは長手方向に立てたスマートフォンからの傾斜角度の計測に役立ちます．</string>
+      <string original="Plane">水平度</string>
+      <string original="Inclination">傾斜</string>
+      <string original="Rotation">左右の傾き</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">この水平度タブではスマートフォンが置かれた面の傾き角度の大きさが計測されます．</string>
+    </translation>
+    <translation locale="pt">
+      <title>Inclinação</title>
+      <category>Ferramentas</category>
+      <description>
+        Medida do ângulo de inclinação do aparelho.
+
+        Esta ferramenta usa o acelerômetro para determinar a inclinação do aparelho. Quando em repouso sobre um mesa, a inclinação é zero. Para inclinações diferente de zero, a direcão da inclinação é dada como rotacão.
+
+        A definição do ângulos foi escolhida para determinar uma inclinacão (especialmente para experimentos em um plano inclinado) independente da rotacão (sobre o eixo z) do aparelho.
+    </description>
+      <string original="Flat">Plano</string>
+      <string original="Tilt up/down">Incline para cima/baixo</string>
+      <string original="Angle">Ângulo</string>
+      <string original="Tilt left/right">Incline para esquerda/direita</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Esta aba ajuda a medir o ângulo de inclinição do smartphone, iniciando de uma posição horizontal.</string>
+      <string original="Upright">Vertical</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Esta aba ajuda a medir o ângulo de inclinação do smartphone, iniciando de uma posição vertical.</string>
+      <string original="Side">Lado</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Esta aba ajuda a medir o ângulo de inclinação do smartphone, iniciando de uma posição horizontal (celular deitado).</string>
+      <string original="Plane">Plano</string>
+      <string original="Inclination">Inclinação</string>
+      <string original="Rotation">Rotação</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Esta aba ajuda a medir a inclinação de uma superfície. A inclinação da superfície é medida com o aparelho parado sobre a superfície, independente da sua orientação. A rotação fornece a direção de inclinação.</string>
+    </translation>
+    <translation locale="tr">
+      <title>Eğim</title>
+      <category>Araçlar</category>
+      <description>
+        Telefonun eğim açısını ölç.
+
+        Bu araç, telefonun eğimini belirlemek için ivmeölçeri kullanır. Telefon bir masanın üzerinde dururken eğim sıfırdır. Sıfırdan farklı eğimlerde, eğimin yönü dönme açısı olarak verilir.
+
+        Açıların, telefonun (z ekseni etrafındaki) dönmesinden bağımsız olarak eğimi ölçmek için (özellikle eğik düzlem deneyleri için) tanımlandığını unutma.
+    </description>
+      <string original="Flat">Düz</string>
+      <string original="Tilt up/down">Yukarı / aşağı eğim</string>
+      <string original="Angle">Açı</string>
+      <string original="Tilt left/right">Sola / sağa eğim</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Bu sekme, düz bir konumdan başlayarak telefonun eğim açısını ölçmeye yardımcı olur.</string>
+      <string original="Upright">Dik</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Bu sekme, dik pozisyondan başlayarak telefonun eğim açısını ölçmeye yardımcı olur.</string>
+      <string original="Side">Yan</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Bu sekme, telefonun yana yatma açısını, yan konumdan başlayarak ölçmeye yardımcı olur.</string>
+      <string original="Plane">Uçak</string>
+      <string original="Inclination">Eğim</string>
+      <string original="Rotation">Dönme</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Bu sekme, düzlemin eğimini ölçmeye yardımcı olur. Düzlemin eğimi, telefonun yönü ne olursa olsun, yüzeye yaslandığı için ölçülür. Döndürme eğim yönünü verir.</string>
+    </translation>
+    <translation locale="zh_Hant">
+      <title>傾斜度</title>
+      <category>工具</category>
+      <description>
+        測量手機的傾斜角度。
+
+	此工具利用加速儀測得手機的傾斜度。當手機放置於桌面上時，傾斜度為零。當傾斜度不為零時，傾斜的方向以角度顯示。
+
+	注意，此處角度的定義已為測量傾斜度而設計（尤其是傾斜面實驗等），與手機的旋轉（對z軸）無關。
+    </description>
+      <string original="Inclination">傾斜度</string>
+      <string original="Rotation">旋轉角度</string>
+      <string original="Flat">平放</string>
+      <string original="Tilt up/down">前後傾斜角度</string>
+      <string original="Angle">角度</string>
+      <string original="Tilt left/right">左右傾斜角度</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">此分頁可測量手機由水平平放位置開始傾斜時的角度。</string>
+      <string original="Upright">直立</string>
+    </translation>
+    <translation locale="fr">
+      <title>Inclinaison</title>
+      <category>Outils</category>
+      <description>
+        Mesure de l'inclinaison du téléphone.
+
+        Cet outil utilise l'accéléromètre pour déterminer l'angle d’inclinaison du téléphone. Lorsque le téléphone est horizontal, l'inclinaison est nulle. Pour une inclinaison non nulle, le sens de l'inclinaison est donné par la mesure de la rotation.
+
+        Ces définitions été choisies pour facilité la mesure d'une inclinaison (en particulier pour les expériences de plan incliné) indépendamment de la valeur de la rotation (autour de l'axe z) du téléphone.
+    </description>
+      <string original="Flat">Horizontal</string>
+      <string original="Tilt up/down">Rotation haut/bas</string>
+      <string original="Tilt left/right">Rotation gauche/droite</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Cet onglet mesure les angles d'inclinaison du téléphone, à partir d'une position horizontale.</string>
+      <string original="Upright">Vertical</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Cet onglet mesure les angles d'inclinaison du téléphone, à partir d'une position verticale.</string>
+      <string original="Side">Coté</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Cet onglet mesure les angles d'inclinaison du téléphone, à partir d'une position où le téléphone est posé sur le coté.</string>
+      <string original="Plane">Plan</string>
+      <string original="Inclination">Inclinaison</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Cet onglet mesure l'inclinaison d'un plan. Cette inclinaison est mesurée en mettant le téléphone à plat sur la surface, indépendamment de son orientation. La rotation donne la direction de l'inclinaison.</string>
+    </translation>
+    <translation locale="vi">
+      <title>Độ nghiêng</title>
+      <category>Công cụ</category>
+      <description>
+        Đo góc nghiêng của điện thoại.
+
+        Công cụ này dùng gia tốc kế để xác định góc nghiêng của điện thoại. Khi điện thoại được đặt trên mặt bàn, độ nghiêng bằng 0. Đối với độ nghiêng khác không, hướng của độ nghiêng được đo theo độ quay.
+
+        Chú ý, định nghĩa của góc nghiêng đã được chọn cho việc xác định góc nghiêng (đặc biệt cho thí nghiệm mặt phẳng nghiêng) độc lập với độ quay (quanh trục z) của điện thoại.
+    </description>
+      <string original="Flat">Mặt ngang</string>
+      <string original="Tilt up/down">Nghiêng lên/xuống</string>
+      <string original="Angle">Góc</string>
+      <string original="Tilt left/right">Độ xoay trái/phải</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Mục này giúp đo độ nghiêng của điện thoại, bắt đầu từ vị trí nằm ngang.</string>
+      <string original="Upright">Thẳng đứng</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Mục này giúp đo độ nghiêng của điện thoại, bắt đầu từ vị ví thẳng đứng.</string>
+      <string original="Side">Cạnh</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Mục này giúp đo góc nghiêng của điện thoại, bắt đầu từ vị trí cạnh bên.</string>
+      <string original="Plane">Mặt phẳng</string>
+      <string original="Inclination">Độ nghiêng</string>
+      <string original="Rotation">Góc quay</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Mục này để đo độ nghiêng của mặt phẳng. Độ nghiêng của mặt phẳng được đo khi điện thoại được gắn nằm cố định trên mặt phẳng, bất kể hướng nào. Độ quay cho biết hướng của mặt phẳng.</string>
+    </translation>
+    <translation locale="zh_Hans">
+      <title>倾角测量</title>
+      <category>工具</category>
+      <description>
+        测量手机的倾斜角度。
+
+        该工具使用加速度计来确定手机倾斜角。当手机放置在桌上时，倾斜角为0。当倾斜角非零时，倾斜方向为转动方向。
+
+       注意，这里角度的定义是用来测试倾斜角的（尤其是斜面实验），和手机（关于z轴）的旋转无关。
+    </description>
+      <string original="Flat">水平</string>
+      <string original="Tilt up/down">向上/向下倾斜</string>
+      <string original="Angle">角度</string>
+      <string original="Tilt left/right">向左/向右倾斜</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">此表协助测量从水平位置开始计算的手机倾斜角。</string>
+      <string original="Upright">垂直</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">此表协助测量从垂直位置开始计算的手机倾斜角。</string>
+      <string original="Side">侧边</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">此表协助测量从侧边位置开始计算的手机倾斜角。</string>
+      <string original="Plane">平面</string>
+      <string original="Inclination">倾角</string>
+      <string original="Rotation">旋转角度</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">此表协助测量某平面的倾角。手机平放在表面时，无论方向如何，能测得该平面的倾角。旋转角度给出了倾角的方向。</string>
+    </translation>
+    <translation locale="sr">
+      <title>Nagib</title>
+      <category>Alati</category>
+      <description>
+        Meri ugao nagiba telefona.
+
+        Ovaj alat koristi akcelerometar za određivanje nagiba telefona. Kada telefon leži na stolu, nagib je jednak nuli. Za nagib različit od nule, smer nagiba se prikazuje kao ugao rotacije.
+
+        Imaj u vidu da je definicija uglova izabrana za merenje nagiba (posebno za eksperimente sa kosom ravni), nezavisno od rotacije telefona (oko z ose).
+    </description>
+      <string original="Flat">Polegnut</string>
+      <string original="Tilt up/down">Nagnuti ka gore/dole</string>
+      <string original="Angle">Ugao</string>
+      <string original="Tilt left/right">Nagnuti ulevo/udesno</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Ova kartica Vam pomaže da izmerite ugao naginjanja telefona, počevši od horizontalnog položaja.</string>
+      <string original="Upright">Uspravno</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Ova kartica Vam omogućava da izmerite ugao naginjanja telefona, počevši od uspravnog položaja.</string>
+      <string original="Side">Strana</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Ova kartica vam omogućava da izmerite ugao naginjanja telefona, počevši od bočne pozicije.</string>
+      <string original="Plane">Ravno</string>
+      <string original="Inclination">Nagib</string>
+      <string original="Rotation">Rotacija</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Ova kartica Vam pomaže da izmerite ugao naginjanja ravni uređaja. Ugao naginjanja ravni uređaja se meri dok telefon miruje na ravnoj površini, bez obzira na njegovu orijentaciju. Rotacija daje pravac naginjanja ravni.</string>
+    </translation>
+    <translation locale="sr_Latn">
+      <title>Nagib</title>
+      <category>Alati</category>
+      <description>
+        Izmerite ugao nagiba telefona.
+
+         Ovaj alat koristi akcelerometar da odredi nagib telefona. Kada se telefon nalazi na stolu, nagib je nula. Za nagib koji nije nula, pravac nagiba se daje kao rotacija.
+
+         Imajte na umu da je definicija uglova odabrana za zadatak merenja nagiba (naročito za eksperimente sa nagibom), nezavisno od rotacije (oko z ose) telefona.
+    </description>
+      <string original="Flat">Polegnut</string>
+      <string original="Tilt up/down">Nagnuti ka gore/dole</string>
+      <string original="Angle">Ugao</string>
+      <string original="Tilt left/right">Nagnuti ulevo/udesno</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Ova kartica Vam pomaže da izmerite ugao naginjanja telefona, počevši od horizontalnog položaja.</string>
+      <string original="Upright">Uspravno</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Ova kartica Vam omogućava da izmerite ugao naginjanja telefona, počevši od uspravnog položaja.</string>
+      <string original="Side">Strana</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Ova kartica vam omogućava da izmerite ugao naginjanja telefona, počevši od bočne pozicije.</string>
+      <string original="Plane">Ravno</string>
+      <string original="Inclination">Nagib</string>
+      <string original="Rotation">Rotacija</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Ova kartica Vam pomaže da izmerite ugao naginjanja ravni uređaja. Ugao naginjanja ravni uređaja se meri dok telefon miruje na ravnoj površini, bez obzira na njegovu orijentaciju. Rotacija daje pravac naginjanja ravni.</string>
+    </translation>
+    <translation locale="es">
+      <title>Inclinación</title>
+      <category>Herramientas</category>
+      <description>
+        Mida el ángulo de inclinación del teléfono.
+
+         Esta herramienta usa el acelerómetro del teléfono para determinar la inclinación . Cuando el teléfono descansa sobre una mesa, la inclinación es cero. Para una inclinación distinta de cero, la dirección de la inclinación se da como rotación.
+
+         Tenga en cuenta que la definición de los ángulos se ha elegido para la tarea de medir una inclinación (especialmente para experimentos de plano inclinado) independiente de la rotación (alrededor del eje z) del teléfono
+    </description>
+      <string original="Flat">Horizontal</string>
+      <string original="Tilt up/down">Inclinación arriba/abajo</string>
+      <string original="Angle">Ángulo</string>
+      <string original="Tilt left/right">Inclinación izquierda/derecha</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Esta pestaña ayuda a medir el ángulo de inclinación del teléfono, comenzando desde una posición plana.</string>
+      <string original="Upright">Vertical</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Esta pestaña ayuda a medir el ángulo de inclinación del teléfono, comenzando desde una posición vertical.</string>
+      <string original="Side">Lado</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Esta pestaña ayuda a medir el ángulo de inclinación del teléfono, comenzando desde una posición lateral.</string>
+      <string original="Plane">Plano inclinado</string>
+      <string original="Inclination">Inclinación</string>
+      <string original="Rotation">Rotación</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Esta pestaña ayuda a medir la inclinación de un plano. La inclinación del plano se mide mientras que el teléfono descansa sobre la superficie, independientemente de su orientación. La rotación da la dirección de la inclinación.</string>
+    </translation>
+    <translation locale="ka">
+      <title>გადახრა</title>
+      <category>ხელსაწყოები</category>
+      <description>
+        გაზომე ტელეფონის დახრის კუთხე.
+
+        ეს ხელსაწყო ტელეფონის დახრის განსასაზღვრად აქსელერომეტრს იყენებს. როცა ტელეფონი მაგიდაზე დევს, დახრა ნულის ტოლია. არანულოვანი დახრის შემთხვევაში დახრის მიმართულება მობრუნების კუთხით გამოისახება.
+
+        გაითვალისწინე, რომ კუთხეების განსაზღვრება შერჩეულია დახრის გაზომვისთვის (განსაკუთრებით დახრილ სიბრტყეზე ექსპერიმენტებისთვის), ტელეფონის მობრუნებისგან (z ღერძის გარშემო) დამოუკიდებლად.
+    </description>
+      <string original="Flat">სიბრტყე</string>
+      <string original="Tilt up/down">დახრა ზემოთ/ქვემოთ</string>
+      <string original="Angle">კუთხე</string>
+      <string original="Tilt left/right">დახრა მარცხნივ/მარჯვნივ</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">ეს გვერდი გეხმარება გაზომო ტელეფონის დახრის კუთხე, როდესაც იწყებთ ბრტყელი პოზიციიდან.</string>
+      <string original="Upright">მაღლა</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">ეს გვერდი გეხმარება გაზომო ტელეფონის დახრის კუთხე, ტელეფონის ვერტიკალური მდგომარეობიდან.</string>
+      <string original="Side">გვერდი</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">ეს გვერდი გეხმარება გაზომო ტელეფონის დახრის კუთხე, ლანდშაფტის მდგომარეობაში დაყენებულ იტელეფონის მდგომარეობიდან.</string>
+      <string original="Plane">სიბრტყე</string>
+      <string original="Inclination">დახრა</string>
+      <string original="Rotation">მობრუნება</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">ეს ვერდი გეხმარება სიბრტყის დახრის გამოთვლაში. სიბრტყის დახრის გამოსათვლელად ტელეფონი მოათავსე ამ სიბრტყეზე (დაწვენილ მდგომარეობაში). მობრუნებსი კუთხე გვაძლევს დახრის მიმართულებას.</string>
+    </translation>
+    <translation locale="hi">
+      <title>अवनत कोण</title>
+      <category>टूल्स</category>
+      <description>
+        फ़ोन का अवनत कोण मापता है।
+
+        यह टूल  फोन के झुकाव को निर्धारित करने के लिए एक्सेलेरोमीटर का उपयोग करता है। जब फोन एक टेबल पर टिका होता है, तो झुकाव शून्य होता है। गैर-शून्य झुकाव के लिए, झुकाव की दिशा रोटेशन के रूप में दी जाती है।
+
+        ध्यान दें, कि कोणों की परिभाषा को फोन के रोटेशन (Z- अक्ष के परितः)  से स्वतंत्र झुकाव (विशेष रूप से, झुके हुए तलों वाले प्रयोगों के लिए) को मापने  के लिए चुना गया है।
+    </description>
+      <string original="Flat">समतल</string>
+      <string original="Tilt up/down">झुकाव ऊपर / नीचे</string>
+      <string original="Angle">कोण</string>
+      <string original="Tilt left/right">झुकाव बाएं /दायें</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">यह टैब समतल स्थिति से आरंभ होकर, फ़ोन के झुकाव कोण को मापने में सहायता करता है।</string>
+      <string original="Upright">उर्ध्व स्थिति</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">यह टैब एक उर्ध्व स्थिति से आरंभ होकर, फोन के झुकाव कोण को मापने में सहायता करता है।</string>
+      <string original="Side">पार्श्व</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">यह टैब फोन की एक पार्श्व स्थिति से आरंभ होने वाले कोण के मापन में सहायता करता है।</string>
+      <string original="Plane">समतल</string>
+      <string original="Inclination">अवनति</string>
+      <string original="Rotation">घूर्णन</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">यह टैब किसी समतल के झुकाव को मापने में सहायता करता है। यहाँ समतल के झुकाव को मापा जाता है क्योंकि फोन समतल पर स्थित रहता है, चाहे समतल का अभिविन्यास कुछ भी हो। घूर्णन झुकाव की दिशा देता है।</string>
+    </translation>
+    <translation locale="ta">
+      <title>சாய்வு</title>
+      <category>கருவிகள்</category>
+      <description>
+        தொலைபேசியின் சாய்வுக் கோணத்தை அளவிடுகிறது.
+
+        இந்தக் கருவி தொலைபேசியின் சாய்வைத் தீர்மானிக்க முடுக்கமானியைப் பயன்படுத்துகிறது. தொலைபேசி ஒரு மேஜையில் வைக்கப்படும்போது, சாய்வு பூஜ்ஜியமாக இருக்கும். பூஜ்ஜியமற்ற சாய்வுக்கு, சாய்வின் திசையானது சுழற்சி வடிவத்தில் கொடுக்கப்படுகிறது.
+
+        தொலைபேசியின் சுழற்சியைச் (z அச்சைப் பற்றி) சாராத சாய்வை (குறிப்பாக சாய்தள சோதனைகளுக்கு) அளவிடும் பணிக்காக கோணங்கள் தேர்ந்தெடுக்கப்பட்டுள்ளது என்பதை நினைவில் கொள்க.
+    </description>
+      <string original="Flat">தரை</string>
+      <string original="Tilt up/down">கீழ்/மேல் சாய்வு</string>
+      <string original="Angle">கோணம்</string>
+      <string original="Tilt left/right">இட/வல சாய்வு</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">இந்தப் பட்டி, ஒரு தட்டையான நிலையில் இருந்து தொடங்கி, தொலைபேசியின் சாய்வு கோணத்தை அளவிட உதவுகிறது.</string>
+      <string original="Upright">நிமிர்ந்த நிலை</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">இந்தப் பட்டி, நேரான(நின்ற) நிலையில் இருந்து தொடங்கி, தொலைபேசியின் சாய்வுக் கோணத்தை அளவிட உதவுகிறது.</string>
+      <string original="Side">ஓரங்கள்</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">இந்தப் பட்டி, பக்கவாட்டு நிலையில் இருந்து தொடங்கி, தொலைபேசியின் சாய்வு கோணத்தை அளவிட உதவுகிறது.</string>
+      <string original="Plane">கிடைநிலை</string>
+      <string original="Inclination">சாய்வு</string>
+      <string original="Rotation">சுழற்சி</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">இந்தப் பட்டி கிடைநிலை சாய்வை அளவிட உதவுகிறது. தொலைபேசி அதன் சாய்நிலையைப் பொருட்படுத்தாமல் மேற்பரப்பில் தட்டையாக இருப்பதாகக் கொண்டு கிடைநிலை சாய்வை அளவிடப்படுகிறது. சுழற்சி சாய்வின் திசையை அளிக்கிறது.</string>
+    </translation>
+    <translation locale="bn"/>
+    <translation locale="gu">
+      <title>ઢોળાવ</title>
+      <category>ટૂલ્સ</category>
+      <description>
+        ફોનના ઢોળાવના ખૂણાને માપો.
+
+        આ ટૂલ ફોનના ઢોળાવને શોધવા માટે એક્સીલેરોમીટરનો ઉપયોગ કરે છે. જ્યારે ફોન ટેબલ પર હોય છે, ત્યારે ઢોળાવ શૂન્ય હોય છે. શૂન્ય ન હોય તેવા ઢોળાવ માટે, ઢોળાવની દિશા પરિભ્રમણ તરીકે આપવામાં આવે છે.
+
+        નોંધ કરો કે ખૂણાની વ્યાખ્યા ફોનના પરિભ્રમણ (z અક્ષ વિશે) ની બદલે, ઢોળાવ (ખાસ કરીને ઢોળાવવાળા સમતલ પ્રયોગો માટે) માપવા માટે પસંદ કરવામાં આવે છે.
+    </description>
+      <string original="Flat">સપાટ</string>
+      <string original="Tilt up/down">ટિલ્ટ ઉપર/નીચે</string>
+      <string original="Angle">ખૂણો</string>
+      <string original="Tilt left/right">ટિલ્ટ ડાબો/જમણો</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">આ ટેબ સપાટ સ્થિતિથી શરૂ કરીને ફોનના ટિલ્ટ ખૂણાને માપવામાં મદદ કરે છે.</string>
+      <string original="Upright">ઉભું</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">આ ટેબ ફોનને સીધો ઉભો રાખીને તેના ટિલ્ટ ખૂણાને માપવામાં મદદ કરે છે.</string>
+      <string original="Side">બાજુ</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">આ ટેબ બાજુ (સાઇડ) સ્થિતિથી શરૂ કરીને ફોનના ટિલ્ટ ખૂણાને માપવામાં મદદ કરે છે.</string>
+      <string original="Plane">પ્લેન</string>
+      <string original="Inclination">ઢોળાવ</string>
+      <string original="Rotation">પરિભ્રમણ</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">આ ટેબ પ્લેનના ઢોળાવને માપવામાં મદદ કરે છે. ફોન સપાટી પર સપાટ રહે છે ત્યારે પ્લેનનો ઢોળાવ માપવામાં આવે છે, પછી ભલે ઓરીએન્ટેશન કઈ પણ હોય. પરિભ્રમણ ઢોળાવની દિશા આપે છે.</string>
+    </translation>
+    <translation locale="kn"/>
+    <translation locale="or"/>
+    <translation locale="ko">
+      <title>기울기</title>
+      <category>도구</category>
+      <description>
+        휴대전화의 기울기 각도를 측정합니다.
+
+        이 도구는 가속도계를 사용하여 휴대전화의 기울기를 측정합니다. 휴대전화가 탁자 위에 놓여 있을 때 기울기는 0입니다. 0이 아닌 기울기의 경우 기울기 방향은 회전 각도로 정해집니다.
+
+        주의, 각도의 정의는 전화기의 회전(z축 기준)과 관계없이 기울기(특히 경사면 실험의 경우)를 측정하는 작업을 위해 임의로 선택되었습니다.
+    </description>
+      <string original="Flat">수평</string>
+      <string original="Tilt up/down">위/아래 기울기</string>
+      <string original="Angle">각도</string>
+      <string original="Tilt left/right">좌/우 기울기</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">이 탭은 평평한 위치에서 시작한 휴대전화의 기울기 각도를 측정하는 데 도움이 됩니다.</string>
+      <string original="Upright">수직</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">이 탭은 휴대폰을 세운 상태(수직 위치)에서 시작하여 기울어진 각도를 측정하는 데 도움이 됩니다.</string>
+      <string original="Side">사이드</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">이 탭은 측면 위치에서 시작한 휴대전화의 기울기 각도를 측정하는 데 도움이 됩니다.</string>
+      <string original="Plane">평면</string>
+      <string original="Inclination">기울기</string>
+      <string original="Rotation">회전</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">이 탭은 평면의 기울기를 측정하는 데 도움이 됩니다. 평면의 기울기는 방향에 관계없이 전화기가 표면에 평평하게 놓여 있을 때 측정됩니다. 회전은 기울기의 방향을 제공합니다.</string>
+    </translation>
+    <translation locale="az">
+      <title>Maillik</title>
+      <category>Alətlər</category>
+      <description>
+        Telefonun maillik bucağını ölçün.
+
+        Bu alət telefonun mailliyini təyin etmək üçün akselerometrdən istifadə edir. Telefon masanın üzərində düz dayandıqda maillik sıfırdır. Sıfırdan fərqli maillikdə mailliyin istiqaməti dönmə kimi verilir.
+
+        Nəzərə alın ki, bucaqların tərifi mailliyin (xüsusilə mail müstəvi təcrübələri üçün) telefonun z oxu ətrafında dönməsindən asılı olmadan ölçülməsi üçün seçilib.
+    </description>
+      <string original="Flat">Düz</string>
+      <string original="Tilt up/down">Yuxarı/aşağı əyilmə</string>
+      <string original="Angle">Bucaq</string>
+      <string original="Tilt left/right">Sola/sağa əyilmə</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a flat position.">Bu bölmə telefonun düz vəziyyətdən başlayaraq əyilmə bucağını ölçməyə kömək edir.</string>
+      <string original="Upright">Şaquli</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from an upright position.">Bu bölmə telefonun şaquli vəziyyətdən başlayaraq əyilmə bucağını ölçməyə kömək edir.</string>
+      <string original="Side">Yan</string>
+      <string original="This tab helps to measure the tilting angle of the phone, starting from a sideways position.">Bu bölmə telefonun yan vəziyyətdən başlayaraq əyilmə bucağını ölçməyə kömək edir.</string>
+      <string original="Plane">Müstəvi</string>
+      <string original="Inclination">Maillik</string>
+      <string original="Rotation">Dönmə</string>
+      <string original="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination.">Bu bölmə müstəvinin mailliyini ölçməyə kömək edir. Müstəvinin mailliyi telefon səthin üzərində düz dayanarkən, onun yönümündən asılı olmayaraq ölçülür. Dönmə isə mailliyin istiqamətini verir.</string>
+    </translation>
+  </translations>
+  <data-containers>
+    <container size="1">accX</container>
+    <container size="1">accY</container>
+    <container size="1">accZ</container>
+    <container size="1">accT</container>
+    <container size="0">tiltFlatUD</container>
+    <container size="0">tiltFlatLR</container>
+    <container size="0">tiltUprightUD</container>
+    <container size="0">tiltUprightLR</container>
+    <container size="0">tiltSideUD</container>
+    <container size="0">tiltSideLR</container>
+    <container size="0">angle</container>
+    <container size="0">anglePlane</container>
+    <container size="0">t</container>
+  </data-containers>
+  <input>
+    <sensor type="accelerometer" rate="2" average="true">
+      <output component="x">accX</output>
+      <output component="y">accY</output>
+      <output component="z">accZ</output>
+      <output component="t">accT</output>
+    </sensor>
+  </input>
+  <views>
+    <view label="Flat">
+      <grid maxWidth="1" maxWidthUnit="screen" spacing="1">
+        <vertical>
+          <graph label="Tilt up/down" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">tiltFlatUD</input>
+          </graph>
+          <value label="Tilt up/down" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>tiltFlatUD</input>
+          </value>
+        </vertical>
+        <vertical>
+          <graph label="Tilt left/right" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">tiltFlatLR</input>
+          </graph>
+          <value label="Tilt left/right" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>tiltFlatLR</input>
+          </value>
+        </vertical>
+      </grid>
+      <info label="This tab helps to measure the tilting angle of the phone, starting from a flat position."/>
+    </view>
+    <view label="Upright">
+      <grid maxWidth="1" maxWidthUnit="screen" spacing="1">
+        <vertical>
+          <graph label="Tilt up/down" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">tiltUprightUD</input>
+          </graph>
+          <value label="Tilt up/down" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>tiltUprightUD</input>
+          </value>
+        </vertical>
+        <vertical>
+          <graph label="Tilt left/right" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">tiltUprightLR</input>
+          </graph>
+          <value label="Tilt left/right" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>tiltUprightLR</input>
+          </value>
+        </vertical>
+      </grid>
+      <info label="This tab helps to measure the tilting angle of the phone, starting from an upright position."/>
+    </view>
+    <view label="Side">
+      <grid maxWidth="1" maxWidthUnit="screen" spacing="1">
+        <vertical>
+          <graph label="Tilt up/down" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">tiltSideUD</input>
+          </graph>
+          <value label="Tilt up/down" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>tiltSideUD</input>
+          </value>
+        </vertical>
+        <vertical>
+          <graph label="Tilt left/right" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">tiltSideLR</input>
+          </graph>
+          <value label="Tilt left/right" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>tiltSideLR</input>
+          </value>
+        </vertical>
+      </grid>
+      <info label="This tab helps to measure the tilting angle of the phone, starting from a sideways position."/>
+    </view>
+    <view label="Plane">
+      <grid maxWidth="1" maxWidthUnit="screen" spacing="1">
+        <vertical>
+          <graph label="Inclination" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">angle</input>
+          </graph>
+          <value label="Inclination" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>angle</input>
+          </value>
+        </vertical>
+        <vertical>
+          <graph label="Rotation" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Angle" unitY="@degree" partialUpdate="true" style="lines">
+            <input axis="x">t</input>
+            <input axis="y">anglePlane</input>
+          </graph>
+          <value label="Rotation" size="2" precision="2" scientific="false" unit="@degree" factor="1">
+            <input>anglePlane</input>
+          </value>
+        </vertical>
+      </grid>
+      <info label="This tab helps to measure the inclination of the plane. The inclination of the plane is measured as the phone rests flat on the surface, regardless of its orientation. The rotation gives the direction of the inclination."/>
+    </view>
+  </views>
+  <analysis sleep="0.5">
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accY</input>
+      <input clear="false">accZ</input>
+      <output clear="false">tiltFlatUD</output>
+    </formula>
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accX</input>
+      <input clear="false">accZ</input>
+      <output clear="false">tiltFlatLR</output>
+    </formula>
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accZ</input>
+      <input clear="false">accY</input>
+      <output clear="false">tiltUprightUD</output>
+    </formula>
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accX</input>
+      <input clear="false">accY</input>
+      <output clear="false">tiltUprightLR</output>
+    </formula>
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accY</input>
+      <input clear="false">accX</input>
+      <output clear="false">tiltSideUD</output>
+    </formula>
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accZ</input>
+      <input clear="false">accX</input>
+      <output clear="false">tiltSideLR</output>
+    </formula>
+    <formula formula="atan2(sqrt([1_]*[1_]+[2_]*[2_]),[3_])*57.29577951">
+      <input clear="false">accX</input>
+      <input clear="false">accY</input>
+      <input clear="false">accZ</input>
+      <output clear="false">angle</output>
+    </formula>
+    <formula formula="atan2([1_],[2_])*57.29577951">
+      <input clear="false">accX</input>
+      <input clear="false">accY</input>
+      <output clear="false">anglePlane</output>
+    </formula>
+    <append>
+      <input clear="false">accT</input>
+      <output clear="false">t</output>
+    </append>
+  </analysis>
+  <export>
+    <set name="Flat">
+      <data name="t (s)">t</data>
+      <data name="Tilt up/down (deg)">tiltFlatUD</data>
+      <data name="Tilt left/right (deg)">tiltFlatLR</data>
+    </set>
+    <set name="Upright">
+      <data name="t (s)">t</data>
+      <data name="Tilt up/down (deg)">tiltUprightUD</data>
+      <data name="Tilt left/right (deg)">tiltUprightLR</data>
+    </set>
+    <set name="Side">
+      <data name="t (s)">t</data>
+      <data name="Tilt up/down (deg)">tiltSideUD</data>
+      <data name="Tilt left/right (deg)">tiltSideLR</data>
+    </set>
+    <set name="Plane">
+      <data name="t (s)">t</data>
+      <data name="Inclination (deg)">angle</data>
+      <data name="Rotation (deg)">anglePlane</data>
+    </set>
+  </export>
+</phyphox>
