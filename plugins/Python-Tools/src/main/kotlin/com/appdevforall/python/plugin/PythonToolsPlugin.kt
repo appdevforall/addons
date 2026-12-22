@@ -26,8 +26,8 @@ import org.appdevforall.codeonthego.plugins.services.IdeEditorService
 import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import org.appdevforall.codeonthego.plugins.services.IdeTemplateService
 import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
-import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import org.appdevforall.codeonthego.plugins.services.IdeTerminalService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import org.appdevforall.codeonthego.plugins.services.TerminalCommandResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,6 +37,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -45,8 +46,8 @@ import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.ZipInputStream
 
 /**
  * Python Tools plugin.
@@ -144,7 +145,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     override fun activate(): Boolean {
         installPyHooks()
         registerTemplates()
-        // A cancelled install kills only its shell; wait for it to wind down before starting another.
+        // Cancelling the last install cancels its host command. Wait for that job to end before starting another; the
+        // host may still be stopping the command's processes.
         val previous = installJob
         previous?.cancel()
         installJob = scope.launch {
@@ -163,7 +165,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     override fun deactivate(): Boolean {
-        installJob?.cancel()
+        // Every job: the Python install, requirements installs, module checks and Run watchers. Their host commands
+        // are cancelled with them. A program running in the Terminal keeps running. The scope stays usable for
+        // the next activate().
+        scope.coroutineContext.cancelChildren()
         templateService?.let { service ->
             service.unregisterTemplate(FLASK_CGT)
             service.unregisterTemplate(STARTER_CGT)
@@ -563,7 +568,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (!TestRecovery.isPlainModuleName(module)) return false
         val script = TestRecovery.moduleCheckScript(root, module, ::singleQuote)
         return try {
-            val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
+            val result = cmd.runToEnd(script, PROBE_TIMEOUT_MS)
             TestRecovery.probeVerdict(
                 succeeded = result is CommandResult.Success && result.exitCode == 0,
                 exitCode = (result as? CommandResult.Failure)?.exitCode,
@@ -609,7 +614,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             syncInFlight.set(false)
             return
         }
-        scope.launch {
+        // ATOMIC: a deactivate before the body starts must still reach the finally, or no sync would run again.
+        scope.launch(start = CoroutineStart.ATOMIC) {
             var retry = false
             try {
                 installJob?.join()
@@ -627,6 +633,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     }
                 }
                 runRequirementsSync(cmd, root)
+            } catch (e: CancellationException) {
+                retry = true
+                throw e
             } finally {
                 syncInFlight.set(false)
                 if (retry) requirementsSyncedRoot.compareAndSet(path, null)
@@ -652,12 +661,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private suspend fun pipInstallRequirements(cmd: IdeCommandService, root: File? = null): CommandResult? = try {
-        pipLock.withLock {
-            cmd.executeCommand(
-                shell(requirementsInstallScript(root)),
-                timeoutMs = 300_000L,
-            ).await()
-        }
+        pipLock.withLock { cmd.runToEnd(requirementsInstallScript(root), 300_000L) }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
@@ -668,6 +672,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun isPythonProjectOpen(): Boolean =
         PythonDomain.isPythonProject(projectService?.getCurrentProject()?.rootDir)
+
+    /** Runs [script] and waits for its result. Cancelling the wait cancels the command on the host. */
+    private suspend fun IdeCommandService.runToEnd(script: String, timeoutMs: Long): CommandResult {
+        val execution = executeCommand(shell(script), timeoutMs = timeoutMs)
+        return HostCommands.awaitOrCancel({ execution.await() }, execution::cancel)
+    }
 
     private fun shell(script: String): CommandSpec.ShellCommand {
         val environment = mutableMapOf("PYTHONUNBUFFERED" to "1")
@@ -952,7 +962,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         InstallDiagnostics.pythonInstallFailureMessage(label, result.error, result.stderr, result.stdout, result.exitCode)
 
     private suspend fun probe(cmd: IdeCommandService, script: String): Boolean = try {
-        val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
+        val result = cmd.runToEnd(script, PROBE_TIMEOUT_MS)
         result is CommandResult.Success && result.exitCode == 0
     } catch (e: CancellationException) {
         throw e
@@ -1010,7 +1020,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private suspend fun checkOnce(cmd: IdeCommandService, script: String, timeoutMs: Long): Check = try {
-        when (val result = cmd.executeCommand(shell(script), timeoutMs = timeoutMs).await()) {
+        when (val result = cmd.runToEnd(script, timeoutMs)) {
             is CommandResult.Success -> Check.WORKS
             is CommandResult.Failure -> InstallDiagnostics.checkResult(result.exitCode, result.error)
             is CommandResult.Cancelled -> Check.UNKNOWN
