@@ -44,10 +44,7 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
 
@@ -114,7 +111,6 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         @Volatile var commandId: String? = null
         @Volatile var root: File? = null // The project root the run in commandId started in.
         var file: File? = null // The file the run in commandId runs, if any. Read and written only while holding terminalLock.
-        val taps = AtomicInteger()
     }
 
     /** What a Run tap starts: the [command], and the [file] it runs, so another slot running that file stops first. */
@@ -124,8 +120,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     // Run current file on the entry point itself uses Run app's run.
     private val terminalLock = Mutex()
     private val terminalSlots = mapOf(ACTION_RUN_APP to TerminalSlot(), ACTION_RUN_CURRENT_FILE to TerminalSlot())
-    // Run current file taps in the order the student made them, counted on the main thread before any file check.
-    private val currentFileTaps = AtomicLong()
+    // Both Run actions' taps in the order the student made them, numbered on the main thread before any file check.
+    private val runTaps = RunTaps()
 
     // One sync or Python check at a time: each check starts Python and can take over a minute, and the
     // toolbar refreshes often.
@@ -139,13 +135,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         commandService = context.services.get(IdeCommandService::class.java)
         uiService = context.services.get(IdeUIService::class.java)
         tooltipService = context.services.get(IdeTooltipService::class.java)
-        terminalService = try {
-            context.services.get(IdeTerminalService::class.java)
-        } catch (e: LinkageError) {
-            // Code on the Go before 26.42 has no Terminal service: Run then uses Build Output, as before.
-            Log.w(TAG, "IdeTerminalService is not available", e)
-            null
-        }
+        // Every Code on the Go this plugin installs on (plugin.min_ide_version) has the Terminal service.
+        terminalService = context.services.get(IdeTerminalService::class.java)
         Log.i(TAG, "Python Tools initialized")
         return true
     }
@@ -228,8 +219,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 description = "Run the Python app (app.py, main.py, manage.py, __main__.py, or wsgi.py)",
                 icon = R.drawable.ic_run_server,
                 category = BuildActionCategory.BUILD,
-                command = shell(if (terminalService != null) TERMINAL_HANDOFF else RUN_APP_SCRIPT),
-                timeoutMs = if (terminalService != null) 10_000 else 1_800_000,
+                command = shell(TERMINAL_HANDOFF),
+                timeoutMs = 10_000,
             ),
         )
 
@@ -242,8 +233,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     description = "Run ${current.name}",
                     icon = R.drawable.ic_run_python,
                     category = BuildActionCategory.BUILD,
-                    command = shell(if (terminalService != null) TERMINAL_HANDOFF else "exec python \"${current.absolutePath}\""),
-                    timeoutMs = if (terminalService != null) 10_000 else 1_800_000,
+                    command = shell(TERMINAL_HANDOFF),
+                    timeoutMs = 10_000,
                 ),
             )
         }
@@ -284,16 +275,22 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         // The project the run belongs to, taken now: the student can open another project before it ends.
         val root = projectService?.getCurrentProject()?.rootDir
         testImport.started(actionId, root)
-        if (terminalService == null) return
+        if (!isRunAction(actionId)) return
+        if (terminalService == null) {
+            notify("Could not open the Terminal.")
+            return
+        }
+        // Numbered here, on the main thread, so a tap whose file check ends late can't replace a newer tap's run.
+        val tap = runTaps.tap()
         // The host calls this on the main thread, so every file check runs off it, in a coroutine.
         when (actionId) {
-            // The build action already said the program runs in the Terminal, so say why nothing does.
+            // The build action already said the run goes to the Terminal, so say why nothing does.
             ACTION_RUN_APP -> if (root == null) {
                 notify("Open a project first.")
             } else {
-                runInTerminal(actionId, root) {
+                runInTerminal(actionId, root, tap) {
                     val entry = entryPointFile(root) ?: run {
-                        notify("No entry point found. Add main.py or app.py to the project folder.", long = true)
+                        notify("No entry point. Add main.py or app.py to the project.", long = true)
                         return@runInTerminal null
                     }
                     // Run app runs manage.py as runserver, a different program from manage.py run bare.
@@ -306,21 +303,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     notify("Open a .py file first.")
                     return
                 }
-                val tap = currentFileTaps.incrementAndGet()
                 scope.launch {
-                    // The file Run app runs as itself, such as a Flask app.py, shares Run app's run: a
-                    // second copy would fail on the port the first still holds. manage.py does not
-                    // qualify: Run app runs it with runserver, but this runs it bare, with no port.
-                    val entry = root?.let(::entryPointFile)
-                    val slotId =
-                        if (entry != null && entry.name != "manage.py" && sameFile(file, entry)) ACTION_RUN_APP
-                        else actionId
-                    // These lookups can finish out of order, so an older tap could replace a newer tap's file.
-                    // Checking and queueing under one lock keeps an older tap from queueing after a newer one.
-                    synchronized(currentFileTaps) {
-                        if (currentFileTaps.get() != tap) return@launch
-                        runInTerminal(slotId, root) { RunTarget(runFileCommand(file, root), file) }
-                    }
+                    val slotId = RunTaps.currentFileSlot(file, root?.let(::entryPointFile))
+                    // This lookup can end after a newer tap of either Run action; runInTerminal then drops this tap.
+                    runInTerminal(slotId, root, tap) { RunTarget(runFileCommand(file, root), file) }
                 }
             }
         }
@@ -334,11 +320,11 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
         Log.i(TAG, "Action $actionId $status")
         // The project the run started in, so the recovery install runs there even if another project opened meanwhile.
-        // Taken before the Terminal-mode return below, so a run action's entry never stays behind.
+        // Taken before the Run actions' return below, so their entry never stays behind.
         val failedRoot = testImport.ended(actionId, projectService?.getCurrentProject()?.rootDir)
-        // In the Terminal mode the build action only echoes a line; runInTerminal handles the real run.
-        if (terminalService != null && isRunAction(actionId)) return
-        // After that return: in the Terminal mode, a run action's echo passing says nothing about the program.
+        // A Run action's build action only echoes a line, so its result says nothing about the program:
+        // runInTerminal and watchTerminalRun handle the real run.
+        if (isRunAction(actionId)) return
         if (result is CommandResult.Success && failedRoot != null) testImport.passed(actionLabel(actionId), failedRoot)
         when (result) {
             is CommandResult.Failure -> {
@@ -354,19 +340,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 }
                 val testFailure =
                     if (actionId == ACTION_TEST) testCollectionImportFailure(result) else null
-                if (isRunAction(actionId) &&
-                    isMissingDependencyOutput(result.stderr + "\n" + result.stdout, failedRoot)
-                ) {
-                    installRequirements(actionLabel(actionId), failedRoot)
-                } else if (testFailure != null && failedRoot != null) {
+                if (testFailure != null && failedRoot != null) {
                     testImport.recover(testFailure, failedRoot, actionLabel(actionId))
                 } else {
                     notify("${actionLabel(actionId)} failed (exit ${result.exitCode})")
                 }
             }
-            is CommandResult.Cancelled ->
-                if (isRunAction(actionId)) notify("${actionLabel(actionId)} stopped.")
-            is CommandResult.Success -> Unit
+            is CommandResult.Cancelled, is CommandResult.Success -> Unit
         }
     }
 
@@ -375,33 +355,18 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun isRunAction(actionId: String): Boolean =
         actionId == ACTION_RUN_APP || actionId == ACTION_RUN_CURRENT_FILE
 
+    /** Whether the Terminal run that printed [output] in [root] stopped on a package that may be missing. */
     private fun isMissingDependencyOutput(output: String, root: File?): Boolean =
-        output.contains("ModuleNotFoundError") ||
-            output.contains("No module named") ||
-            isRequiredPackageImportError(output, root)
-
-    /**
-     * True for "cannot import name 'X' from 'pkg'" when pkg is listed in [root]'s requirements.txt: installing
-     * may bring the version of pkg that has X. Any other such ImportError, for example from the student's own
-     * module, is a code error that an install cannot fix.
-     */
-    private fun isRequiredPackageImportError(output: String, root: File?): Boolean {
-        if (root == null) return false
-        val modules = CANNOT_IMPORT_NAME.findAll(output)
-            .map { normalizePackageName(it.groupValues[1].substringBefore('.')) }
-            .toSet()
-        if (modules.isEmpty()) return false
-        val lines = runCatching { File(root, "requirements.txt").readLines() }.getOrNull() ?: return false
-        return lines.any { line ->
-            val requirement = line.substringBefore('#').trim()
-            // Lines such as "-r other.txt" and "--find-links" are options, not packages.
-            !requirement.startsWith("-") &&
-                normalizePackageName(requirement.takeWhile { it.isLetterOrDigit() || it in "-_." }) in modules
+        RunFailure.isMissingDependency(output) {
+            root?.let { runCatching { File(it, "requirements.txt").readLines() }.getOrNull() }
         }
-    }
 
-    // pip treats case, "-" and "_" in a package name as the same.
-    private fun normalizePackageName(name: String): String = name.lowercase().replace('-', '_')
+    /** Whether the open project is no longer [root], the project a tap was made in. A tap with no project never is. */
+    private fun projectChangedSince(root: File?): Boolean {
+        if (root == null) return false
+        val current = projectService?.getCurrentProject()?.rootDir ?: return true
+        return !sameFile(current, root)
+    }
 
     /** What Run app runs in the Terminal for its entry point [file]. */
     private fun entryPointCommand(file: File): String =
@@ -426,19 +391,20 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     /**
      * Stops [actionId]'s last run, then runs what [commandFor] returns in the Terminal; null runs nothing.
+     * [tap] is the tap's number from [runTaps].
      *
      * Starting the command and storing its id both happen under [terminalLock], in a job that a later
      * tap never cancels. So the id is never lost, and the next tap can always stop this run and wait
      * for it to exit before starting its own. Taps that queue on the lock collapse into the newest one.
      */
-    private fun runInTerminal(actionId: String, root: File?, commandFor: () -> RunTarget?) {
+    private fun runInTerminal(actionId: String, root: File?, tap: Long, commandFor: () -> RunTarget?) {
         val terminal = terminalService ?: return
         val slot = terminalSlots[actionId] ?: return
-        val tap = slot.taps.incrementAndGet()
+        runTaps.queue(actionId, tap)
         scope.launch {
             terminalLock.withLock {
-                // A newer tap of the same action is queued behind this one; let it run instead.
-                if (slot.taps.get() != tap) return@launch
+                // A newer tap of either Run action is queued for this run; let it run instead.
+                if (!runTaps.isNewest(actionId, tap)) return@launch
                 val target = commandFor()
                 // Even when there is nothing to run, the last run stops: a server must not outlive the tap.
                 if (!stopPreviousRun(terminal, slot)) return@launch
@@ -452,6 +418,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                         if (other === slot || other.commandId == null || otherFile == null || !sameFile(otherFile, file)) continue
                         if (!stopPreviousRun(terminal, other)) return@launch
                     }
+                }
+                // The student opened another project while this tap waited. The Terminal runs only in the
+                // open project, so the run can't start in the tap's. Checked after the stops, so the tap
+                // still ends the last run.
+                if (projectChangedSince(root)) {
+                    notify(PROJECT_CHANGED)
+                    return@launch
                 }
                 // Checked after the stops above, so a tap still ends a server while pip runs. An install for
                 // another project doesn't hold this one back.
@@ -467,7 +440,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Could not run in the Terminal", e)
-                    notify("Could not open the Terminal.")
+                    // The host refuses a folder outside the open project: the project may have changed since the
+                    // check above. Any other refusal, such as a missing permission, is a Terminal problem.
+                    notify(if (e is SecurityException && projectChangedSince(root)) PROJECT_CHANGED else "Could not open the Terminal.")
                     return@launch
                 }
                 if (started is TerminalCommandResult.Running) {
@@ -484,7 +459,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     /**
      * Stops [slot]'s last run and waits for it to exit. Returns false when the caller must not start another
-     * run: the last one could not be stopped, or it had failed on a missing module and the install began.
+     * run: the last one could not be stopped, or it had failed on a missing module and the install began (or the
+     * student was told to wait for one that is running).
      * Call it holding [terminalLock].
      */
     private suspend fun stopPreviousRun(terminal: IdeTerminalService, slot: TerminalSlot): Boolean {
@@ -513,7 +489,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             // It may have ended by itself between polls. If it failed on a missing module, install the
             // requirements instead of starting a run that would fail the same way: installRequirements
             // says so and asks for another tap when it is done. Starting the run too would race the
-            // install and could start a second pip install when that run failed.
+            // install and could start a second pip install when that run failed. With no requirements.txt
+            // nothing is installed, so the tap still starts its run.
             if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after, slot.root)) return false
         }
         return true
@@ -546,7 +523,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         }
     }
 
-    /** Reacts to a run that has ended. Returns true when it started installing the requirements. */
+    /**
+     * Reacts to a run that has ended. Returns true when it started installing the requirements, or told the student
+     * to wait for an install that is running: a tap that stopped this run then starts nothing.
+     */
     private fun onTerminalRunEnded(state: TerminalCommandResult?, root: File?): Boolean {
         when (state) {
             is TerminalCommandResult.Completed -> {
@@ -554,12 +534,14 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 // 0 is success, and Ctrl+C ends a run with 0 or 130, depending on the program. -1 means the
                 // Terminal couldn't tell, for example because the session closed.
                 if (state.exitCode !in setOf(0, 130, -1) && isMissingDependencyOutput(state.output, root)) {
-                    installRequirements("Run", root)
-                    return true
+                    return installRequirements("Run", root)
                 }
             }
             is TerminalCommandResult.NotStarted ->
-                notify("Could not start the program in the Terminal: ${state.reason}", long = true)
+                notify(
+                    "Can't start the run: " + TestRecovery.ellipsize(state.reason, TestRecovery.MAX_MESSAGE - "Can't start the run: ".length),
+                    long = true,
+                )
             else -> Unit
         }
         return false
@@ -595,12 +577,13 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     /**
      * Installs requirements.txt after a Run failed on a missing package, in [failedRoot] (the current project when
-     * unknown); [retryLabel] names the button to tap again. A tap while an install runs is told to wait.
+     * unknown); [retryLabel] names the button to tap again. A tap while an install runs is told to wait. Returns
+     * what [TestImportRecovery.installRequirements] does, and false when it couldn't be called.
      */
-    private fun installRequirements(retryLabel: String, failedRoot: File?) {
-        if (commandService == null) return
-        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return
-        testImport.installRequirements(root, retryLabel)
+    private fun installRequirements(retryLabel: String, failedRoot: File?): Boolean {
+        if (commandService == null) return false
+        val root = failedRoot ?: projectService?.getCurrentProject()?.rootDir ?: return false
+        return testImport.installRequirements(root, retryLabel)
     }
 
     /** Runs the requirements.txt install for [TestImportRecovery] and reports how it ended. */
@@ -1054,22 +1037,15 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     companion object {
         private val ENTRY_POINTS = listOf("app.py", "main.py", "manage.py", "__main__.py", "wsgi.py")
-        // Python 3's message for a name missing from an importable module; group 1 is the module.
-        private val CANNOT_IMPORT_NAME = Regex("""cannot import name '[^']+' from '([^']+)'""")
         private const val TAG = "PythonToolsPlugin"
 
         // Static, so it lasts for the IDE launch even if the plugin is activated again.
         private val pipChangeNotified = AtomicBoolean(false)
-        private const val RUN_APP_SCRIPT =
-            "if [ -f app.py ]; then exec python app.py; " +
-                "elif [ -f main.py ]; then exec python main.py; " +
-                "elif [ -f manage.py ]; then exec python manage.py runserver; " +
-                "elif [ -f __main__.py ]; then exec python __main__.py; " +
-                "elif [ -f wsgi.py ]; then exec python wsgi.py; " +
-                "else echo 'No Python entry point found " +
-                "(looked for app.py, main.py, manage.py, __main__.py, wsgi.py)'; exit 1; fi"
+        // Printed before the plugin knows whether the run starts; a pop-up says why when it doesn't.
         private const val TERMINAL_HANDOFF =
-            "echo 'Running in the Terminal. Type your answers there. Press Ctrl+C to stop.'"
+            "echo 'Sending the run to the Terminal. If it starts, type your answers there. Press Ctrl+C to stop.'"
+        // For a Run tap made in a project that closed or was replaced before the run could start. Fits a toast.
+        private const val PROJECT_CHANGED = "The open project changed before the run. Tap Run again."
         private const val TERMINAL_POLL_MS = 2_000L
         private const val TERMINAL_FAST_POLLS = 30 // The first minute of a run.
         private const val TERMINAL_SLOW_POLL_MS = 10_000L

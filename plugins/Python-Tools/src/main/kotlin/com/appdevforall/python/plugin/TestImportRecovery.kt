@@ -146,20 +146,25 @@ internal class TestImportRecovery(
      * when known, is checked after a successful install: pip can succeed without installing it. [onFinished] runs
      * exactly once, last, whatever the outcome (even if cancelled before it starts, or not started because another
      * install is running), with the [TestRecovery.Outcome] to keep, or null when the next tap may try again.
+     *
+     * Returns false when there is no requirements.txt, so nothing was installed and the caller may go on: a Run tap
+     * then still starts its run. True when the install started, or when another install runs and the student was told
+     * to tap again once it is done.
      */
     fun installRequirements(
         root: File,
         label: String,
         missing: CollectionImportError? = null,
         onFinished: (TestRecovery.Outcome?) -> Unit = {},
-    ) {
+    ): Boolean {
         if (!File(root, "requirements.txt").exists()) {
             onFinished(null)
             // No label: "Run current file failed: ..." would not fit a toast.
             notify("A package is missing, and there is no requirements.txt.")
-            return
+            return false
         }
         startInstall(root, label, missing, null, onFinished)
+        return true
     }
 
     /**
