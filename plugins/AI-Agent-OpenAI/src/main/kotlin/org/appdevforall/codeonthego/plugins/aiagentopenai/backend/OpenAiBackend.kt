@@ -520,7 +520,7 @@ class OpenAiBackend(
                         future.complete(LlmResponse.failure(webSearchUnsupported(), FailureKind.OTHER))
                         return@launch
                     }
-                    requestWebSearch(prompt, config)
+                    retryingTransient { requestWebSearch(prompt, config) }
                 } else {
                     requestText(OpenAiRequestBuilder.messages(emptyList(), prompt, config.systemPrompt), config)
                 }
@@ -707,10 +707,12 @@ class OpenAiBackend(
                                 "tools=${declared.size} " +
                                 declared.joinToString(",") { it.name }
                         )
-                        outcome = streamOnce(body, accumulator) { chunk ->
-                            chunkCount++
-                            fullText.append(chunk)
-                            callback.onToken(chunk)
+                        outcome = retryingTransient {
+                            streamOnce(body, accumulator) { chunk ->
+                                chunkCount++
+                                fullText.append(chunk)
+                                callback.onToken(chunk)
+                            }
                         }
                         calls = accumulator.requests()
                         outcome.droppedCalls = accumulator.droppedCalls
@@ -785,7 +787,8 @@ class OpenAiBackend(
      * POST [body] and feed each streamed chunk to [onChunk].
      *
      * Tokens already delivered before a mid-stream failure stay delivered; the caller resets its
-     * buffer before a retry, which only ever happens on a 400 raised before any token arrived.
+     * buffer before a retry, which only ever happens on an error raised from the status line,
+     * before any token arrived.
      *
      * @param accumulator collects the native tool-call fragments the stream carries
      * @return what else the stream carried, for diagnosing an empty reply
@@ -921,8 +924,29 @@ class OpenAiBackend(
      * @param target the server and model that refused, both named in the message.
      */
     private fun notifyToolsUnsupported(target: ServerModel) {
+        toast(context.androidContext.getString(R.string.openai_error_tools_unsupported, target.model, target.baseUrl))
+    }
+
+    private suspend fun <T> retryingTransient(request: suspend () -> T): T =
+        TransientRetry.run(onRetry = ::announceRetry, attempt = request)
+
+    private fun announceRetry(error: OpenAiHttpException, retry: Int, waitMs: Long) {
+        context.logger.warn(
+            "OpenAiBackend: ${error.statusCode} from ${getBaseUrl()}; " +
+                "retry $retry of ${TransientRetry.MAX_RETRIES} in ${waitMs}ms"
+        )
+        toast(
+            context.androidContext.getString(
+                if (error.statusCode == 429) R.string.openai_retry_rate_limited else R.string.openai_retry_busy,
+                waitMs / 1_000,
+                retry,
+                TransientRetry.MAX_RETRIES,
+            )
+        )
+    }
+
+    private fun toast(message: String) {
         val appContext = context.androidContext.applicationContext
-        val message = appContext.getString(R.string.openai_error_tools_unsupported, target.model, target.baseUrl)
         Handler(Looper.getMainLooper()).post {
             Toast.makeText(appContext, message, Toast.LENGTH_LONG).show()
         }
@@ -971,7 +995,7 @@ class OpenAiBackend(
             val body = OpenAiRequestBuilder.body(
                 messages, getModelName(), stream = false, config = config, tuning = tuning
             )
-            text = postChat(body) { reader -> extractText(JSONObject(reader.readText())) }
+            text = retryingTransient { postChat(body) { reader -> extractText(JSONObject(reader.readText())) } }
         }
         return text
     }

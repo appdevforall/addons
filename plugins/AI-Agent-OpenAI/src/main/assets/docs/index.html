@@ -152,6 +152,9 @@
       re-enter it.</li>
     <li><b>"Your OpenAI account has no credit left"</b> — API usage is prepaid.
       Add credit, or use one of the free options above.</li>
+    <li><b>"You have reached the server's rate limit"</b> — the plugin already
+      waited and tried twice more, with "Retrying in … s" messages. Wait longer, or
+      check the plan's limits with the provider.</li>
     <li><b>"The server answered but has no models loaded"</b> — for Ollama, pull
       a model first (<code>ollama pull qwen2.5-coder</code>).</li>
     <li><b>"The server does not have a model called …"</b> — tap <b>Test
