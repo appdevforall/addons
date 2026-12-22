@@ -5,7 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * The order of Run app and Run current file taps, so the newest tap wins whichever action made it.
+ * The order of Run app and Run current file taps, so the newest tap for a run wins, whichever action made it.
  *
  * A tap is numbered as it happens, on the main thread, before any file lookup. Only once a lookup finishes is it
  * known which run it replaces (its slot: Run current file on Run app's entry point uses Run app's run), and lookups
