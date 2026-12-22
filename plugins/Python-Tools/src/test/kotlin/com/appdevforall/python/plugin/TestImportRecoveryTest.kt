@@ -165,7 +165,8 @@ class TestImportRecoveryTest {
     @Test
     fun aRunWithNoRequirementsFileSaysSoInAToast() {
         val finished = mutableListOf<TestRecovery.Outcome?>()
-        recovery().installRequirements(project(requirements = null), "Run current file") { finished += it }
+        // False: nothing was installed, so a Run tap that stopped the failed run still starts its own.
+        assertFalse(recovery().installRequirements(project(requirements = null), "Run current file") { finished += it })
         assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertEquals("A package is missing, and there is no requirements.txt.", messages.last())
         assertTrue((InstallDiagnostics.TOAST_PREFIX + messages.last()).length <= InstallDiagnostics.MAX_TOAST_LENGTH)
@@ -177,10 +178,12 @@ class TestImportRecoveryTest {
         val r = recovery()
         val root = project()
         val finished = mutableListOf<TestRecovery.Outcome?>()
-        r.installRequirements(root, "Run")
-        r.installRequirements(root, "Run") { finished += it }
+        assertTrue(r.installRequirements(root, "Run"))
+        // True: the student was told to tap again when it is done, so the tap starts nothing now.
+        assertTrue(r.installRequirements(root, "Run") { finished += it })
         assertEquals(listOf<TestRecovery.Outcome?>(null), finished)
         assertEquals(TestImportRecovery.stillInstallingMessage("Run"), messages.last())
+        assertEquals(1, messages.count { it == TestImportRecovery.stillInstallingMessage("Run") })
         runQueued()
         assertEquals(1, installs)
     }
@@ -191,7 +194,7 @@ class TestImportRecoveryTest {
         val a = project()
         val b = project()
         r.installRequirements(a, "Run")
-        r.installRequirements(b, "Run")
+        assertTrue(r.installRequirements(b, "Run"))
         assertTrue(r.isInstallingIn(a))
         assertFalse(r.isInstallingIn(b))
         runQueued()
