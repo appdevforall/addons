@@ -29,6 +29,7 @@ See the official [plugin documentation](https://www.appdevforall.org/codeonthego
 | [`plugins/AI-Code-Suggestions/`](plugins/AI-Code-Suggestions/) | Shows inline code completions as you type. |
 | [`plugins/AI-Literacy-Course/`](plugins/AI-Literacy-Course/) | An offline "Introduction to AI" course with lesson videos and activities. |
 | [`plugins/Code-Together/`](plugins/Code-Together/) | Pair programming between two devices on the same network. |
+| [`plugins/CotGX-NDK/`](plugins/CotGX-NDK/) | Compiles C++ on the device with a custom NDK and Clang toolchain, downloaded separately. Contributed by Aman Khan. |
 | [`plugins/AI-Core/`](plugins/AI-Core/) | The agent chat and the inference router every other AI addon needs. |
 | [`plugins/Favorite-Snippets/`](plugins/Favorite-Snippets/) | Saves your own code snippets and inserts them in the editor. |
 | [`plugins/Get-AI-Models/`](plugins/Get-AI-Models/) | Downloads small language models for on-device AI addons. |
@@ -43,12 +44,13 @@ See the official [plugin documentation](https://www.appdevforall.org/codeonthego
 | [`plugins/Python-Tools/`](plugins/Python-Tools/) | Adds Python and Flask project templates, and runs them. |
 | [`plugins/Rainbow-Brackets/`](plugins/Rainbow-Brackets/) | Colours brackets by depth so pairs are easy to see. |
 | [`plugins/Random-XKCD/`](plugins/Random-XKCD/) | Shows xkcd comics in the editor's bottom sheet. |
+| [`plugins/Shell-Hooks/`](plugins/Shell-Hooks/) | Runs your shell scripts when the IDE opens a project, saves a file, or finishes a build. |
 | [`plugins/Sketch-to-UI/`](plugins/Sketch-to-UI/) | Turns a drawing or screenshot into an Android layout. |
 | [`plugins/Speech-to-Text/`](plugins/Speech-to-Text/) | Dictates code and text into the editor with your voice. |
 | [`plugins/Vector-Search/`](plugins/Vector-Search/) | Searches the project by meaning, not only by exact text. |
 | [`plugins/Voice-Alerts/`](plugins/Voice-Alerts/) | Plays a sound when a build finishes or fails. |
 
-> `cotg-ndk` and `pebble-custom-function-template-installer` are not listed. They are still at the repository root, beside `libs/` and `tools/`, until their own work lands.
+> `pebble-custom-function-template-installer` is not listed. It is still at the repository root, beside `libs/` and `tools/`, and never builds.
 
 ## Templates
 
@@ -93,7 +95,7 @@ when your push doesn't touch any plugin folder.
 Every plugin depends on two jars produced by the Code on the Go source tree:
 
 - **`plugin-api.jar`** — the interface surface a plugin implements (`IPlugin`, `BuildStatusListener`, etc.). Used as `compileOnly` at build time; provided by the IDE at runtime.
-- **`gradle-plugin.jar`** — the custom Gradle plugin (`com.itsaky.androidide.plugins.build`) that packages a compiled Android library into a `.cgp` file. Applied via `classpath` in each plugin's `settings.gradle.kts`.
+- **`gradle-plugin.jar`** — the custom Gradle plugin (`org.appdevforall.codeonthego.plugins.build`) that packages a compiled Android library into a `.cgp` file. Applied via `classpath` in each plugin's `settings.gradle.kts`.
 
 Both jars live in `libs/` at the repo root; each plugin references them via `../../libs/*.jar`. This means a plugin folder is **not standalone in isolation** — copying just `plugins/Voice-Alerts/` elsewhere will break its build until you also bring `libs/` along. The expected workflow is: clone the whole repo, work inside one of the example folders.
 

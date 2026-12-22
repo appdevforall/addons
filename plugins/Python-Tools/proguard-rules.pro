@@ -2,4 +2,4 @@
 -keep class com.appdevforall.python.plugin.** { *; }
 
 # Keep the plugin API surface the IDE binds against.
--keep class com.itsaky.androidide.plugins.** { *; }
+-keep class org.appdevforall.codeonthego.plugins.** { *; }

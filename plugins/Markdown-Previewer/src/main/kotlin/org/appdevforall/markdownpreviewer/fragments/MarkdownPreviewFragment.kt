@@ -32,9 +32,9 @@ import org.appdevforall.markdownpreviewer.PreviewState
 import org.appdevforall.markdownpreviewer.R
 import org.appdevforall.markdownpreviewer.viewmodel.MarkdownPreviewViewModel
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

@@ -6,7 +6,7 @@ package org.appdevforall.codeonthego.layouteditor
  * ComposePreviewState / sketch-to-ui's SketchToUiState pattern.
  *
  * The two values mirror the Intent extras the in-app EditorActivity used to receive:
- * [filePath] = the project resource directory (the path before "layout"), and
+ * [filePath] = the project resource directory (the layout file's grandparent directory, e.g. .../res), and
  * [layoutFileName] = the layout file name without extension.
  */
 object LayoutEditorState {
