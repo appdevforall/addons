@@ -1,6 +1,7 @@
 package com.appdevforall.keygen.plugin
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,6 +49,35 @@ class KeystoreGeneratorTest {
         assertTrue(cert.subjectX500Principal.name.contains("CN=CoGoTest"))
         assertTrue(cert.subjectX500Principal.name.contains("O=ADFA"))
         assertTrue(cert.subjectX500Principal.name.contains("C=US"))
+    }
+
+    @Test
+    fun `unequal keystore and key passwords are rejected before generation`() {
+        val config = KeystoreConfig(
+            keystoreName = "release.jks",
+            keystorePassword = "StorePass123".toCharArray(),
+            keyAlias = "release",
+            keyPassword = "KeyPass123".toCharArray(),
+            certificateName = "CoGoTest",
+            organizationalUnit = "QA",
+            organization = "ADFA",
+            city = "Austin",
+            state = "TX",
+            country = "US"
+        )
+
+        val errors = KeystoreGenerator.validateConfig(config)
+        assertTrue(
+            "Expected password mismatch validation error, got $errors",
+            errors.any { it.contains("match", ignoreCase = true) }
+        )
+
+        val result = KeystoreGenerator.generateKeystore(config, tempFolder.root)
+        assertTrue("Expected Error for unequal passwords, got $result", result is KeystoreGenerationResult.Error)
+        assertFalse(
+            "Keystore file should not be created when passwords differ",
+            tempFolder.root.resolve("release.jks").exists()
+        )
     }
 
     @Test
