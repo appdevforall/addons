@@ -68,5 +68,9 @@ for plugin in $list; do
     )
     tested=$((tested + 1))
 done
+if [ "$tested" -eq 0 ]; then
+    echo "Error: no plugin has src/test, so no tests ran." >&2
+    exit 1
+fi
 echo ""
 echo "Unit tests passed in $tested plugin(s)."
