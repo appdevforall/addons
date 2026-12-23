@@ -223,7 +223,10 @@ class KeystoreGeneratorFragment : Fragment(), BuildStatusListener {
             valid = false
         }
 
-        if (keystorePasswordInput.text.toString().isEmpty()) {
+        val keystorePassword = keystorePasswordInput.text.toString()
+        val keyPassword = keyPasswordInput.text.toString()
+
+        if (keystorePassword.isEmpty()) {
             tilKeystorePassword.error = getString(R.string.error_required)
             valid = false
         }
@@ -233,8 +236,11 @@ class KeystoreGeneratorFragment : Fragment(), BuildStatusListener {
             valid = false
         }
 
-        if (keyPasswordInput.text.toString().isEmpty()) {
+        if (keyPassword.isEmpty()) {
             tilKeyPassword.error = getString(R.string.error_required)
+            valid = false
+        } else if (keystorePassword.isNotEmpty() && keystorePassword != keyPassword) {
+            tilKeyPassword.error = getString(R.string.error_password_mismatch)
             valid = false
         }
 

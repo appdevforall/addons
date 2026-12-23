@@ -96,6 +96,12 @@ object KeystoreGenerator {
      * @return Result of the generation operation
      */
     fun generateKeystore(config: KeystoreConfig, outputDirectory: File): KeystoreGenerationResult {
+        if (!config.keystorePassword.contentEquals(config.keyPassword)) {
+            return KeystoreGenerationResult.Error(
+                "Key password must match keystore password for PKCS12 keystores"
+            )
+        }
+
         return try {
             // Ensure output directory exists
             if (!outputDirectory.exists()) {
@@ -214,6 +220,14 @@ object KeystoreGenerator {
             errors.add("Key password cannot be empty")
         } else if (config.keyPassword.size < 6) {
             errors.add("Key password should be at least 6 characters")
+        }
+
+        if (
+            config.keystorePassword.isNotEmpty() &&
+            config.keyPassword.isNotEmpty() &&
+            !config.keystorePassword.contentEquals(config.keyPassword)
+        ) {
+            errors.add("Key password must match keystore password for PKCS12 keystores")
         }
 
         if (config.certificateName.isBlank()) {
