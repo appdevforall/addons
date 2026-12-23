@@ -26,27 +26,31 @@ import org.appdevforall.codeonthego.plugins.services.IdeEditorService
 import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import org.appdevforall.codeonthego.plugins.services.IdeTemplateService
 import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
-import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import org.appdevforall.codeonthego.plugins.services.IdeTerminalService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import org.appdevforall.codeonthego.plugins.services.TerminalCommandResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.ZipInputStream
 import java.util.concurrent.atomic.AtomicReference
+import java.util.zip.ZipInputStream
 
 /**
  * Python Tools plugin.
@@ -144,7 +148,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     override fun activate(): Boolean {
         installPyHooks()
         registerTemplates()
-        // A cancelled install kills only its shell; wait for it to wind down before starting another.
+        // Cancelling the last install cancels its host command. Wait for that job to end before starting another; the
+        // host may still be stopping the command's processes.
         val previous = installJob
         previous?.cancel()
         installJob = scope.launch {
@@ -158,12 +163,16 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 requirementsSyncedRoot.set(null)
             }
         }
+        watchTerminalRunsAgain()
         Log.i(TAG, "Python Tools activated")
         return true
     }
 
     override fun deactivate(): Boolean {
-        installJob?.cancel()
+        // Every job: the Python install, requirements installs, module checks and Run watchers. Their host commands
+        // are cancelled with them. Code on the Go stops the plugin's Terminal runs itself, before this call. The
+        // scope stays usable for the next activate().
+        scope.coroutineContext.cancelChildren()
         templateService?.let { service ->
             service.unregisterTemplate(FLASK_CGT)
             service.unregisterTemplate(STARTER_CGT)
@@ -394,8 +403,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
      * [tap] is the tap's number from [runTaps].
      *
      * Starting the command and storing its id both happen under [terminalLock], in a job that a later
-     * tap never cancels. So the id is never lost, and the next tap can always stop this run and wait
-     * for it to exit before starting its own. Taps that queue on the lock collapse into the newest one.
+     * tap never cancels, and that turning the plugin off can't cut between the two. So the id is never
+     * lost, and the next tap can always stop this run and wait for it to exit before starting its own.
+     * Taps that queue on the lock collapse into the newest one.
      */
     private fun runInTerminal(actionId: String, root: File?, tap: Long, commandFor: () -> RunTarget?) {
         val terminal = terminalService ?: return
@@ -432,27 +442,34 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     notify(TestImportRecovery.stillInstallingMessage("Run"))
                     return@launch
                 }
-                val started = try {
-                    // waitMillis = 0 returns as soon as a session takes the command, with its id.
-                    // The root captured at the tap, so a project switch cannot run it in another project.
-                    terminal.runInTerminal(target.command, root?.absolutePath, waitMillis = 0L)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "Could not run in the Terminal", e)
-                    // The host refuses a folder outside the open project: the project may have changed since the
-                    // check above. Any other refusal, such as a missing permission, is a Terminal problem.
-                    notify(if (e is SecurityException && projectChangedSince(root)) PROJECT_CHANGED else "Could not open the Terminal.")
-                    return@launch
-                }
-                if (started is TerminalCommandResult.Running) {
-                    slot.root = root
-                    slot.file = file
-                    slot.commandId = started.commandId
-                    slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId, root) }
-                } else {
-                    onTerminalRunEnded(started, root)
-                }
+                val runJob = coroutineContext.job
+                // Turning the plugin off cancels this job, but the Terminal may take the command anyway: keep its id.
+                val started = withContext(NonCancellable) {
+                    val started = try {
+                        // waitMillis = 0 returns as soon as a session takes the command, with its id.
+                        // The root captured at the tap, so a project switch cannot run it in another project.
+                        terminal.runInTerminal(target.command, root?.absolutePath, waitMillis = 0L)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Could not run in the Terminal", e)
+                        // The host refuses a folder outside the open project: the project may have changed since the
+                        // check above. Any other refusal, such as a missing permission, is a Terminal problem.
+                        notify(if (e is SecurityException && projectChangedSince(root)) PROJECT_CHANGED else "Could not open the Terminal.")
+                        null
+                    }
+                    if (started is TerminalCommandResult.Running) {
+                        slot.root = root
+                        slot.file = file
+                        slot.commandId = started.commandId
+                        // Once the plugin is off, the next activate() starts the watcher.
+                        if (!runJob.isCancelled) {
+                            slot.job = scope.launch { watchTerminalRun(terminal, slot, started.commandId, root) }
+                        }
+                    }
+                    started
+                } ?: return@launch
+                if (started !is TerminalCommandResult.Running) onTerminalRunEnded(started, root)
             }
         }
     }
@@ -494,6 +511,23 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             if (after is TerminalCommandResult.Completed && onTerminalRunEnded(after, slot.root)) return false
         }
         return true
+    }
+
+    /**
+     * Watches again each Terminal run whose id is still stored, as deactivate() stopped its watcher. Code on the Go
+     * stops a disabled plugin's runs, so this usually finds the run ended and clears its id.
+     */
+    private fun watchTerminalRunsAgain() {
+        val terminal = terminalService ?: return
+        scope.launch {
+            terminalLock.withLock {
+                for (slot in terminalSlots.values) {
+                    val id = slot.commandId ?: continue
+                    slot.job?.cancel()
+                    slot.job = scope.launch { watchTerminalRun(terminal, slot, id, slot.root) }
+                }
+            }
+        }
     }
 
     /**
@@ -563,7 +597,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         if (!TestRecovery.isPlainModuleName(module)) return false
         val script = TestRecovery.moduleCheckScript(root, module, ::singleQuote)
         return try {
-            val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
+            val result = cmd.runToEnd(script, PROBE_TIMEOUT_MS)
             TestRecovery.probeVerdict(
                 succeeded = result is CommandResult.Success && result.exitCode == 0,
                 exitCode = (result as? CommandResult.Failure)?.exitCode,
@@ -609,7 +643,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             syncInFlight.set(false)
             return
         }
-        scope.launch {
+        // ATOMIC: a deactivate before the body starts must still reach the finally, or no sync would run again.
+        scope.launch(start = CoroutineStart.ATOMIC) {
             var retry = false
             try {
                 installJob?.join()
@@ -627,6 +662,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                     }
                 }
                 runRequirementsSync(cmd, root)
+            } catch (e: CancellationException) {
+                retry = true
+                throw e
             } finally {
                 syncInFlight.set(false)
                 if (retry) requirementsSyncedRoot.compareAndSet(path, null)
@@ -652,12 +690,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private suspend fun pipInstallRequirements(cmd: IdeCommandService, root: File? = null): CommandResult? = try {
-        pipLock.withLock {
-            cmd.executeCommand(
-                shell(requirementsInstallScript(root)),
-                timeoutMs = 300_000L,
-            ).await()
-        }
+        pipLock.withLock { cmd.runToEnd(requirementsInstallScript(root), 300_000L) }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
@@ -668,6 +701,12 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
 
     private fun isPythonProjectOpen(): Boolean =
         PythonDomain.isPythonProject(projectService?.getCurrentProject()?.rootDir)
+
+    /** Runs [script] and waits for its result. Cancelling the wait cancels the command on the host. */
+    private suspend fun IdeCommandService.runToEnd(script: String, timeoutMs: Long): CommandResult {
+        val execution = executeCommand(shell(script), timeoutMs = timeoutMs)
+        return HostCommands.awaitOrCancel({ execution.await() }, execution::cancel)
+    }
 
     private fun shell(script: String): CommandSpec.ShellCommand {
         val environment = mutableMapOf("PYTHONUNBUFFERED" to "1")
@@ -952,7 +991,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         InstallDiagnostics.pythonInstallFailureMessage(label, result.error, result.stderr, result.stdout, result.exitCode)
 
     private suspend fun probe(cmd: IdeCommandService, script: String): Boolean = try {
-        val result = cmd.executeCommand(shell(script), timeoutMs = PROBE_TIMEOUT_MS).await()
+        val result = cmd.runToEnd(script, PROBE_TIMEOUT_MS)
         result is CommandResult.Success && result.exitCode == 0
     } catch (e: CancellationException) {
         throw e
@@ -1010,7 +1049,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private suspend fun checkOnce(cmd: IdeCommandService, script: String, timeoutMs: Long): Check = try {
-        when (val result = cmd.executeCommand(shell(script), timeoutMs = timeoutMs).await()) {
+        when (val result = cmd.runToEnd(script, timeoutMs)) {
             is CommandResult.Success -> Check.WORKS
             is CommandResult.Failure -> InstallDiagnostics.checkResult(result.exitCode, result.error)
             is CommandResult.Cancelled -> Check.UNKNOWN
