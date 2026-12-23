@@ -3,6 +3,7 @@ package org.appdevforall.codeonthego.plugins.aiagentmcp.errors
 import org.appdevforall.codeonthego.plugins.aiagentmcp.client.McpProtocolException
 import org.appdevforall.codeonthego.plugins.aiagentmcp.security.UnavailableSecretException
 import org.appdevforall.codeonthego.plugins.aiagentmcp.security.UnreadableSecretException
+import org.appdevforall.codeonthego.plugins.aiagentmcp.settings.McpServer
 import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpCleartextException
 import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpCredential
 import org.appdevforall.codeonthego.plugins.aiagentmcp.transport.McpHttpException
@@ -123,7 +124,8 @@ class McpErrorFormatterTest {
 
     @Test
     fun givenNoPluginContext_whenFormatted_thenTheUserStillGetsASentence() {
-        val message = McpErrorFormatter.format(null, "Docs", IOException("socket closed"))
+        val server = McpServer(id = "docs", name = "Docs", url = "https://docs.example/mcp")
+        val message = McpErrorFormatter.format(null, server, IOException("socket closed"))
 
         assertTrue(message.contains("Docs"))
         assertTrue(message.contains("socket closed"))

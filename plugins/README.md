@@ -148,7 +148,11 @@ A plugin is an Android *application* module (despite installing as a library) wi
 
 Available permission strings (declared comma-separated in `plugin.permissions`):
 `filesystem.read`, `filesystem.write`, `network.access`, `system.commands`, `ide.settings`,
-`project.structure`.
+`project.structure`, `native.code`, `ide.environment.write`, `debugger.endpoints`. An IDE rejects
+a manifest that names a permission it does not know (`PluginSecurityManager.validatePlugin`, before
+the loader's warn-and-drop of unknown keys is reached), so a plugin declaring `debugger.endpoints`
+cannot install on 26.48 or older; 26.49 was the first release with the permission. A plugin built
+against the renamed plugin API already needs `plugin.min_ide_version` 26.51 or later.
 
 ---
 
