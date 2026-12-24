@@ -91,9 +91,10 @@
   debugger entry also offers <code>execute</code>, which runs one SQL statement that
   changes data or the schema. The Agent asks for your approval before every
   change, and "Always Allow" is never offered for it. A change is saved at once
-  and can't be undone. For an app that uses Room, the first change is refused
-  until the Agent asks you again, because Room doesn't notice it and the app can
-  show old data until it reads the database again.</p>
+  and can't be undone. For an app that uses Room, a first change that doesn't say
+  the Agent knows about Room is refused, and the Agent has to send it again,
+  which asks you again. Room doesn't notice the change, so the app can show old
+  data until it reads the database again.</p>
   <p>The Agent reads this list from memory, so tap <b>Connect</b> again after the
   server changes; a chat that is already open picks the new list up.</p>
 

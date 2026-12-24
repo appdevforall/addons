@@ -114,8 +114,9 @@ Servers you add yourself keep the name prefix taken from their label.
   read-only, whatever hint the server sends (`ReadOnlyTrust.WRITE_TOOLS`,
   `ReadOnlyTrust.isReadOnly`), so AI-Core asks before every call and never
   offers "Always Allow" for it. A change is committed at once and cannot be
-  undone. On a Room database the server refuses the first write until the Agent
-  repeats it with `acknowledge_room: true` (ADFA-7299), so that call asks too.
+  undone. On a Room database the server refuses a first write that lacks
+  `acknowledge_room: true`; the Agent then repeats it with that flag
+  (ADFA-7299), and that call asks too.
   While the switch is off, the entry's `query` description adds that the user
   can switch writes on there and that the databases must not be changed any
   other way (`ReadOnlyTrust.needsWriteSwitchHint`). Told only "use execute", a

@@ -707,9 +707,10 @@ class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
                 When this is on, each app's SQLite debugger entry offers its execute tool,
                 which runs one SQL statement that changes data or the schema. The Agent asks
                 for your approval every time, and Always Allow is never offered for it.<br><br>
-                A change is saved at once and can't be undone. For an app that uses Room, the
-                first change asks you again, because Room doesn't notice it: the app can show
-                old data until it reads the database again.
+                A change is saved at once and can't be undone. For an app that uses Room, a
+                first change that doesn't say the Agent knows about Room is refused, and the
+                Agent has to send it again, which asks you again. Room doesn't notice the
+                change, so the app can show old data until it reads the database again.
             """.trimIndent(),
             buttons = listOf(
                 PluginTooltipButton(
