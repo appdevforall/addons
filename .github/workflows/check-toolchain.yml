@@ -158,8 +158,11 @@ jobs:
             # nested one means no template is ever found.
             unzip -l "$cgt" | grep -qE '[[:space:]]templates\.json$' \
               || { echo "::error::${slug}.cgt has no bare templates.json entry"; exit 1; }
-            # Repository metadata must not reach a user-facing download.
-            if unzip -l "$cgt" | grep -qE '[[:space:]](addon\.json|.*\.html|icon_(day|night)\.png)$'; then
+            # Repository metadata must not reach a user-facing download. It sits at
+            # the addon root, so only root entries count: a template may ship HTML
+            # of its own, such as an app's web page. Not grep -q, which would stop
+            # unzip early and, under pipefail, hide a match.
+            if unzip -Z1 "$cgt" | grep -E '^(addon\.json|[^/]+\.html|icon_(day|night)\.png)$' >/dev/null; then
               echo "::error::${slug}.cgt contains gallery metadata that belongs only in the repository"
               exit 1
             fi
