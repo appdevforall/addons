@@ -1,0 +1,2009 @@
+<phyphox version="1.21" locale="en">
+  <title>Camera Stopwatch: Brightness</title>
+  <category>Camera</category>
+  <description>Measure times between changes in brightness, for example caused by passing objects.
+
+This configuration allows you to set a lower threshold and an upper threshold for the average brightness (more specific: luminance) in the measurement rectangle. If the brightness exceeds the upper threshold or drops below the lower one, the current time is noted as a trigger event. Times between different events as well as the duration of these events are recorded.
+
+The temporal resolution is determined by the camera's preview frame rate, which typically is fixed at 30fps, resulting in a sample rate of 33 ms. Note that phyphox uses the preview stream of the camera for real-time analysis, which is limited to this rate. If your phone offers high-speed or slow motion recordings, the higher frame rates are only available in the recording (not in realtime), which is currently not used by phyphox.
+
+If you are using auto exposure, be aware that the average brightness will drift towards 0.5 within a short time. This may allow reliable triggering in changing light conditions, but it may also impact the precision of the triggers and especially measured durations. Also note, that this stopwatch uses luma instead of luminance, i.e. a non-linear representation of brightness, which can be calculated faster. This means that the value will not be comparable to the luminance measurements and that it is influenced by changing exposure settings.
+</description>
+  <icon format="base64">
+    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
+  </icon>
+  <translations>
+    <translation locale="cs">
+      <string original="Settings">Nastavení</string>
+      <string original="Preview">Náhled</string>
+      <string original="Trigger below">Spustit pod</string>
+      <string original="Trigger above">Spustit nad</string>
+      <string original="Average rate">Průměrné tempo</string>
+      <string original="Sequence">Sekvence</string>
+      <string original="Time 1">Čas 1</string>
+      <string original="Time 2">Čas 2</string>
+      <string original="Time 3">Čas 3</string>
+      <string original="Time 4">Čas 4</string>
+      <string original="Time 5">Čas 5</string>
+      <string original="Parallel">Paralelně</string>
+      <string original="Duration">Trvání</string>
+      <string original="Trigger duration 0">Trvání spouště 0</string>
+      <string original="Trigger duration 1">Trvání spouště 1</string>
+      <string original="Trigger duration 2">Trvání spouště 2</string>
+      <string original="Trigger duration 3">Trvání spouště 3</string>
+      <string original="Trigger duration 4">Trvání spouště 4</string>
+      <string original="Trigger duration 5">Trvání spouště 5</string>
+      <string original="Triggers">Spouště</string>
+      <string original="Trigger on 0">Zapnutí spouště 0</string>
+      <string original="Trigger off 0">Vypnutí spouště 0</string>
+      <string original="Trigger on 1">Zapnutí spouště 1</string>
+      <string original="Trigger off 1">Vypnutí spouště 1</string>
+      <string original="Trigger on 2">Zapnutí spouště 2</string>
+      <string original="Trigger off 2">Vypnutí spouště 2</string>
+      <string original="Trigger on 3">Zapnutí spouště 3</string>
+      <string original="Trigger off 3">Vypnutí spouště 3</string>
+      <string original="Trigger on 4">Zapnutí spouště 4</string>
+      <string original="Trigger off 4">Vypnutí spouště 4</string>
+      <string original="Trigger on 5">Zapnutí spouště 5</string>
+      <string original="Trigger off 5">Vypnutí spouště 5</string>
+      <string original="Many">Více</string>
+      <string original="Event number">Číslo události</string>
+      <string original="Time interval">Časový interval</string>
+      <string original="Average interval">Průměrný interval</string>
+      <string original="Average rate (bpm)">Průměrné tempo (bpm)</string>
+      <title>Stopky s kamerou: Jas</title>
+      <category>Kamera</category>
+      <description>Měř časové intervaly mezi změnami jasu, například způsobenými průchodem předmětů.
+
+Tato konfigurace ti umožňuje nastavit dolní a horní práh pro průměrný jas (přesněji: luminanci) v měřicím obdélníku. Pokud jas překročí horní práh nebo klesne pod dolní, zaznamená se aktuální čas jako spouštěcí událost. Zaznamenávají se časové intervaly mezi jednotlivými událostmi i doby trvání těchto událostí.
+
+Časové rozlišení je určeno snímkovou frekvencí náhledu kamery, která je obvykle pevně nastavena na 30 snímků za sekundu, což odpovídá intervalu vzorkování 33 ms. Pamatuj, že phyphox pro analýzu v reálném čase používá obrazový tok náhledu kamery, který je omezen na tuto frekvenci. Pokud tvůj telefon nabízí vysokorychlostní nebo zpomalené záznamy, jsou vyšší snímkové frekvence dostupné pouze v záznamu (nikoli v reálném čase), který phyphox v současnosti nepoužívá.
+
+Pokud používáš automatickou expozici, měj na paměti, že se průměrný jas během krátké doby posune směrem k hodnotě 0,5. To může umožnit spolehlivé spouštění při měnících se světelných podmínkách, ale může to také ovlivnit přesnost spouštění a zejména měřených dob trvání. Pamatuj také, že tyto stopky používají místo luminance lumu, tedy nelineární vyjádření jasu, které lze vypočítat rychleji. To znamená, že hodnota nebude srovnatelná s měřeními luminance a že ji ovlivňují změny nastavení expozice.
+</description>
+      <string original="Trigger range">Rozsah spouštění</string>
+      <string original="Trigger">Podmínka spuštění</string>
+      <string original="outside range">mimo rozsah</string>
+      <string original="inside range">uvnitř rozsahu</string>
+      <string original="State">Stav</string>
+      <string original="Idle">Čekání</string>
+      <string original="Triggered">Spuštěno</string>
+      <string original="Frame rate">Snímková frekvence</string>
+      <string original="Trigger on events">Spouštěcí události</string>
+      <string original="Trigger durations">Doby trvání spuštění</string>
+    </translation>
+    <translation locale="de">
+      <string original="Settings">Einstellungen</string>
+      <string original="Preview">Vorschau</string>
+      <string original="Trigger below">Auslösen unter</string>
+      <string original="Trigger above">Auslösen über</string>
+      <string original="Average rate">Mittlere Rate</string>
+      <string original="Sequence">Sequenz</string>
+      <string original="Time 1">Zeit 1</string>
+      <string original="Time 2">Zeit 2</string>
+      <string original="Time 3">Zeit 3</string>
+      <string original="Time 4">Zeit 4</string>
+      <string original="Time 5">Zeit 5</string>
+      <string original="Duration">Dauer</string>
+      <string original="Trigger duration 0">Auslösedauer 0</string>
+      <string original="Trigger duration 1">Auslösedauer 1</string>
+      <string original="Trigger duration 2">Auslösedauer 2</string>
+      <string original="Trigger duration 3">Auslösedauer 3</string>
+      <string original="Trigger duration 4">Auslösedauer 4</string>
+      <string original="Trigger duration 5">Auslösedauer 5</string>
+      <string original="Triggers">Auslöser</string>
+      <string original="Trigger on 0">Auslöser an 0</string>
+      <string original="Trigger off 0">Auslöser aus 0</string>
+      <string original="Trigger on 1">Auslöser an 1</string>
+      <string original="Trigger off 1">Auslöser aus 1</string>
+      <string original="Trigger on 2">Auslöser an 2</string>
+      <string original="Trigger off 2">Auslöser aus 2</string>
+      <string original="Trigger on 3">Auslöser an 3</string>
+      <string original="Trigger off 3">Auslöser aus 3</string>
+      <string original="Trigger on 4">Auslöser an 4</string>
+      <string original="Trigger off 4">Auslöser aus 4</string>
+      <string original="Trigger on 5">Auslöser an 5</string>
+      <string original="Trigger off 5">Auslöser aus 5</string>
+      <string original="Many">Viele</string>
+      <string original="Event number">Ereignis-Nummer</string>
+      <string original="Time interval">Zeitintervall</string>
+      <string original="Average interval">Mittleres Intervall</string>
+      <string original="Average rate (bpm)">Mittlere Rate (bpm)</string>
+      <title>Kamerastoppuhr: Helligkeit</title>
+      <category>Kamera</category>
+      <description>Miss die Zeit zwischen Helligkeitsänderungen, z.B. verursacht durch sich bewegende Objekte.
+
+Diese Konfiguration erlaubt es dir eine untere und eine obere Grenze für die mittlere Helligkeit (Leuchtdichte) im Mess-Rechteck zu wählen. Falls die Helligkeit unter die untere Grenze fällt oder die obere Grenze übersteigt, wird die aktuelle Zeit als Auslöser-Ereignis gespeichert. Die Zeiten zwischen verschiedenen Ereignissen sowie die Länge dieser Ereignisse können so gemessen werden.
+
+Die zeitliche Auflösung wird durch die Bildrate des Vorschaumodus der Kamera bestimmt. Diese liegt in der Regel bei 30 fps, was zu einer Sample Rate von 33 ms führt. Beachte, dass phyphox den Vorschaumodus nutzt um Echtzeit-Auswertungen zu machen, was die Bildrate einschränkt. Falls dein Handy einen Hochgeschwindigkeits- oder Zeitlupenmodus anbietet, der höhere Bildraten anbietet, sind diese höheren Bildraten nur in Aufnahmen, nicht aber in der Vorschau vorhanden. Da phyphox derzeit jedoch keine Aufnahmen, sondern nur den Live-Modus unterstützt, sind diese höheren Bildraten hier nicht verfügbar.
+
+Falls du die automatische Belichtung aktiviert hast, solltest du beachten, dass die Helligkeit immer gegen 0,5 driften wird. Dies kann helfen um auch bei sich änderenden Lichtverhältnissen zuverlässig auszulösen, kann sich aber negativ auf die Genauigkeit und vor allem die gemessenen Auslösedauern auswirken. Beachte auch, dass die Stoppuhr "Luma" und nicht die Leuchtdichte (engl. "Luminance") misst, was bedeutet, dass es sich um ein nicht-lineares Maß für die Helligkeit handelt. Damit ist der Wert nicht vergleichbar mit der Leuchtdichte-Messung und hängt von den Belichtungseinstellungen ab.
+</description>
+      <string original="The timer triggers both above and below given thresholds. If you only want to trigger on bright illumination, set the value for &quot;trigger below&quot; to zero. If you only want to trigger on dark events, set the &quot;trigger above&quot; value to one. You can estimate a suitable threshold for your other trigger from the graph below.">Die Zeitmessung wird oberhalb und unterhalb der oben angegebenen Schwellen ausgelöst. Wenn du nur auf helle Beleuchtung reagieren möchtest, setzte den Wert "Auslösen unter" auf Null. Wenn du nur auf dunkle Ereignisse reagieren möchtest, setze "Auslösen über" auf einen sehr hohen Wert. Du kannst sinnvolle Schwellen für den jeweils anderen Auslöser über den Graphen unten abschätzen.</string>
+      <string original="Luminance">Leuchtdichte</string>
+      <string original="Trigger on events">Ereignisse</string>
+      <string original="Trigger durations">Auslösedauer</string>
+      <string original="Trigger range">Auslösebereich</string>
+      <string original="Trigger">Auslösen</string>
+      <string original="outside range">außerhalb des Bereichs</string>
+      <string original="inside range">innerhalb des Bereichs</string>
+      <string original="State">Zustand</string>
+      <string original="Idle">Untätig</string>
+      <string original="Triggered">Ausgelöst</string>
+      <string original="Frame rate">Bildrate</string>
+    </translation>
+    <translation locale="el">
+      <string original="Settings">Ρυθμίσεις</string>
+      <string original="Preview">Προεπισκόπηση</string>
+      <string original="Trigger below">Ενεργοποίηση κάτω από</string>
+      <string original="Trigger above">Ενεργοποίηση πάνω από</string>
+      <string original="Average rate">Μέσος ρυθμός</string>
+      <string original="Sequence">Σειριακό</string>
+      <string original="Time 1">Χρόνος 1</string>
+      <string original="Time 2">Χρόνος 2</string>
+      <string original="Time 3">Χρόνος 3</string>
+      <string original="Time 4">Χρόνος 4</string>
+      <string original="Time 5">Χρόνος 5</string>
+      <string original="Reset">Επαναφορά</string>
+      <string original="Parallel">Παράλληλο</string>
+      <string original="Duration">Διάρκεια</string>
+      <string original="Trigger duration 0">Διάρκεια ενεργοποίησης 0</string>
+      <string original="Trigger duration 1">Διάρκεια ενεργοποίησης 1</string>
+      <string original="Trigger duration 2">Διάρκεια ενεργοποίησης 2</string>
+      <string original="Trigger duration 3">Διάρκεια ενεργοποίησης 3</string>
+      <string original="Trigger duration 4">Διάρκεια ενεργοποίησης 4</string>
+      <string original="Trigger duration 5">Διάρκεια ενεργοποίησης 5</string>
+      <string original="Triggers">Ενεργοποιήσεις</string>
+      <string original="Trigger on 0">Ενεργοποίηση 0</string>
+      <string original="Trigger off 0">Απενεργοποίηση 0</string>
+      <string original="Trigger on 1">Ενεργοποίηση 1</string>
+      <string original="Trigger off 1">Απενεργοποίηση 1</string>
+      <string original="Trigger on 2">Ενεργοποίηση 2</string>
+      <string original="Trigger off 2">Απενεργοποίηση 2</string>
+      <string original="Trigger on 3">Ενεργοποίηση 3</string>
+      <string original="Trigger off 3">Απενεργοποίηση 3</string>
+      <string original="Trigger on 4">Ενεργοποίηση 4</string>
+      <string original="Trigger off 4">Απενεργοποίηση 4</string>
+      <string original="Trigger on 5">Ενεργοποίηση 5</string>
+      <string original="Trigger off 5">Απενεργοποίηση 5</string>
+      <string original="Many">Πολλά</string>
+      <string original="Event number">Αριθμός γεγονότος</string>
+      <string original="Time interval">Χρονικό διάστημα</string>
+      <string original="Average interval">Μέσο διάστημα</string>
+      <string original="Average rate (bpm)">Μέσος ρυθμός (bpm)</string>
+      <title>Χρονόμετρο Kάμερας: φωτεινότητα</title>
+      <category>Κάμερα</category>
+      <description>Μετρήστε τους χρόνους μεταξύ των αλλαγών στη λαμπρότητα που προκαλούνται για παράδειγμα από διερχόμενα αντικείμενα.
+
+Αυτή η ρύθμιση επιτρέπει να ορίσετε ένα κατώτερο και ένα ανώτερο όριο για τη μέση φωτεινότητα στο ορθογώνιο μέτρησης. Εάν η λαμπρότητα υπερβεί το ανώτερο όριο ή πέσει κάτω από το κατώτερο, η τρέχουσα χρονική στιγμή σημειώνεται ως συμβάν ενεργοποίησης. Καταγράφονται οι χρόνοι μεταξύ διαφορετικών συμβάντων καθώς και η διάρκεια τους.
+
+Η χρονική ανάλυση καθορίζεται από τον ρυθμό καρέ προεπισκόπησης της κάμερας, ο οποίος συνήθως είναι ρυθμισμένος στα 30fps, με αποτέλεσμα ρυθμό δειγματοληψίας 33 ms. Προσέξτε ότι το phyphox χρησιμοποιεί τη ροή προεπισκόπησης της κάμερας για ανάλυση σε πραγματικό χρόνο, η οποία περιορίζεται σε αυτόν τον ρυθμό. Εάν το τηλέφωνό σας προσφέρει εγγραφές υψηλής ταχύτητας ή αργής κίνησης, οι υψηλότεροι ρυθμοί καρέ είναι διαθέσιμοι μόνο στην εγγραφή (όχι σε πραγματικό χρόνο), η οποία προς το παρόν δεν χρησιμοποιείται από το phyphox.
+
+Εάν χρησιμοποιείτε την αυτόματη έκθεση, λάβετε υπόψη ότι η μέση φωτεινότητα θα διολισθήσει προς το 0,5 μέσα σε σύντομο χρονικό διάστημα. Αυτό μπορεί να επιτρέψει την αξιόπιστη ενεργοποίηση σε μεταβαλλόμενες συνθήκες φωτισμού, αλλά μπορεί επίσης να επηρεάσει την ακρίβεια των ενεργοποιήσεων και ιδιαίτερα τις μετρούμενες διάρκειες. Σημειώστε επίσης ότι αυτό το χρονόμετρο χρησιμοποιεί το μέγεθος luma αντί του μεγέθους της λαμπρότητας, δηλαδή μια μη γραμμική αναπαράσταση της φωτεινότητας, η οποία μπορεί να υπολογιστεί ταχύτερα. Αυτό σημαίνει ότι η τιμή δεν θα είναι συγκρίσιμη με τις μετρήσεις λαμπρότητας και ότι επηρεάζεται από την αλλαγή των ρυθμίσεων έκθεσης.
+</description>
+      <string original="The timer triggers both above and below given thresholds. If you only want to trigger on bright illumination, set the value for &quot;trigger below&quot; to zero. If you only want to trigger on dark events, set the &quot;trigger above&quot; value to one. You can estimate a suitable threshold for your other trigger from the graph below.">Ο μετρητής ενεργοποιείται τόσο πάνω όσο και κάτω από καθορισμένο όριο. Αν θέλετε να ενεργοποιείται μόνο σε υψηλή λαμπρότητα θέστε την τιμή "ενεργοποίηση κάτω από" στο μηδέν. Αν θέλετε να ενεργοποιείται μόνο σε σκοτεινά γεγονότα θέσετε στο πεδίο "ενεργοποίηση πάνω από" την τιμή ένα. Μπορείτε να εκτιμήσετε τα επιθυμητά όρια από το επόμενο γράφημα.</string>
+      <string original="Luminance">Λαμπρότητα</string>
+      <string original="Trigger on events">Γεγονότα ενεργοποίησης</string>
+      <string original="Trigger durations">Διάρκεια ενεργοποιήσεων</string>
+      <string original="Trigger range">Εύρος ενεργοποίησης</string>
+      <string original="Trigger">Ενεργοποίηση</string>
+      <string original="outside range">εκτός εύρους</string>
+      <string original="inside range">εντός εύρους</string>
+      <string original="State">Κατάσταση</string>
+      <string original="Idle">Σε αδράνεια</string>
+      <string original="Triggered">Ενεργοποιημένο</string>
+      <string original="Frame rate">Ρυθμός ανανέωσης</string>
+    </translation>
+    <translation locale="es">
+      <string original="Settings">Ajustes</string>
+      <string original="Trigger below">Disparar por debajo de</string>
+      <string original="Trigger above">Disparar por encima de</string>
+      <string original="Average rate">Tasa promedio</string>
+      <string original="Sequence">Secuencia</string>
+      <string original="Time 1">Tiempo 1</string>
+      <string original="Time 2">Tiempo 2</string>
+      <string original="Time 3">Tiempo 3</string>
+      <string original="Time 4">Tiempo 4</string>
+      <string original="Time 5">Tiempo 5</string>
+      <string original="Reset">Reiniciar</string>
+      <string original="Parallel">Paralelo</string>
+      <string original="Duration">Duración</string>
+      <string original="Trigger duration 0">Duración de disparo 0</string>
+      <string original="Trigger duration 1">Duración de disparo 1</string>
+      <string original="Trigger duration 2">Duración de disparo 2</string>
+      <string original="Trigger duration 3">Duración de disparo 3</string>
+      <string original="Trigger duration 4">Duración de disparo 4</string>
+      <string original="Trigger duration 5">Duración de disparo 5</string>
+      <string original="Triggers">Disparos</string>
+      <string original="Trigger on 0">Disparo encendido 0</string>
+      <string original="Trigger off 0">Disparo apagado 0</string>
+      <string original="Trigger on 1">Disparo encendido 1</string>
+      <string original="Trigger off 1">Disparo apagado 1</string>
+      <string original="Trigger on 2">Disparo encendido 2</string>
+      <string original="Trigger off 2">Disparo apagado 2</string>
+      <string original="Trigger on 3">Disparo encendido 3</string>
+      <string original="Trigger off 3">Disparo apagado 3</string>
+      <string original="Trigger on 4">Disparo encendido 4</string>
+      <string original="Trigger off 4">Disparo apagado 4</string>
+      <string original="Trigger on 5">Disparo encendido 5</string>
+      <string original="Trigger off 5">Disparo apagado 5</string>
+      <string original="Many">Rítmico</string>
+      <string original="Event number">Numero de evento</string>
+      <string original="Time interval">Intervalo de tiempo</string>
+      <string original="Average interval">Intervalo medio</string>
+      <string original="Average rate (bpm)">Tasa promedio(bpm)</string>
+    </translation>
+    <translation locale="fr">
+      <string original="Settings">Paramètres</string>
+      <string original="Trigger below">Seuil de déclenchement bas</string>
+      <string original="Trigger above">Seuil de déclenchement haut</string>
+      <string original="Average rate">Fréquence moyenne</string>
+      <string original="Sequence">Répété</string>
+      <string original="Time 1">Temps 1</string>
+      <string original="Time 2">Temps 2</string>
+      <string original="Time 3">Temps 3</string>
+      <string original="Time 4">Temps 4</string>
+      <string original="Time 5">Temps 5</string>
+      <string original="Reset">Remise à zéro</string>
+      <string original="Parallel">En parallèle</string>
+      <string original="Duration">Durée</string>
+      <string original="Trigger duration 0">Durée 0</string>
+      <string original="Trigger duration 1">Durée 1</string>
+      <string original="Trigger duration 2">Durée 2</string>
+      <string original="Trigger duration 3">Durée 3</string>
+      <string original="Trigger duration 4">Durée 4</string>
+      <string original="Trigger duration 5">Durée 5</string>
+      <string original="Triggers">Déclenchements</string>
+      <string original="Trigger on 0">Déclenchement début 0</string>
+      <string original="Trigger off 0">Déclenchement fin 0</string>
+      <string original="Trigger on 1">Déclenchement début 1</string>
+      <string original="Trigger off 1">Déclenchement fin 1</string>
+      <string original="Trigger on 2">Déclenchement début 2</string>
+      <string original="Trigger off 2">Déclenchement fin 2</string>
+      <string original="Trigger on 3">Déclenchement début 3</string>
+      <string original="Trigger off 3">Déclenchement fin 3</string>
+      <string original="Trigger on 4">Déclenchement début 4</string>
+      <string original="Trigger off 4">Déclenchement fin 4</string>
+      <string original="Trigger on 5">Déclenchement début 5</string>
+      <string original="Trigger off 5">Déclenchement fin 5</string>
+      <string original="Many">Statistiques</string>
+      <string original="Event number">Numéro de l'évènement</string>
+      <string original="Time interval">Temps mesuré</string>
+      <string original="Average interval">Moyenne de l'intervalle de temps</string>
+      <string original="Average rate (bpm)">Fréquence moyenne (bpm)</string>
+      <category>Caméra</category>
+      <title>Caméra : chronomètre, luminosité</title>
+      <description>Mesure l'intervalle entre deux variations de luminosité, provoquées par exemple par le passage d’objets devant la caméra.
+
+Cette expérience vous permet de définir un seuil inférieur et un seuil supérieur pour la luminosité moyenne (plus précisément : la luminance) dans le rectangle de mesure. Si la luminosité dépasse le seuil supérieur ou descend en dessous du seuil inférieur, cela déclenche un évènement. Les intervalles entre les différents événements ainsi que leurs durées sont enregistrés.
+
+La résolution temporelle est déterminée par la fréquence de l'aperçu d'images de la caméra, qui est généralement fixée à 30 images par seconde, ce qui correspond à un intervalle d'échantillonnage de 33 ms. Notez que phyphox utilise le flux de prévisualisation de la caméra pour l’analyse en temps réel, qui est limité à cette fréquence. Si votre téléphone propose des enregistrements en haute vitesse ou au ralenti, les fréquences d’images plus élevées ne sont disponibles que lors de l’enregistrement (et non en temps réel), et ne peuvent pas être utilisées par phyphox pour le moment.
+
+Si vous utilisez le réglage exposition automatique de la caméra, sachez que la luminosité moyenne tendra vers 0,5 en peu de temps. Cela peut permettre un déclenchement fiable dans des conditions d’éclairage changeantes, mais cela peut également avoir un impact sur la précision des déclenchements et surtout sur les durées mesurées. Notez par ailleurs que ce chronomètre utilise la luma plutôt que la luminance, c’est-à-dire une représentation non linéaire de la luminosité, qui peut être calculée plus rapidement. Cela signifie que la valeur ne sera pas comparable aux mesures de luminance et qu’elle est influencée par les changements de réglages d’exposition.
+</description>
+      <string original="Preview">Aperçu</string>
+      <string original="Trigger range">Plage de déclenchement</string>
+      <string original="Trigger">Déclenchement</string>
+      <string original="outside range">en dehors de la plage</string>
+      <string original="inside range">en dedans de la plage</string>
+      <string original="State">État</string>
+      <string original="Idle">En attente</string>
+      <string original="Triggered">Déclenché</string>
+      <string original="Frame rate">Images par seconde</string>
+      <string original="Trigger on events">Déclenchements</string>
+      <string original="Trigger durations">Durée des déclenchements</string>
+    </translation>
+    <translation locale="hi">
+      <string original="Settings">सेटिंग्स</string>
+      <string original="Preview">पूर्वावलोकन</string>
+      <string original="Trigger below">निम्न ट्रिगर सीमा</string>
+      <string original="Trigger above">उच्च ट्रिगर सीमा</string>
+      <string original="Average rate">औसत दर</string>
+      <string original="Sequence">क्रम</string>
+      <string original="Time 1">समय 1</string>
+      <string original="Time 2">समय 2</string>
+      <string original="Time 3">समय 3</string>
+      <string original="Time 4">समय 4</string>
+      <string original="Time 5">समय 5</string>
+      <string original="Reset">रीसेट</string>
+      <string original="Parallel">समानांतर</string>
+      <string original="Duration">अवधि</string>
+      <string original="Trigger duration 0">ट्रिगर अंतराल 0</string>
+      <string original="Trigger duration 1">ट्रिगर अंतराल 1</string>
+      <string original="Trigger duration 2">ट्रिगर अंतराल 2</string>
+      <string original="Trigger duration 3">ट्रिगर अंतराल 3</string>
+      <string original="Trigger duration 4">ट्रिगर अंतराल 4</string>
+      <string original="Trigger duration 5">ट्रिगर अंतराल 5</string>
+      <string original="Triggers">ट्रिगर्स</string>
+      <string original="Trigger on 0">ट्रिगर 0 प्रारम्भ</string>
+      <string original="Trigger off 0">ट्रिगर 0 अंत</string>
+      <string original="Trigger on 1">ट्रिगर 1 आरम्भ</string>
+      <string original="Trigger off 1">ट्रिगर 1 अंत</string>
+      <string original="Trigger on 2">ट्रिगर 2 आरम्भ</string>
+      <string original="Trigger off 2">ट्रिगर 2 अंत</string>
+      <string original="Trigger on 3">ट्रिगर 3 आरम्भ</string>
+      <string original="Trigger off 3">ट्रिगर 3 अंत</string>
+      <string original="Trigger on 4">ट्रिगर 4 आरम्भ</string>
+      <string original="Trigger off 4">ट्रिगर 4 अंत</string>
+      <string original="Trigger on 5">ट्रिगर 5 आरम्भ</string>
+      <string original="Trigger off 5">ट्रिगर 5 अंत</string>
+      <string original="Many">कई</string>
+      <string original="Event number">घटना संख्या</string>
+      <string original="Time interval">समय अन्तराल</string>
+      <string original="Average interval">औसत अन्तराल</string>
+      <string original="Average rate (bpm)">औसत दर (बी पी एम )</string>
+      <string original="1/min">1/मिनट</string>
+    </translation>
+    <translation locale="it">
+      <string original="Settings">Impostazioni</string>
+      <string original="Trigger below">Soglia inferiore</string>
+      <string original="Trigger above">Soglia superiore</string>
+      <string original="Average rate">Frequenza media</string>
+      <string original="Sequence">Serie</string>
+      <string original="Time 1">Tempo 1</string>
+      <string original="Time 2">Tempo 2</string>
+      <string original="Time 3">Tempo 3</string>
+      <string original="Time 4">Tempo 4</string>
+      <string original="Time 5">Tempo 5</string>
+      <string original="Parallel">Parallelo</string>
+      <string original="Duration">Durata</string>
+      <string original="Trigger duration 0">Durata evento 0</string>
+      <string original="Trigger duration 1">Durata evento 1</string>
+      <string original="Trigger duration 2">Durata evento 2</string>
+      <string original="Trigger duration 3">Durata evento 3</string>
+      <string original="Trigger duration 4">Durata evento 4</string>
+      <string original="Trigger duration 5">Durata evento 5</string>
+      <string original="Triggers">Trigger</string>
+      <string original="Trigger on 0">Evento on 0</string>
+      <string original="Trigger off 0">Evento off 0</string>
+      <string original="Trigger on 1">Evento on 1</string>
+      <string original="Trigger off 1">Evento off 1</string>
+      <string original="Trigger on 2">Evento on 2</string>
+      <string original="Trigger off 2">Evento off 2</string>
+      <string original="Trigger on 3">Evento on 3</string>
+      <string original="Trigger off 3">Evento off 3</string>
+      <string original="Trigger on 4">Evento on 4</string>
+      <string original="Trigger off 4">Evento off 4</string>
+      <string original="Trigger on 5">Evento on 5</string>
+      <string original="Trigger off 5">Evento off 5</string>
+      <string original="Many">Molti</string>
+      <string original="Event number">Numero evento</string>
+      <string original="Time interval">Intervallo di tempo</string>
+      <string original="Average interval">Intervallo medio</string>
+      <string original="Average rate (bpm)">Frequenza media (ev/m)</string>
+    </translation>
+    <translation locale="ja">
+      <string original="Settings">設定</string>
+      <string original="Trigger below">閾値（下）</string>
+      <string original="Trigger above">閾値（上）</string>
+      <string original="Average rate">平均周波数</string>
+      <string original="Sequence">ラップ</string>
+      <string original="Time 1">時間 1</string>
+      <string original="Time 2">時間 2</string>
+      <string original="Time 3">時間 3</string>
+      <string original="Time 4">時間 4</string>
+      <string original="Time 5">時間 5</string>
+      <string original="Reset">リセット</string>
+      <string original="Parallel">スプリット</string>
+      <string original="Duration">トリガーイベント持続時間</string>
+      <string original="Trigger duration 0">トリガー持続時間 0</string>
+      <string original="Trigger duration 1">トリガー持続時間 1</string>
+      <string original="Trigger duration 2">トリガー持続時間 2</string>
+      <string original="Trigger duration 3">トリガー持続時間 3</string>
+      <string original="Trigger duration 4">トリガー持続時間 4</string>
+      <string original="Trigger duration 5">トリガー持続時間 5</string>
+      <string original="Triggers">トリガー</string>
+      <string original="Trigger on 0">トリガーオン 0</string>
+      <string original="Trigger off 0">トリガーオフ 0</string>
+      <string original="Trigger on 1">トリガーオン 1</string>
+      <string original="Trigger off 1">トリガーオフ 1</string>
+      <string original="Trigger on 2">トリガーオン 2</string>
+      <string original="Trigger off 2">トリガーオフ 2</string>
+      <string original="Trigger on 3">トリガーオン 3</string>
+      <string original="Trigger off 3">トリガーオフ 3</string>
+      <string original="Trigger on 4">トリガーオン 4</string>
+      <string original="Trigger off 4">トリガーオフ 4</string>
+      <string original="Trigger on 5">トリガーオン 5</string>
+      <string original="Trigger off 5">トリガーオフ 5</string>
+      <string original="Many">履歴</string>
+      <string original="Event number">イベント番号</string>
+      <string original="Time interval">時間間隔</string>
+      <string original="Average interval">平均時間間隔</string>
+      <string original="Average rate (bpm)">平均ビートレート (bpm)</string>
+      <title>カメラストップウォッチ：明るさ</title>
+      <category>カメラ</category>
+      <description>物体の通過などによる明るさの変化の間の時間を測定します。
+
+この設定では、測定用の長方形領域内の平均の明るさ（より具体的には輝度）に対して、下限しきい値と上限しきい値を設定できます。明るさが上限しきい値を超えるか、下限しきい値を下回ると、トリガーイベントとしてその時刻が記録されます。各イベント間の時間と、イベントの継続時間が記録されます。
+
+時間分解能はカメラのプレビューのフレームレートによって決まります。通常は30fpsに固定されているため、サンプリング間隔は33 msになります。phyphoxはリアルタイム解析にカメラのプレビュー映像を使用するため、このレートが上限となります。スマートフォンが高速撮影やスローモーション撮影に対応していても、より高いフレームレートは録画時にしか利用できず、リアルタイムでは利用できません。現在、phyphoxでは録画は使用していません。
+
+自動露出を使用する場合、平均の明るさは短時間で0.5に近づくことに注意してください。これにより、照明条件が変化しても安定してトリガーできる場合がありますが、トリガーの精度、特に測定される継続時間の精度に影響することもあります。また、このストップウォッチでは、輝度ではなく、より高速に計算できる非線形の明るさ表現であるルーマを使用します。そのため、この値は輝度の測定値とは比較できず、露出設定の変化にも影響されます。
+</description>
+      <string original="Preview">プレビュー</string>
+      <string original="Trigger range">トリガー範囲</string>
+      <string original="Trigger">トリガー条件</string>
+      <string original="outside range">範囲外</string>
+      <string original="inside range">範囲内</string>
+      <string original="State">状態</string>
+      <string original="Idle">待機中</string>
+      <string original="Triggered">トリガー作動中</string>
+      <string original="Luma">ルーマ</string>
+      <string original="Frame rate">フレームレート</string>
+      <string original="Trigger on events">トリガーイベント</string>
+      <string original="Trigger durations">トリガー持続時間</string>
+    </translation>
+    <translation locale="ka">
+      <string original="Settings">პარამეტრები</string>
+      <string original="Preview">ნახვა</string>
+      <string original="Trigger below">გააქტიურების ქვედა ზღვარი</string>
+      <string original="Trigger above">გააქტიურების ზედა ზღვარი</string>
+      <string original="Average rate">საშუალო სიხშირე</string>
+      <string original="Sequence">თანმიმდევრობა</string>
+      <string original="Time 1">დრო 1</string>
+      <string original="Time 2">დრო 2</string>
+      <string original="Time 3">დრო 3</string>
+      <string original="Time 4">დრო 4</string>
+      <string original="Time 5">დრო 5</string>
+      <string original="Reset">გადატვირთვა</string>
+      <string original="Parallel">პარალელური</string>
+      <string original="Duration">ხანგრძლივობა</string>
+      <string original="Trigger duration 0">გამომწვევი მიზეზის ხანგრძლივობა 0</string>
+      <string original="Trigger duration 1">გამომწვევი მიზეზის ხანგრძლივობა 1</string>
+      <string original="Trigger duration 2">გამომწვევი მიზეზის ხანგრძლივობა 2</string>
+      <string original="Trigger duration 3">გამომწვევი მიზეზის ხანგრძლივობა 3</string>
+      <string original="Trigger duration 4">გამომწვევი მიზეზის ხანგრძლივობა 4</string>
+      <string original="Trigger duration 5">გამომწვევი მიზეზის ხანგრძლივობა 5</string>
+      <string original="Triggers">გამომწვევი მიზეზები</string>
+      <string original="Trigger on 0">გამომწვევი მიზეზი 0 -ზე</string>
+      <string original="Trigger off 0">გამომრთველი 0-ზე</string>
+      <string original="Trigger on 1">გამომწვევი მიზეზი 1-ზე</string>
+      <string original="Trigger off 1">გამომრთველი 1-ზე</string>
+      <string original="Trigger on 2">გამომწვევი მიზეზი 2-ზე</string>
+      <string original="Trigger off 2">გამომრთველი2-ზე</string>
+      <string original="Trigger on 3">გამომწვევი მიზეზი 3-ზე</string>
+      <string original="Trigger off 3">გამომრთველი 3-ზე</string>
+      <string original="Trigger on 4">გამომწვევი მიზეზი 4-ზე</string>
+      <string original="Trigger off 4">გამომრთველი 4-ზე</string>
+      <string original="Trigger on 5">გამომწვევი მიზეზი 5-ზე</string>
+      <string original="Trigger off 5">გამომრთველი 5-ზე</string>
+      <string original="Many">ბევრი</string>
+      <string original="Event number">ხდომილობის ნომერი</string>
+      <string original="Time interval">დროის ინტერვალი</string>
+      <string original="Average interval">საშუალო ინტერვალი</string>
+      <string original="Average rate (bpm)">საშუალო სიხშირე (bpm)</string>
+      <string original="1/min">1/წთ</string>
+      <title>კამერის წამზომი: სიკაშკაშე</title>
+      <category>კამერა</category>
+      <description>გაზომე დროის ინტერვალები სიკაშკაშის ცვლილებებს შორის, რომლებიც, მაგალითად, ობიექტების გავლით არის გამოწვეული.
+
+ეს კონფიგურაცია საშუალებას გაძლევს, გაზომვის მართკუთხედში საშუალო სიკაშკაშისთვის (უფრო ზუსტად: ფოტომეტრიული სიკაშკაშისთვის) ქვედა და ზედა ზღვრები დააყენო. თუ სიკაშკაშე ზედა ზღვარს გადააჭარბებს ან ქვედა ზღვარს ჩამოსცდება, მიმდინარე დრო ამოქმედების მოვლენად აღირიცხება. იწერება როგორც სხვადასხვა მოვლენას შორის დროის ინტერვალები, ისე ამ მოვლენების ხანგრძლივობა.
+
+დროითი გარჩევადობა განისაზღვრება კამერის წინასწარი ხედის კადრების სიხშირით, რომელიც, ჩვეულებრივ, წამში 30 კადრზეა ფიქსირებული, რის შედეგადაც ანათვლებს შორის ინტერვალი 33 მწმ-ია. გაითვალისწინე, რომ რეალურ დროში ანალიზისთვის phyphox კამერის წინასწარი ხედის ნაკადს იყენებს, რომელიც ამ სიხშირით არის შეზღუდული. თუ შენი ტელეფონი მაღალი სიჩქარით ან შენელებული მოძრაობის ჩაწერის საშუალებას იძლევა, კადრების უფრო მაღალი სიხშირე ხელმისაწვდომია მხოლოდ ჩანაწერში (და არა რეალურ დროში), რომელსაც phyphox ამჟამად არ იყენებს.
+
+თუ ავტომატურ ექსპოზიციას იყენებ, გაითვალისწინე, რომ საშუალო სიკაშკაშე მოკლე დროში 0.5-ს მიუახლოვდება. ამან შეიძლება ცვალებადი განათების პირობებში საიმედო ამოქმედება უზრუნველყოს, თუმცა ასევე შეიძლება გავლენა იქონიოს ამოქმედების სიზუსტეზე და განსაკუთრებით გაზომილ ხანგრძლივობებზე. ასევე გაითვალისწინე, რომ ეს წამზომი ფოტომეტრიული სიკაშკაშის ნაცვლად ლუმას იყენებს, ანუ სიკაშკაშის არაწრფივ წარმოდგენას, რომლის გამოთვლაც უფრო სწრაფად შეიძლება. ეს ნიშნავს, რომ მნიშვნელობა ვერ შეედრება ფოტომეტრიული სიკაშკაშის გაზომვებს და მასზე გავლენას ახდენს ექსპოზიციის პარამეტრების ცვლილება.
+</description>
+      <string original="Trigger range">ამოქმედების დიაპაზონი</string>
+      <string original="Trigger">ამოქმედების პირობა</string>
+      <string original="outside range">დიაპაზონის გარეთ</string>
+      <string original="inside range">დიაპაზონის შიგნით</string>
+      <string original="State">მდგომარეობა</string>
+      <string original="Idle">მოლოდინშია</string>
+      <string original="Triggered">ამოქმედებულია</string>
+      <string original="Luma">ლუმა</string>
+      <string original="Frame rate">კადრების სიხშირე</string>
+      <string original="Trigger on events">ამოქმედების მოვლენები</string>
+      <string original="Trigger durations">ამოქმედების ხანგრძლივობები</string>
+    </translation>
+    <translation locale="nl">
+      <string original="Settings">Instellingen</string>
+      <string original="Trigger below">Start onder</string>
+      <string original="Trigger above">Start boven</string>
+      <string original="Average rate">Gemiddelde snelheid</string>
+      <string original="Sequence">Opeenvolgend</string>
+      <string original="Time 1">Tijdstip 1</string>
+      <string original="Time 2">Tijdstip 2</string>
+      <string original="Time 3">Tijdstip 3</string>
+      <string original="Time 4">Tijdstip 4</string>
+      <string original="Time 5">Tijdstip 5</string>
+      <string original="Duration">Duurtijd</string>
+      <string original="Trigger duration 0">Duurtijd trigger 0</string>
+      <string original="Trigger duration 1">Duurtijd trigger 1</string>
+      <string original="Trigger duration 2">Duurtijd trigger 2</string>
+      <string original="Trigger duration 3">Duurtijd trigger 3</string>
+      <string original="Trigger duration 4">Duurtijd trigger 4</string>
+      <string original="Trigger duration 5">Duurtijd trigger 5</string>
+      <string original="Trigger on 0">Trigger aan 0</string>
+      <string original="Trigger off 0">Trigger uit 0</string>
+      <string original="Trigger on 1">Trigger aan 1</string>
+      <string original="Trigger off 1">Trigger uit 1</string>
+      <string original="Trigger on 2">Trigger aan 2</string>
+      <string original="Trigger off 2">Trigger uit 2</string>
+      <string original="Trigger on 3">Trigger aan 3</string>
+      <string original="Trigger off 3">Trigger uit 3</string>
+      <string original="Trigger on 4">Trigger aan 4</string>
+      <string original="Trigger off 4">Trigger uit 4</string>
+      <string original="Trigger on 5">Trigger aan 5</string>
+      <string original="Trigger off 5">Trigger uit 5</string>
+      <string original="Many">Vele</string>
+      <string original="Event number">Nummer gebeurtenis</string>
+      <string original="Time interval">Tijdsinterval</string>
+      <string original="Average interval">Gemiddeld interval</string>
+      <string original="Average rate (bpm)">Gemiddelde frequentie (bpm: per minuut)</string>
+      <title>Camerastopwatch: Helderheid</title>
+      <category>Camera</category>
+      <description>Meet de tijd tussen veranderingen in helderheid, bijvoorbeeld veroorzaakt door passerende voorwerpen.
+
+Met deze configuratie kun je een onder- en bovengrens instellen voor de gemiddelde helderheid (meer specifiek: luminantie) in de meetrechthoek. Als de helderheid de bovengrens overschrijdt of onder de ondergrens daalt, wordt het huidige tijdstip vastgelegd als een triggergebeurtenis. Zowel de tijden tussen verschillende gebeurtenissen als de duur van deze gebeurtenissen worden geregistreerd.
+
+De tijdresolutie wordt bepaald door de beeldfrequentie van het cameravoorbeeld, die doorgaans vastligt op 30 beelden per seconde, wat een bemonsteringsinterval van 33 ms oplevert. Houd er rekening mee dat phyphox voor realtimeanalyse de voorbeeldstream van de camera gebruikt, die tot deze beeldfrequentie beperkt is. Als je telefoon hogesnelheids- of slowmotionopnamen ondersteunt, zijn de hogere beeldfrequenties alleen beschikbaar in de opname (niet in realtime), die momenteel niet door phyphox wordt gebruikt.
+
+Als je automatische belichting gebruikt, houd er dan rekening mee dat de gemiddelde helderheid binnen korte tijd naar 0,5 verschuift. Dit kan betrouwbare triggering bij veranderende lichtomstandigheden mogelijk maken, maar kan ook de nauwkeurigheid van de triggers en vooral van de gemeten tijdsduren beïnvloeden. Houd er ook rekening mee dat deze stopwatch luma gebruikt in plaats van luminantie, oftewel een niet-lineaire weergave van helderheid die sneller kan worden berekend. Dit betekent dat de waarde niet vergelijkbaar is met de luminantiemetingen en dat deze wordt beïnvloed door veranderende belichtingsinstellingen.
+</description>
+      <string original="Preview">Voorbeeld</string>
+      <string original="Trigger range">Triggerbereik</string>
+      <string original="outside range">buiten bereik</string>
+      <string original="inside range">binnen bereik</string>
+      <string original="State">Toestand</string>
+      <string original="Idle">Wachtend</string>
+      <string original="Triggered">Getriggerd</string>
+      <string original="Frame rate">Beeldfrequentie</string>
+      <string original="Trigger on events">Triggergebeurtenissen</string>
+      <string original="Trigger durations">Triggerduren</string>
+    </translation>
+    <translation locale="pl">
+      <string original="Settings">Ustawienia</string>
+      <string original="Trigger below">Wyzwól poniżej</string>
+      <string original="Trigger above">Wyzwól powyżej</string>
+      <string original="Average rate">Średnia szybkość</string>
+      <string original="Sequence">Międzyczasy</string>
+      <string original="Time 1">Czas 1</string>
+      <string original="Time 2">Czas 2</string>
+      <string original="Time 3">Czas 3</string>
+      <string original="Time 4">Czas 4</string>
+      <string original="Time 5">Czas 5</string>
+      <string original="Reset">Wyczyść</string>
+      <string original="Parallel">Śródczasy</string>
+      <string original="Duration">Przedziały</string>
+      <string original="Trigger duration 0">Czas wyzwalania 0</string>
+      <string original="Trigger duration 1">Czas przedziału 1</string>
+      <string original="Trigger duration 2">Czas przedziału 2</string>
+      <string original="Trigger duration 3">Czas przedziału 3</string>
+      <string original="Trigger duration 4">Czas przedziału 4</string>
+      <string original="Trigger duration 5">Czas przedziału 5</string>
+      <string original="Triggers">Wyzwalania</string>
+      <string original="Trigger on 0">Wyzwolenie wł. 0</string>
+      <string original="Trigger off 0">Wyzwolenie wył. 0</string>
+      <string original="Trigger on 1">Wyzwolenie wł. 1</string>
+      <string original="Trigger off 1">Wyzwolenie wył. 1</string>
+      <string original="Trigger on 2">Wyzwolenie wł. 2</string>
+      <string original="Trigger off 2">Wyzwolenie wył. 2</string>
+      <string original="Trigger on 3">Wyzwolenie wł. 3</string>
+      <string original="Trigger off 3">Wyzwolenie wył. 3</string>
+      <string original="Trigger on 4">Wyzwolenie wł. 4</string>
+      <string original="Trigger off 4">Wyzwolenie wył. 4</string>
+      <string original="Trigger on 5">Wyzwolenie wł. 5</string>
+      <string original="Trigger off 5">Wyzwolenie wył. 5</string>
+      <string original="Many">Wiele</string>
+      <string original="Event number">Numer zdarzenia</string>
+      <string original="Time interval">Przedział czasu</string>
+      <string original="Average interval">Średni przedział</string>
+      <string original="Average rate (bpm)">Średnia szybkość (bpm)</string>
+      <title>Stoper obrazem: Jasność</title>
+      <category>Kamera</category>
+      <description>Mierz czasy pomiędzy zmianami jasności, na przykład spowodowanymi przez poruszające się obiekty.
+
+Ta konfiguracja umożliwia ustawienie dolnego i górnego progu dla średniej jasności (dokładniej: luminancji) w prostokątnym obszarze pomiaru. Jeżeli jasność przekroczy próg górny lub obniży się poniżej progu dolnego, bieżący czas zostanie zarejestrowany jako zdarzenie wyzwalające. Rejestrowane są czasy pomiędzy poszczególnymi zdarzeniami, a także czas trwania tych zdarzeń.
+
+Rozdzielczość czasowa jest określona przez liczbę klatek na sekundę podglądu z kamery, która zazwyczaj jest stała i wynosi 30 fps, co odpowiada częstości próbkowania 33 ms. Należy pamiętać, że Phyphox wykorzystuje strumień podglądu kamery do analizy w czasie rzeczywistym, co ogranicza maksymalną rozdzielczość czasową do tej wartości. Jeśli telefon oferuje nagrywanie w trybie szybkiego lub zwolnionego tempa, wyższe liczby klatek są dostępne jedynie podczas nagrywania (a nie w czasie rzeczywistym) i obecnie nie są wykorzystywane przez aplikację.
+
+Jeśli korzystasz z automatycznej ekspozycji, pamiętaj, że średnia jasność w krótkim czasie będzie dryfować w kierunku wartości 0,5. Może to umożliwić niezawodne wyzwalanie w zmiennych warunkach oświetleniowych, ale jednocześnie może wpływać na precyzję wyzwoleń, a w szczególności na dokładność mierzonych czasów trwania. Zwróć również uwagę, że ten stoper wykorzystuje "lumę", a nie luminancję, czyli nieliniową reprezentację jasności, którą można obliczyć szybciej. Oznacza to, że uzyskane wartości nie są porównywalne z pomiarami luminancji oraz że pozostają pod wpływem zmian ustawień ekspozycji.
+</description>
+      <string original="Preview">Podgląd</string>
+      <string original="Trigger range">Zakres wyzwalania</string>
+      <string original="Trigger">Wyzwalanie</string>
+      <string original="outside range">poza obszarem</string>
+      <string original="inside range">w obszarze</string>
+      <string original="State">Stan</string>
+      <string original="Idle">Bezczynny</string>
+      <string original="Triggered">Wyzwolony</string>
+      <string original="Frame rate">Zakres klatek</string>
+      <string original="Trigger on events">Wyzwalające zdarzenie</string>
+      <string original="Trigger durations">Przedział wyzwalania</string>
+      <string original="Luma">Luminancja</string>
+    </translation>
+    <translation locale="pt">
+      <string original="Settings">Configurações</string>
+      <string original="Trigger below">Gatilho inferior</string>
+      <string original="Trigger above">Gatilho superior</string>
+      <string original="Average rate">Taxa média</string>
+      <string original="Sequence">Sequência</string>
+      <string original="Time 1">Tempo 1</string>
+      <string original="Time 2">Tempo 2</string>
+      <string original="Time 3">Tempo 3</string>
+      <string original="Time 4">Tempo 4</string>
+      <string original="Time 5">Tempo 5</string>
+      <string original="Reset">Reiniciar</string>
+      <string original="Parallel">Paralelo</string>
+      <string original="Duration">Duração</string>
+      <string original="Trigger duration 0">Duração do gatilho 0</string>
+      <string original="Trigger duration 1">Duração do gatilho 1</string>
+      <string original="Trigger duration 2">Duração do gatilho 2</string>
+      <string original="Trigger duration 3">Duração do gatilho 3</string>
+      <string original="Trigger duration 4">Duração do gatilho 4</string>
+      <string original="Trigger duration 5">Duração do gatilho 5</string>
+      <string original="Triggers">Gatilhos</string>
+      <string original="Trigger on 0">Gatilho ligado 0</string>
+      <string original="Trigger off 0">Gatilho desligado 0</string>
+      <string original="Trigger on 1">Gatilho ligado 1</string>
+      <string original="Trigger off 1">Gatilho desligado 1</string>
+      <string original="Trigger on 2">Gatilho ligado 2</string>
+      <string original="Trigger off 2">Gatilho desligado 2</string>
+      <string original="Trigger on 3">Gatilho ligado 3</string>
+      <string original="Trigger off 3">Gatilho desligado 3</string>
+      <string original="Trigger on 4">Gatilho ligado 4</string>
+      <string original="Trigger off 4">Gatilho desligado 4</string>
+      <string original="Trigger on 5">Gatilho ligado 5</string>
+      <string original="Trigger off 5">Gatilho desligado 5</string>
+      <string original="Many">Muitos</string>
+      <string original="Event number">Número do Evento</string>
+      <string original="Time interval">Intervalo de tempo</string>
+      <string original="Average interval">Intervalo médio</string>
+      <string original="Average rate (bpm)">Taxa média (bpm)</string>
+    </translation>
+    <translation locale="ru">
+      <string original="Settings">Настройки</string>
+      <string original="Preview">Предпросмотр</string>
+      <string original="Trigger below">Нижний порог</string>
+      <string original="Trigger above">Верхний порог</string>
+      <string original="Average rate">Средняя частота</string>
+      <string original="Sequence">Последовательность</string>
+      <string original="Time 1">Время 1</string>
+      <string original="Time 2">Время 2</string>
+      <string original="Time 3">Время 3</string>
+      <string original="Time 4">Время 4</string>
+      <string original="Time 5">Время 5</string>
+      <string original="Reset">Сброс</string>
+      <string original="Parallel">Сравнить</string>
+      <string original="Duration">Продолжительность</string>
+      <string original="Trigger duration 0">Продолжительность порога 0</string>
+      <string original="Trigger duration 1">Продолжительность порога 1</string>
+      <string original="Trigger duration 2">Продолжительность порога 2</string>
+      <string original="Trigger duration 3">Продолжительность порога 3</string>
+      <string original="Trigger duration 4">Продолжительность порога 4</string>
+      <string original="Trigger duration 5">Продолжительность порога 6</string>
+      <string original="Triggers">Пороги</string>
+      <string original="Trigger on 0">Порог 0 вкл</string>
+      <string original="Trigger off 0">Порог 0 выкл</string>
+      <string original="Trigger on 1">Порог 1 вкл</string>
+      <string original="Trigger off 1">Порог 1 выкл</string>
+      <string original="Trigger on 2">Порог 2 вкл</string>
+      <string original="Trigger off 2">Порог 2 выкл</string>
+      <string original="Trigger on 3">Порог 3 вкл</string>
+      <string original="Trigger off 3">Порог 3 выкл</string>
+      <string original="Trigger on 4">Порог 4 вкл</string>
+      <string original="Trigger off 4">Порог 4 выкл</string>
+      <string original="Trigger on 5">Порог 5 вкл</string>
+      <string original="Trigger off 5">Порог 5 выкл</string>
+      <string original="Many">Многие</string>
+      <string original="Event number">Номер события</string>
+      <string original="Time interval">Временной интервал</string>
+      <string original="Average interval">Средний интервал</string>
+      <string original="Average rate (bpm)">Средняя частота (bpm)</string>
+      <string original="1/min">1/мин</string>
+      <title>Секундомер с камерой: яркость</title>
+      <category>Камера</category>
+      <description>Измерение интервалов времени между изменениями яркости, вызванными, например, проходящими объектами.
+
+Эта конфигурация позволяет задать нижний и верхний пороги для средней яркости (точнее: фотометрической яркости) в прямоугольной области измерения. Если яркость превышает верхний порог или опускается ниже нижнего, текущий момент времени отмечается как событие срабатывания. Записываются интервалы времени между разными событиями, а также длительность этих событий.
+
+Временное разрешение определяется частотой кадров предварительного просмотра камеры, которая обычно фиксирована на уровне 30 кадров/с, что соответствует интервалу между отсчётами 33 мс. Учти, что для анализа в реальном времени phyphox использует поток предварительного просмотра камеры, ограниченный этой частотой. Если твой телефон поддерживает высокоскоростную или замедленную съёмку, более высокая частота кадров доступна только в записи (не в реальном времени), которую phyphox пока не использует.
+
+Если ты используешь автоматическую экспозицию, учти, что средняя яркость за короткое время будет смещаться к 0,5. Это может обеспечить надёжное срабатывание при изменении условий освещения, но также может повлиять на точность срабатываний и особенно на измеренные длительности. Также учти, что этот секундомер использует яркостный сигнал вместо фотометрической яркости, то есть нелинейное представление яркости, которое можно вычислить быстрее. Это означает, что полученное значение нельзя сравнивать с измерениями фотометрической яркости и что на него влияют изменения настроек экспозиции.
+</description>
+      <string original="Trigger range">Диапазон срабатывания</string>
+      <string original="Trigger">Срабатывание</string>
+      <string original="outside range">вне диапазона</string>
+      <string original="inside range">в диапазоне</string>
+      <string original="State">Состояние</string>
+      <string original="Idle">Ожидание</string>
+      <string original="Triggered">Сработало</string>
+      <string original="Luma">Люма</string>
+      <string original="Frame rate">Частота кадров</string>
+      <string original="Trigger on events">События срабатывания</string>
+      <string original="Trigger durations">Длительность срабатываний</string>
+    </translation>
+    <translation locale="sr">
+      <string original="Settings">Podešavanja</string>
+      <string original="Trigger below">Pokretanje ispod</string>
+      <string original="Trigger above">Pokretanje iznad</string>
+      <string original="Average rate">Prosečna stopa</string>
+      <string original="Sequence">Niz</string>
+      <string original="Time 1">Vreme 1</string>
+      <string original="Time 2">Vreme 2</string>
+      <string original="Time 3">Vreme 3</string>
+      <string original="Time 4">Vreme 4</string>
+      <string original="Time 5">Vreme 5</string>
+      <string original="Parallel">Paralelno</string>
+      <string original="Duration">Trajanje</string>
+      <string original="Trigger duration 0">Trajanje okidača 0</string>
+      <string original="Trigger duration 1">Trajanje okidača 1</string>
+      <string original="Trigger duration 2">Trajanje okidača 2</string>
+      <string original="Trigger duration 3">Trajanje okidača 3</string>
+      <string original="Trigger duration 4">Trajanje okidača 4</string>
+      <string original="Trigger duration 5">Trajanje okidača 5</string>
+      <string original="Triggers">Okidači</string>
+      <string original="Trigger on 0">Okidač uključen 0</string>
+      <string original="Trigger off 0">Okidač isključen 0</string>
+      <string original="Trigger on 1">Okidač uljučen 1</string>
+      <string original="Trigger off 1">Okidač isključen 1</string>
+      <string original="Trigger on 2">Okidač uključen 2</string>
+      <string original="Trigger off 2">Okidač isključen 2</string>
+      <string original="Trigger on 3">Okidač uključen 3</string>
+      <string original="Trigger off 3">Okidač isključen 3</string>
+      <string original="Trigger on 4">Okidač uključen 4</string>
+      <string original="Trigger off 4">Okidač isključen 4</string>
+      <string original="Trigger on 5">Okidač uključen 5</string>
+      <string original="Trigger off 5">Okidač isključen 5</string>
+      <string original="Many">Više</string>
+      <string original="Event number">Broj dogadjaja</string>
+      <string original="Time interval">Vremenski interval</string>
+      <string original="Average interval">Prosečni interval</string>
+      <string original="Average rate (bpm)">Prosečna stopa (bpm)</string>
+      <title>Štoperica s kamerom: Svetlina</title>
+      <category>Kamera</category>
+      <description>Meri vremenske intervale između promena svetline, na primer onih koje nastaju prolaskom objekata.
+
+Ova konfiguracija ti omogućava da podesiš donji i gornji prag za prosečnu svetlinu (preciznije: luminansu) u mernom pravougaoniku. Ako svetlina premaši gornji prag ili padne ispod donjeg, trenutno vreme se beleži kao događaj okidanja. Beleže se vremenski intervali između različitih događaja, kao i trajanje tih događaja.
+
+Vremenska rezolucija je određena brojem kadrova u sekundi u pregledu kamere, koji je obično fiksiran na 30 kadrova u sekundi, što daje interval uzorkovanja od 33 ms. Imaj u vidu da phyphox za analizu u realnom vremenu koristi tok pregleda kamere, koji je ograničen na ovu brzinu. Ako tvoj telefon omogućava snimanje velikom brzinom ili usporeno snimanje, veći broj kadrova u sekundi dostupan je samo na snimku (ne u realnom vremenu), što phyphox trenutno ne koristi.
+
+Ako koristiš automatsku ekspoziciju, imaj u vidu da će se prosečna svetlina za kratko vreme postepeno približiti vrednosti 0,5. To može da omogući pouzdano okidanje pri promenljivim uslovima osvetljenja, ali može i da utiče na preciznost okidanja, a naročito na izmerena trajanja. Takođe, imaj u vidu da ova štoperica koristi lumu umesto luminanse, tj. nelinearni prikaz svetline, koji se može brže izračunati. To znači da vrednost neće biti uporediva sa merenjima luminanse i da na nju utiču promene podešavanja ekspozicije.
+</description>
+      <string original="Preview">Pregled</string>
+      <string original="Trigger range">Opseg okidanja</string>
+      <string original="Trigger">Uslov okidanja</string>
+      <string original="outside range">izvan opsega</string>
+      <string original="inside range">unutar opsega</string>
+      <string original="State">Stanje</string>
+      <string original="Idle">Čekanje</string>
+      <string original="Triggered">Aktivirano</string>
+      <string original="Frame rate">Frekvencija kadrova</string>
+      <string original="Trigger on events">Događaji okidanja</string>
+      <string original="Trigger durations">Trajanja okidanja</string>
+    </translation>
+    <translation locale="sr_Latn">
+      <string original="Settings">Podešavanja</string>
+      <string original="Trigger below">Pokretanje ispod</string>
+      <string original="Trigger above">Pokretanje iznad</string>
+      <string original="Average rate">Prosečna stopa</string>
+      <string original="Sequence">Niz</string>
+      <string original="Time 1">Vreme 1</string>
+      <string original="Time 2">Vreme 2</string>
+      <string original="Time 3">Vreme 3</string>
+      <string original="Time 4">Vreme 4</string>
+      <string original="Time 5">Vreme 5</string>
+      <string original="Parallel">Paralelno</string>
+      <string original="Duration">Trajanje</string>
+      <string original="Trigger duration 0">Trajanje okidača 0</string>
+      <string original="Trigger duration 1">Trajanje okidača 1</string>
+      <string original="Trigger duration 2">Trajanje okidača 2</string>
+      <string original="Trigger duration 3">Trajanje okidača 3</string>
+      <string original="Trigger duration 4">Trajanje okidača 4</string>
+      <string original="Trigger duration 5">Trajanje okidača 5</string>
+      <string original="Triggers">Okidači</string>
+      <string original="Trigger on 0">Okidač uključen 0</string>
+      <string original="Trigger off 0">Okidač isključen 0</string>
+      <string original="Trigger on 1">Okidač uljučen 1</string>
+      <string original="Trigger off 1">Okidač isključen 1</string>
+      <string original="Trigger on 2">Okidač uključen 2</string>
+      <string original="Trigger off 2">Okidač isključen 2</string>
+      <string original="Trigger on 3">Okidač uključen 3</string>
+      <string original="Trigger off 3">Okidač isključen 3</string>
+      <string original="Trigger on 4">Okidač uključen 4</string>
+      <string original="Trigger off 4">Okidač isključen 4</string>
+      <string original="Trigger on 5">Okidač uključen 5</string>
+      <string original="Trigger off 5">Okidač isključen 5</string>
+      <string original="Many">Više</string>
+      <string original="Event number">Broj dogadjaja</string>
+      <string original="Time interval">Vremenski interval</string>
+      <string original="Average interval">Prosečni interval</string>
+      <string original="Average rate (bpm)">Prosečna stopa (bpm)</string>
+    </translation>
+    <translation locale="tr">
+      <string original="Settings">Ayarlar</string>
+      <string original="Trigger below">Aşağıdan başlat</string>
+      <string original="Trigger above">Yukarıdan başlat</string>
+      <string original="Average rate">Ortalama oran</string>
+      <string original="Sequence">Sıralama</string>
+      <string original="Time 1">Zaman 1</string>
+      <string original="Time 2">Zaman 2</string>
+      <string original="Time 3">Zaman 3</string>
+      <string original="Time 4">Zaman 4</string>
+      <string original="Time 5">Zaman 5</string>
+      <string original="Reset">Sıfırla</string>
+      <string original="Parallel">Paralel</string>
+      <string original="Duration">Süre</string>
+      <string original="Trigger duration 0">Başlatma süresi 0</string>
+      <string original="Trigger duration 1">Başlatma süresi 1</string>
+      <string original="Trigger duration 2">Başlatma süresi 2</string>
+      <string original="Trigger duration 3">Başlatma süresi 3</string>
+      <string original="Trigger duration 4">Başlatma süresi 4</string>
+      <string original="Trigger duration 5">Başlatma süresi 5</string>
+      <string original="Triggers">Başlatmalar</string>
+      <string original="Trigger on 0">Başlatma açık 0</string>
+      <string original="Trigger off 0">Başlatma kapalı 0</string>
+      <string original="Trigger on 1">Başlatma açık 1</string>
+      <string original="Trigger off 1">Başlatma kapalı 1</string>
+      <string original="Trigger on 2">Başlatma açık 2</string>
+      <string original="Trigger off 2">Başlatma kapalı 2</string>
+      <string original="Trigger on 3">Başlatma açık 3</string>
+      <string original="Trigger off 3">Başlatma kapalı 3</string>
+      <string original="Trigger on 4">Başlatma açık 4</string>
+      <string original="Trigger off 4">Başlatma kapalı 4</string>
+      <string original="Trigger on 5">Başlatma açık 5</string>
+      <string original="Trigger off 5">Başlatma kapalı 5</string>
+      <string original="Many">Birçok</string>
+      <string original="Event number">Olay numarası</string>
+      <string original="Time interval">Zaman aralığı</string>
+      <string original="Average interval">Ortalama aralığı</string>
+      <string original="Average rate (bpm)">Ortalama oranı (bpm)</string>
+      <string original="1/min">1/dakika</string>
+      <title>Kamera Kronometresi: Parlaklık</title>
+      <category>Kamera</category>
+      <description>Örneğin önünden geçen nesnelerin neden olduğu parlaklık değişimleri arasındaki süreleri ölç.
+
+Bu yapılandırma, ölçüm dikdörtgenindeki ortalama parlaklık (daha özel olarak: luminans) için bir alt eşik ve bir üst eşik belirlemene olanak tanır. Parlaklık üst eşiği aşarsa veya alt eşiğin altına düşerse o anki zaman bir tetikleme olayı olarak kaydedilir. Farklı olaylar arasındaki süreler ve bu olayların süreleri kaydedilir.
+
+Zaman çözünürlüğünü kameranın önizleme kare hızı belirler. Bu hız genellikle saniyede 30 kareye sabitlenmiştir ve 33 ms'lik bir örnekleme aralığı sağlar. phyphox'un gerçek zamanlı analiz için kameranın bu hızla sınırlı önizleme akışını kullandığını unutma. Telefonun yüksek hızlı veya ağır çekim kayıtlar sunuyorsa daha yüksek kare hızları yalnızca kayıtta (gerçek zamanlı olarak değil) kullanılabilir; phyphox şu anda bu kayıtları kullanmaz.
+
+Otomatik pozlama kullanıyorsan ortalama parlaklığın kısa sürede 0,5'e doğru kayacağını unutma. Bu, değişen ışık koşullarında güvenilir tetikleme sağlayabilir, ancak tetiklemelerin ve özellikle ölçülen sürelerin hassasiyetini de etkileyebilir. Ayrıca bu kronometrenin luminans yerine luma, yani parlaklığın daha hızlı hesaplanabilen doğrusal olmayan bir gösterimini kullandığını unutma. Bu, değerin luminans ölçümleriyle karşılaştırılamayacağı ve değişen pozlama ayarlarından etkileneceği anlamına gelir.
+</description>
+      <string original="Preview">Önizleme</string>
+      <string original="Trigger range">Tetikleme aralığı</string>
+      <string original="Trigger">Tetikleme</string>
+      <string original="outside range">aralık dışında</string>
+      <string original="inside range">aralık içinde</string>
+      <string original="State">Durum</string>
+      <string original="Idle">Bekliyor</string>
+      <string original="Triggered">Tetiklendi</string>
+      <string original="Frame rate">Kare hızı</string>
+      <string original="Trigger on events">Tetikleme olayları</string>
+      <string original="Trigger durations">Tetikleme süreleri</string>
+    </translation>
+    <translation locale="vi">
+      <string original="Settings">Cài đặt</string>
+      <string original="Preview">Xem trước</string>
+      <string original="Trigger below">Kích hoạt dưới</string>
+      <string original="Trigger above">Kích hoạt trên</string>
+      <string original="Average rate">Tần số trung bình</string>
+      <string original="Sequence">Nối tiếp</string>
+      <string original="Time 1">Thời gian 1</string>
+      <string original="Time 2">Thời gian 2</string>
+      <string original="Time 3">Thời gian 3</string>
+      <string original="Time 4">Thời gian 4</string>
+      <string original="Time 5">Thời gian 5</string>
+      <string original="Reset">Đặt lại</string>
+      <string original="Parallel">Song song</string>
+      <string original="Duration">Khoảng t. gian</string>
+      <string original="Trigger duration 0">Khoảng kích hoạt 0</string>
+      <string original="Trigger duration 1">Khoảng kích hoạt 1</string>
+      <string original="Trigger duration 2">Khoảng kích hoạt 2</string>
+      <string original="Trigger duration 3">Khoảng kích hoạt 3</string>
+      <string original="Trigger duration 4">Khoảng kích hoạt 4</string>
+      <string original="Trigger duration 5">Khoảng kích hoạt 5</string>
+      <string original="Triggers">Kích hoạt</string>
+      <string original="Trigger on 0">Kích hoạt mở 0</string>
+      <string original="Trigger off 0">Kích hoạt tắt 0</string>
+      <string original="Trigger on 1">Kích hoạt mở 1</string>
+      <string original="Trigger off 1">Kích hoạt tắt 1</string>
+      <string original="Trigger on 2">Kích hoạt mở 2</string>
+      <string original="Trigger off 2">Kích hoạt tắt 2</string>
+      <string original="Trigger on 3">Kích hoạt mở 3</string>
+      <string original="Trigger off 3">Kích hoạt tắt 3</string>
+      <string original="Trigger on 4">Kích hoạt mở 4</string>
+      <string original="Trigger off 4">Kích hoạt tắt 4</string>
+      <string original="Trigger on 5">Kích hoạt mở 5</string>
+      <string original="Trigger off 5">Kích hoạt tắt 5</string>
+      <string original="Many">Nhiều</string>
+      <string original="Event number">Số chẵn</string>
+      <string original="Time interval">Khoảng thời gian</string>
+      <string original="Average interval">Khoảng trung bình</string>
+      <string original="Average rate (bpm)">Tốc độ trung bình (bpm)</string>
+      <string original="1/min">1/phút</string>
+      <string original="Trigger range">Ngưỡng kích hoạt</string>
+      <string original="Trigger">Kích hoạt</string>
+      <string original="outside range">ngoài ngưỡng</string>
+      <string original="inside range">trong ngưỡng</string>
+      <string original="State">Trạng thái</string>
+      <string original="Idle">Chờ</string>
+      <string original="Triggered">Đã kích hoạt</string>
+      <string original="Frame rate">Tốc độ khung hình</string>
+    </translation>
+    <translation locale="zh_Hans">
+      <string original="Settings">设置</string>
+      <string original="Trigger below">触发下限</string>
+      <string original="Trigger above">触发上限</string>
+      <string original="Average rate">平均频率</string>
+      <string original="Sequence">序列</string>
+      <string original="Time 1">时间 1</string>
+      <string original="Time 2">时间 2</string>
+      <string original="Time 3">时间 3</string>
+      <string original="Time 4">时间 4</string>
+      <string original="Time 5">时间 5</string>
+      <string original="Reset">复位</string>
+      <string original="Parallel">并行</string>
+      <string original="Duration">持续时长</string>
+      <string original="Trigger duration 0">触发持续 0</string>
+      <string original="Trigger duration 1">触发持续 1</string>
+      <string original="Trigger duration 2">触发持续 2</string>
+      <string original="Trigger duration 3">触发持续 3</string>
+      <string original="Trigger duration 4">触发持续 4</string>
+      <string original="Trigger duration 5">触发持续 5</string>
+      <string original="Triggers">触发器</string>
+      <string original="Trigger on 0">触发起始 0</string>
+      <string original="Trigger off 0">触发结束 0</string>
+      <string original="Trigger on 1">触发起始 1</string>
+      <string original="Trigger off 1">触发结束 1</string>
+      <string original="Trigger on 2">触发起始 2</string>
+      <string original="Trigger off 2">触发结束 2</string>
+      <string original="Trigger on 3">触发起始 3</string>
+      <string original="Trigger off 3">触发结束 3</string>
+      <string original="Trigger on 4">触发起始 4</string>
+      <string original="Trigger off 4">触发结束 4</string>
+      <string original="Trigger on 5">触发起始 5</string>
+      <string original="Trigger off 5">触发结束 5</string>
+      <string original="Many">多任务</string>
+      <string original="Event number">任务数</string>
+      <string original="Time interval">事件间隔</string>
+      <string original="Average interval">平均间隔</string>
+      <string original="Average rate (bpm)">平均频率（次/分钟）</string>
+      <title>相机秒表 (亮度触发)</title>
+      <category>相机</category>
+      <description>测量亮度变化（例如由物体经过引起）之间的时间间隔。
+
+此配置允许您为测量区域内的平均亮度（更准确地说是“亮度/luminance”）设定下限阈值和上限阈值。当亮度超过上限阈值或低于下限阈值时，系统会将当前时间记录为触发事件。程序会记录不同事件之间的时间间隔以及事件持续的时长。
+
+时间分辨率取决于相机的预览帧率（通常固定为 30 fps），对应的采样间隔为 33 毫秒。请注意，phyphox 使用相机的预览流进行实时分析，因此受限于该帧率。虽然某些手机支持高速或慢动作拍摄，但更高的帧率仅适用于录制视频（而非实时画面），而 phyphox 目前并不使用录制功能。
+
+如果您使用自动曝光功能，请注意平均亮度值会在短时间内向 0.5 漂移。这虽然有助于在光照条件变化时实现可靠触发，但也可能影响触发的精确度，尤其是测量所得的持续时间。此外，该秒表使用的是“luma”（一种非线性的亮度表示方式，计算速度更快）而非物理意义上的“luminance”（亮度）。这意味着该数值无法与“luminance”测量值直接比较，且会受到曝光设置变化的影响。
+</description>
+      <string original="Preview">预览</string>
+      <string original="Trigger range">触发范围</string>
+      <string original="Trigger">触发条件</string>
+      <string original="outside range">范围外</string>
+      <string original="inside range">范围内</string>
+      <string original="State">状态</string>
+      <string original="Idle">空闲 (Idle)</string>
+      <string original="Triggered">触发 (Trig'd)</string>
+      <string original="Luma">视频亮度 (Luma)</string>
+      <string original="Frame rate">帧率</string>
+      <string original="Trigger on events">触发事件</string>
+      <string original="Trigger durations">触发持续时长</string>
+    </translation>
+    <translation locale="zh_Hant">
+      <string original="Settings">設定</string>
+      <string original="Trigger below">觸發下界</string>
+      <string original="Trigger above">觸發上界</string>
+      <string original="Sequence">序列</string>
+      <string original="Time 1">時間 1</string>
+      <string original="Time 2">時間 2</string>
+      <string original="Time 3">時間 3</string>
+      <string original="Time 4">時間 4</string>
+      <string original="Time 5">時間 5</string>
+      <string original="Reset">重置</string>
+      <string original="Parallel">平行序列</string>
+      <string original="Duration">持續時間</string>
+      <string original="Trigger duration 0">觸發持續時間 0</string>
+      <string original="Trigger duration 1">觸發持續時間 1</string>
+      <string original="Trigger duration 2">觸發持續時間 2</string>
+      <string original="Trigger duration 3">觸發持續時間 3</string>
+      <string original="Trigger duration 4">觸發持續時間 4</string>
+      <string original="Trigger duration 5">觸發持續時間 5</string>
+      <string original="Triggers">觸發器</string>
+      <string original="Trigger on 0">開始觸發 0</string>
+      <string original="Trigger off 0">結束觸發 0</string>
+      <string original="Trigger on 1">開始觸發 1</string>
+      <string original="Trigger off 1">結束觸發 1</string>
+      <string original="Trigger on 2">開始觸發 2</string>
+      <string original="Trigger off 2">結束觸發 2</string>
+      <string original="Trigger on 3">開始觸發 3</string>
+      <string original="Trigger off 3">結束觸發 3</string>
+      <string original="Trigger on 4">開始觸發 4</string>
+      <string original="Trigger off 4">結束觸發 4</string>
+      <string original="Trigger on 5">開始觸發 5</string>
+      <string original="Trigger off 5">結束觸發 5</string>
+    </translation>
+    <translation locale="ta">
+      <title>ஒளிப்படவி நிறுத்தக்கடிகாரம்: பிரகாசம்</title>
+      <category>ஒளிப்படவி</category>
+      <description>பிரகாசத்தில் ஏற்படும் மாற்றங்களுக்கு இடையிலான நேரங்களை அளவிடுதல், எடுத்துக்காட்டாக கடந்து செல்லும் பொருட்களால் ஏற்படும்.
+
+இந்த உள்ளமைவு அளவீட்டு செவ்வகத்தில் சராசரி பிரகாசத்திற்கு (மேலும் குறிப்பிட்டது: ஒளிர்வு) குறைந்த வரம்பையும் மேல் வரம்பையும் அமைக்க உங்களை அனுமதிக்கிறது. பிரகாசம் மேல் வரம்பை மீறினால் அல்லது கீழ் வரம்பிற்குக் கீழே குறைந்தால், தற்போதைய நேரம் ஒரு தூண்டுதல் நிகழ்வாகக் குறிப்பிடப்படும். வெவ்வேறு நிகழ்வுகளுக்கு இடையிலான நேரங்கள் மற்றும் இந்த நிகழ்வுகளின் கால அளவு பதிவு செய்யப்படும்.
+
+தற்காலிக தெளிவுத்திறன் ஒளிப்படவியின் முன்னோட்ட சாளர அளவால் தீர்மானிக்கப்படுகிறது, இது பொதுவாக 30fps இல் சரி செய்யப்படுகிறது, இதன் விளைவாக 33 ms மாதிரி வீதம் கிடைக்கும். நிகழ்நேர பகுப்பாய்விற்காக phyphox ஒளிப்படவியின் முன்னோட்ட தொடரை பயன்படுத்துகிறது என்பதை நினைவில் கொள்க, இது இந்த விகிதத்திற்கு மட்டுமே. உங்கள் தொலைபேசி அதிவேக அல்லது மெதுவான காணொளி பதிவுகளை வழங்கினால், அதிக பட நுணுக்கங்கள் பதிவில் மட்டுமே கிடைக்கும் (நிகழ்நேரத்தில் அல்ல), இது தற்போது phyphox-னால் பயன்படுத்தப்படவில்லை.
+
+நீங்கள் தானியங்கி வெளிப்பாட்டைப் பயன்படுத்துகிறீர்கள் என்றால், சராசரி பிரகாசம் குறுகிய காலத்திற்குள் 0.5 ஐ நோக்கி நகரும் என்பதை நினைவில் கொள்ளுங்கள். மாறிவரும் ஒளி நிலைகளில் நம்பகமான தூண்டுதலை இது அனுமதிக்கலாம், ஆனால் இது தூண்டுதல்களின் துல்லியத்தையும் குறிப்பாக அளவிடப்பட்ட கால அளவையும் பாதிக்கலாம். மேலும், இந்த நிறுத்தக்கடிகாரம் பல வர்ண ஒளிர்வுக்குப் பதிலாக ஒற்றை வர்ண ஒளிர்வைப் பயன்படுத்துகிறது, அதாவது பிரகாசத்தின் நேரியல் அல்லாத பிரதிநிதித்துவம், இதை வேகமாகக் கணக்கிட முடியும் என்பதை நினைவில் கொள்ளவும். இதன் பொருள் ஒளிர்வு அளவீடுகளுடன் மதிப்பு ஒப்பிடப்படாது மற்றும் வெளிப்பாடு அமைப்புகளை மாற்றுவதன் மூலம் இது பாதிக்கப்படுகிறது.
+</description>
+      <string original="Settings">அமைப்புகள்</string>
+      <string original="Preview">வெள்ளோட்டம்</string>
+      <string original="Trigger range">தூண்டப்படும் வரம்பு</string>
+      <string original="Trigger">தூண்டுதல்</string>
+      <string original="outside range">வெளிப்புற வரம்பு</string>
+      <string original="inside range">உட்புற வரம்பு</string>
+      <string original="State">நிலை</string>
+      <string original="Idle">அமைதி நிலை</string>
+      <string original="Triggered">துவக்கப்பட்டது</string>
+      <string original="Luma">ஒற்றை வர்ண ஒளிர்வு</string>
+      <string original="Frame rate">காட்சி வீதம்</string>
+      <string original="Sequence">வரிசை</string>
+      <string original="Time 1">நேரம் ௧</string>
+      <string original="Time 2">நேரம் ௨</string>
+      <string original="Time 3">நேரம் ௩</string>
+      <string original="Time 4">நேரம் ௪</string>
+      <string original="Time 5">நேரம் ௫</string>
+      <string original="Reset">மீட்டமை</string>
+      <string original="Parallel">இணை</string>
+      <string original="Duration">கால அளவு</string>
+      <string original="Trigger duration 0">தூண்டுதல் கால அளவு ௦</string>
+      <string original="Trigger duration 1">தூண்டுதல் கால அளவு ௧</string>
+      <string original="Trigger duration 2">தூண்டுதல் கால அளவு ௨</string>
+      <string original="Trigger duration 3">தூண்டுதல் கால அளவு ௩</string>
+      <string original="Trigger duration 4">தூண்டுதல் கால அளவு ௪</string>
+      <string original="Trigger duration 5">தூண்டுதல் கால அளவு ௫</string>
+      <string original="Triggers">தூண்டுதல்கள்</string>
+      <string original="Trigger on 0">தூண்டுதல் தொடக்கம் ௦</string>
+      <string original="Trigger off 0">தூண்டுதல் முடிவு ௦</string>
+      <string original="Trigger on 1">தூண்டுதல் தொடக்கம் ௧</string>
+      <string original="Trigger off 1">தூண்டுதல் முடிவு ௧</string>
+      <string original="Trigger on 2">தூண்டுதல் தொடக்கம் ௨</string>
+      <string original="Trigger off 2">தூண்டுதல் முடிவு ௨</string>
+      <string original="Trigger on 3">தூண்டுதல் தொடக்கம் ௩</string>
+      <string original="Trigger off 3">தூண்டுதல் முடிவு ௩</string>
+      <string original="Trigger on 4">தூண்டுதல் தொடக்கம் ௪</string>
+      <string original="Trigger off 4">தூண்டுதல் முடிவு ௪</string>
+      <string original="Trigger on 5">தூண்டுதல் தொடக்கம் ௫</string>
+      <string original="Trigger off 5">தூண்டுதல் முடிவு ௫</string>
+      <string original="Many">கணக்கற்ற</string>
+      <string original="Trigger on events">தூண்டப்பட்ட நிகழ்வுகள்</string>
+      <string original="Event number">நிகழ்வு எண்ணிக்கை</string>
+      <string original="Time interval">நேர இடைவெளி</string>
+      <string original="Trigger durations">தூண்டுதலின் கால அளவுகள்</string>
+      <string original="Average interval">சராசரி இடைவெளி</string>
+      <string original="Average rate">சராசரி அதிர்வு</string>
+      <string original="Average rate (bpm)">சராசரி அதிர்வு (ஒரு வினாடிக்கு)</string>
+      <string original="1/min">1/நிமிடம்</string>
+    </translation>
+    <translation locale="bn">
+      <string original="Settings">সেটিং</string>
+      <string original="Sequence">ক্রম</string>
+      <string original="Time 1">সময় ১</string>
+      <string original="Time 2">সময় ২</string>
+      <string original="Time 3">সময় ৩</string>
+      <string original="Time 4">সময় ৪</string>
+      <string original="Time 5">সময় ৫</string>
+    </translation>
+    <translation locale="gu">
+      <title>કેમેરા સ્ટોપવોચ: બ્રાઈટનેસ</title>
+      <category>કેમેરા</category>
+      <description>બ્રાઈટનેસમાં થતા ફેરફારો વચ્ચેનો સમય માપો, જેમ કે પસાર થતી વસ્તુઓને કારણે થતા ફેરફારો.
+
+આ રૂપરેખાંકન તમને માપન લંબચોરસમાં સરેરાશ બ્રાઈટનેસ (વધુ સ્પષ્ટ રીતે: લ્યુમિનન્સ) માટે નીચલી થ્રેશોલ્ડ અને ઉપલી થ્રેશોલ્ડ સેટ કરવાની મંજૂરી આપે છે. જો બ્રાઈટનેસ ઉપલા થ્રેશોલ્ડ કરતાં વધી જાય અથવા નીચલા થ્રેશોલ્ડથી નીચે જાય, તો વર્તમાન ક્ષણને ટ્રીગર ઘટના તરીકે નોંધવામાં આવે છે. વ્યક્તિગત ઘટનાઓ અને આ ઘટનાઓના સમય વચ્ચેનો સમય રેકોર્ડ કરવામાં આવે છે.
+
+ટેમ્પોરલ રિઝોલ્યુશન કેમેરાના પ્રીવ્યૂ ફ્રેમ રેટ દ્વારા નક્કી કરવામાં આવે છે, જે સામાન્ય રીતે 30fps પર નિશ્ચિત હોય છે, જેના પરિણામે 33 ms નો સેમ્પલિંગ રેટ થાય છે. નોંધ કરો કે phyphox રીઅલ-ટાઇમ વિશ્લેષણ માટે કેમેરાના પ્રીવ્યૂ સ્ટ્રીમનો ઉપયોગ કરે છે, જે આ દર સુધી મર્યાદિત છે. જો તમારો ફોન હાઇ-સ્પીડ અથવા સ્લો-મોશન રેકોર્ડિંગને સપોર્ટ કરે છે, તો ઉચ્ચ ફ્રેમ રેટ ફક્ત રેકોર્ડિંગમાં ઉપલબ્ધ છે (રીઅલ-ટાઇમ નહીં), જેને phyphox હાલમાં સપોર્ટ કરતું નથી.
+
+જો તમે ઓટોએક્સપોઝરનો ઉપયોગ કરી રહ્યા છો, તો ધ્યાનમાં રાખો કે ટૂંકા ગાળામાં સરેરાશ બ્રાઈટનેસ 0.5 તરફ જશે. આ બદલાતી પ્રકાશની સ્થિતિમાં વિશ્વસનીય ટ્રીગરિંગ તરફ દોરી શકે છે, પરંતુ તે ટ્રીગર ચોકસાઈ અને ખાસ કરીને માપેલા સમયને પણ અસર કરી શકે છે. એ પણ નોંધ લો કે આ સ્ટોપવોચ લ્યુમિનન્સને બદલે લુમાનો ઉપયોગ કરે છે, જે બ્રાઈટનેસનું બિન-રેખીય પ્રતિનિધિત્વ છે જેની ગણતરી ઝડપથી કરી શકાય છે. આનો અર્થ એ છે કે મૂલ્ય લ્યુમિનન્સ માપન સાથે તુલનાત્મક રહેશે નહીં અને એક્સપોઝર સેટિંગ્સ બદલવાથી પ્રભાવિત થાય છે.
+</description>
+      <string original="Settings">સેટિંગ્સ</string>
+      <string original="Preview">પૂર્વાવલોકન</string>
+      <string original="Trigger range">ટ્રીગર રેંજ</string>
+      <string original="Trigger">ટ્રીગર</string>
+      <string original="outside range">રેંજ બહાર</string>
+      <string original="inside range">રેંજની અંદર</string>
+      <string original="State">સ્થિતિ</string>
+      <string original="Idle">નિષ્ક્રિય</string>
+      <string original="Triggered">ટ્રીગર થયું</string>
+      <string original="Luma">લુમા</string>
+      <string original="Frame rate">ફ્રેમ રેટ</string>
+      <string original="Sequence">ક્રમ</string>
+      <string original="Time 1">ટાઇમ 1</string>
+      <string original="Time 2">ટાઇમ 2</string>
+      <string original="Time 3">ટાઇમ 3</string>
+      <string original="Time 4">ટાઇમ 4</string>
+      <string original="Time 5">ટાઇમ 5</string>
+      <string original="Reset">રીસેટ</string>
+      <string original="Parallel">સમાંતર</string>
+      <string original="Duration">સમયગાળો</string>
+      <string original="Trigger duration 0">ટ્રીગર સમયગાળો 0</string>
+      <string original="Trigger duration 1">ટ્રીગર સમયગાળો 1</string>
+      <string original="Trigger duration 2">ટ્રીગર સમયગાળો 2</string>
+      <string original="Trigger duration 3">ટ્રીગર સમયગાળો 3</string>
+      <string original="Trigger duration 4">ટ્રીગર સમયગાળો 4</string>
+      <string original="Trigger duration 5">ટ્રીગર સમયગાળો 5</string>
+      <string original="Triggers">ટ્રીગરો</string>
+      <string original="Trigger on 0">ટ્રીગર ચાલુ 0</string>
+      <string original="Trigger off 0">ટ્રીગર બંધ 0</string>
+      <string original="Trigger on 1">ટ્રીગર ચાલુ 1</string>
+      <string original="Trigger off 1">ટ્રીગર બંધ 1</string>
+      <string original="Trigger on 2">ટ્રીગર ચાલુ 2</string>
+      <string original="Trigger off 2">ટ્રીગર બંધ 2</string>
+      <string original="Trigger on 3">ટ્રીગર ચાલુ 3</string>
+      <string original="Trigger off 3">ટ્રીગર બંધ 3</string>
+      <string original="Trigger on 4">ટ્રીગર ચાલુ 4</string>
+      <string original="Trigger off 4">ટ્રીગર બંધ 4</string>
+      <string original="Trigger on 5">ટ્રીગર ચાલુ 5</string>
+      <string original="Trigger off 5">ટ્રીગર બંધ 5</string>
+      <string original="Many">ઘણા</string>
+      <string original="Trigger on events">ટ્રીગર ઘટનાઓ</string>
+      <string original="Event number">ઘટના નંબર</string>
+      <string original="Time interval">સમય અંતરાલ</string>
+      <string original="Trigger durations">ટ્રીગર સમયગાળો</string>
+      <string original="Average interval">સરેરાશ અંતરાલ</string>
+      <string original="Average rate">સરેરાશ દર</string>
+      <string original="Average rate (bpm)">સરેરાશ દર (bpm)</string>
+      <string original="1/min">1/મિનીટ</string>
+    </translation>
+    <translation locale="kn"/>
+    <translation locale="or"/>
+    <translation locale="ko">
+      <title>카메라 스톱워치: 밝기</title>
+      <category>카메라</category>
+      <description>물체가 지나가는 등의 이유로 발생하는 밝기 변화 사이의 시간을 측정합니다.
+
+이 구성에서는 측정 사각형 내부의 평균 밝기(구체적으로: 휘도)에 대한 하한 임계값과 상한 임계값을 설정할 수 있습니다. 밝기가 상한 임계값을 초과하거나 하한 임계값 미만으로 떨어지면 현재 시간이 트리거 이벤트로 기록됩니다. 서로 다른 이벤트 사이의 시간 간격과 각 이벤트의 지속 시간이 함께 기록됩니다.
+
+시간 분해능은 카메라의 미리보기 프레임 속도에 의해 결정되며, 보통 30fps로 고정되어 33ms의 샘플링 주기를 갖습니다. phyphox는 실시간 분석을 위해 카메라의 미리보기 스트림을 사용하므로 이 속도로 제한됩니다. 휴대폰이 고속 촬영이나 슬로 모션 녹화를 지원하더라도 더 높은 프레임 속도는 녹화 영상에서만 제공되며(실시간 분석 아님) 현재 phyphox에서는 사용되지 않습니다.
+
+자동 노출을 사용하는 경우 평균 밝기가 짧은 시간 내에 0.5 근처로 표류(drift)한다는 점에 유의하세요. 이는 변화하는 조명 환경에서 안정적인 트리거를 가능하게 할 수도 있지만, 트리거의 정밀도 및 측정된 지속 시간에 영향을 줄 수도 있습니다. 또한 이 스톱워치는 휘도(luminance) 대신 연산 속도가 빠른 비선형 밝기 표현 방식인 루마(luma)를 사용합니다. 따라서 이 값은 일반 휘도 측정값과 직접 비교할 수 없으며 노출 설정 변화의 영향을 받습니다.
+</description>
+      <string original="Settings">설정</string>
+      <string original="Preview">미리보기</string>
+      <string original="Trigger range">트리거 범위</string>
+      <string original="Trigger">트리거</string>
+      <string original="outside range">범위 밖</string>
+      <string original="inside range">범위 안</string>
+      <string original="State">상태</string>
+      <string original="Idle">대기 중</string>
+      <string original="Triggered">트리거됨</string>
+      <string original="Luma">루마</string>
+      <string original="Frame rate">프레임 속도</string>
+      <string original="Sequence">순서</string>
+      <string original="Time 1">시간 1</string>
+      <string original="Time 2">시간 2</string>
+      <string original="Time 3">시간 3</string>
+      <string original="Time 4">시간 4</string>
+      <string original="Time 5">시간 5</string>
+      <string original="Reset">초기화</string>
+      <string original="Parallel">병렬</string>
+      <string original="Duration">지속 간격</string>
+      <string original="Trigger duration 0">트리거 지속 시간 0</string>
+      <string original="Trigger duration 1">트리거 지속 시간 1</string>
+      <string original="Trigger duration 2">트리거 지속 시간 2</string>
+      <string original="Trigger duration 3">트리거 지속 시간 3</string>
+      <string original="Trigger duration 4">트리거 지속 시간 4</string>
+      <string original="Trigger duration 5">트리거 지속 시간 5</string>
+      <string original="Triggers">트리거</string>
+      <string original="Trigger on 0">트리거 켜기 0</string>
+      <string original="Trigger off 0">트리거 끄기 0</string>
+      <string original="Trigger on 1">트리거 켜기 1</string>
+      <string original="Trigger off 1">트리거 끄기 1</string>
+      <string original="Trigger on 2">트리거 켜기 2</string>
+      <string original="Trigger off 2">트리거 끄기 2</string>
+      <string original="Trigger on 3">트리거 켜기 3</string>
+      <string original="Trigger off 3">트리거 끄기 3</string>
+      <string original="Trigger on 4">트리거 켜기 4</string>
+      <string original="Trigger off 4">트리거 끄기 4</string>
+      <string original="Trigger on 5">트리거 켜기 5</string>
+      <string original="Trigger off 5">트리거 끄기 5</string>
+      <string original="Many">여러 번</string>
+      <string original="Trigger on events">트리거 이벤트</string>
+      <string original="Event number">이벤트 번호</string>
+      <string original="Time interval">시간 간격</string>
+      <string original="Trigger durations">트리거 지속 시간</string>
+      <string original="Average interval">평균 간격</string>
+      <string original="Average rate">평균 비율</string>
+      <string original="Average rate (bpm)">평균 비율(bpm)</string>
+    </translation>
+    <translation locale="az">
+      <title>Kamera saniyəölçəni: Parlaqlıq</title>
+      <category>Kamera</category>
+      <description>Parlaqlıq dəyişiklikləri arasındakı vaxtı ölçün; məsələn, obyektlərin kameranın qarşısından keçməsi nəticəsində yaranan dəyişiklikləri.
+
+Bu konfiqurasiya ölçmə düzbucaqlısındakı orta parlaqlıq (daha dəqiq desək, işıqlılıq — luminance) üçün aşağı və yuxarı hədd təyin etməyə imkan verir. Parlaqlıq yuxarı həddi keçdikdə və ya aşağı həddən aşağı düşdükdə, həmin an işə düşmə hadisəsi kimi qeydə alınır. Müxtəlif hadisələr arasındakı vaxt, həmçinin bu hadisələrin davametmə müddəti qeydə alınır.
+
+Zaman üzrə ayırdetmə qabiliyyəti kameranın önizləmə kadr tezliyi ilə müəyyən edilir. Bu tezlik adətən 30 kadr/s (fps) olur və nəticədə təxminən 33 ms ölçmə intervalı əldə edilir. phyphox real vaxt analizində kameranın önizləmə görüntüsündən istifadə etdiyinə görə bu tezliklə məhdudlaşır. Telefon yüksək sürətli və ya yavaşladılmış video çəkilişini dəstəkləsə belə, daha yüksək kadr tezliyi yalnız video yazısı zamanı mümkündür, real vaxt rejimində deyil. Hazırda phyphox bu rejimdən istifadə etmir.
+
+Avtomatik ekspozisiyadan istifadə edirsinizsə, nəzərə alın ki, orta parlaqlıq qısa müddət ərzində 0,5 qiymətinə doğru dəyişəcək. Bu, dəyişən işıq şəraitində etibarlı işə düşməni təmin edə bilər, lakin işə düşmə anlarının dəqiqliyinə və xüsusilə ölçülən müddətlərə təsir göstərə bilər. Həmçinin nəzərə alın ki, bu saniyəölçən luminance əvəzinə luma istifadə edir, yəni parlaqlığın daha sürətli hesablana bilən qeyri-xətti təsvirindən istifadə olunur. Buna görə alınan qiymət luminance ölçmələri ilə birbaşa müqayisə edilə bilməz və ekspozisiya parametrlərinin dəyişməsindən təsirlənir.
+</description>
+      <string original="Settings">Tənzimləmələr</string>
+      <string original="Preview">Önizləmə</string>
+      <string original="Trigger range">Trigger diapazonu</string>
+      <string original="outside range">diapazondan kənar</string>
+      <string original="inside range">diapazon daxilində</string>
+      <string original="State">Vəziyyət</string>
+      <string original="Idle">Gözləmə</string>
+      <string original="Triggered">İşə düşdü</string>
+      <string original="Luma">Parlaqlıq</string>
+      <string original="Frame rate">Kadr tezliyi</string>
+      <string original="Sequence">Ardıcıllıq</string>
+      <string original="Time 1">Vaxt 1</string>
+      <string original="Time 2">Vaxt 2</string>
+      <string original="Time 3">Vaxt 3</string>
+      <string original="Time 4">Vaxt 4</string>
+      <string original="Time 5">Vaxt 5</string>
+      <string original="Reset">Sıfırla</string>
+      <string original="Parallel">Paralel</string>
+      <string original="Duration">Müddət</string>
+      <string original="Trigger duration 0">Trigger müddəti 0</string>
+      <string original="Trigger duration 1">Trigger müddəti 1</string>
+      <string original="Trigger duration 2">Trigger müddəti 2</string>
+      <string original="Trigger duration 3">Trigger müddəti 3</string>
+      <string original="Trigger duration 4">Trigger müddəti 4</string>
+      <string original="Trigger duration 5">Trigger müddəti 5</string>
+      <string original="Triggers">Triggerlər</string>
+      <string original="Trigger on 0">Trigger açıq 0</string>
+      <string original="Trigger off 0">Trigger bağlı 0</string>
+      <string original="Trigger on 1">Trigger açıq 1</string>
+      <string original="Trigger off 1">Trigger bağlı 1</string>
+      <string original="Trigger on 2">Trigger açıq 2</string>
+      <string original="Trigger off 2">Trigger bağlı 2</string>
+      <string original="Trigger on 3">Trigger açıq 3</string>
+      <string original="Trigger off 3">Trigger bağlı 3</string>
+      <string original="Trigger on 4">Trigger açıq 4</string>
+      <string original="Trigger off 4">Trigger bağlı 4</string>
+      <string original="Trigger on 5">Trigger açıq 5</string>
+      <string original="Trigger off 5">Trigger bağlı 5</string>
+      <string original="Many">Çoxlu</string>
+      <string original="Trigger on events">İşə düşmə hadisələri</string>
+      <string original="Event number">Hadisənin nömrəsi</string>
+      <string original="Time interval">Vaxt intervalı</string>
+      <string original="Trigger durations">Tətikləmə müddətləri</string>
+      <string original="Average interval">Orta interval</string>
+      <string original="Average rate">Orta tezlik</string>
+      <string original="Average rate (bpm)">Orta tezlik (vurğu/dəq)</string>
+    </translation>
+  </translations>
+  <data-containers>
+    <container size="0">inLuma</container>
+    <container size="0">thisLuma</container>
+    <container size="1">luma_last</container>
+    <container size="1">t_last</container>
+    <container size="1">t_limit</container>
+    <container size="0">inT</container>
+    <container size="0">triggering</container>
+    <container size="0">triggering_change</container>
+    <container init="0.3" clearGroup="Settings">threshold_low</container>
+    <container init="0.7" clearGroup="Settings">threshold_high</container>
+    <container init="1" clearGroup="Settings">outside</container>
+    <container size="0">amplitude</container>
+    <container size="0">t</container>
+    <container size="0">onEvents</container>
+    <container size="0">offEvents</container>
+    <container size="0">dtlist</container>
+    <container size="0">ddlist</container>
+    <container size="0">tindex</container>
+    <container size="1">tcount</container>
+    <container size="1">tcount-1</container>
+    <container>avgInterval</container>
+    <container>avgRate</container>
+    <container>avgBPM</container>
+    <container init="0">on0</container>
+    <container init="0">on1</container>
+    <container init="0">on2</container>
+    <container init="0">on3</container>
+    <container init="0">on4</container>
+    <container init="0">on5</container>
+    <container init="0">off0</container>
+    <container init="0">off1</container>
+    <container init="0">off2</container>
+    <container init="0">off3</container>
+    <container init="0">off4</container>
+    <container init="0">off5</container>
+    <container>don0</container>
+    <container>don1</container>
+    <container>don2</container>
+    <container>don3</container>
+    <container>don4</container>
+    <container>don5</container>
+    <container>dt01</container>
+    <container>dt02</container>
+    <container>dt03</container>
+    <container>dt04</container>
+    <container>dt05</container>
+    <container>dt12</container>
+    <container>dt23</container>
+    <container>dt34</container>
+    <container>dt45</container>
+    <container init="0">reset</container>
+    <container size="5">lastTimes</container>
+    <container size="0">lastPeriods</container>
+    <container size="1">framePeriod</container>
+    <container size="1">frameRate</container>
+  </data-containers>
+  <input>
+    <camera auto_exposure="true" feature="photometric" x1="0.4" x2="0.6" y1="0.4" y2="0.6" aeStrategy="prioritizeFramerate">
+      <output component="luma">inLuma</output>
+      <output component="t">inT</output>
+    </camera>
+  </input>
+  <views>
+    <view label="Settings">
+      <camera-gui label="Preview" exposure_adjustment_level="3"/>
+      <stack>
+        <image src="luma_bar.png"/>
+        <transform originX="0.05">
+          <input as="scaleX" min="0" max="1" mapMin="0" mapMax="1">threshold_low</input>
+          <geometry aspectRatio="5" left="0.05" top="0.18" right="0.95" bottom="0.45" color="202020c0"/>
+        </transform>
+        <transform originX="0.95">
+          <input as="scaleX" min="0" max="1" mapMin="1" mapMax="0">threshold_high</input>
+          <geometry aspectRatio="5" left="0.05" top="0.18" right="0.95" bottom="0.45" color="202020c0"/>
+        </transform>
+        <geometry aspectRatio="5" left="0.05" top="0.18" right="0.95" bottom="0.45" lineColor="808080" lineWidth="0.002"/>
+        <scale aspectRatio="5" min="0" max="1" size="0.8" ticStep="0.2" precision="1" startX="0.05" startY="0.45" endX="0.95" endY="0.45" lineWidth="0" ticLength="0.012" minorTics="1" minorTicLength="0.006" valueDistance="0.04"/>
+        <transform>
+          <input as="translateX" min="0" max="1" mapMin="0" mapMax="0.9">threshold_low</input>
+          <geometry shape="line" aspectRatio="5" startX="0.05" startY="0.12" endX="0.05" endY="0.51" lineColor="ff7e22" lineWidth="0.005"/>
+        </transform>
+        <transform>
+          <input as="translateX" min="0" max="1" mapMin="0" mapMax="0.9">threshold_high</input>
+          <geometry shape="line" aspectRatio="5" startX="0.05" startY="0.12" endX="0.05" endY="0.51" lineColor="ff7e22" lineWidth="0.005"/>
+        </transform>
+        <transform visibility="t">
+          <input as="translateX" min="0" max="1" mapMin="0" mapMax="0.9">amplitude</input>
+          <geometry shape="line" aspectRatio="5" startX="0.05" startY="0.12" endX="0.05" endY="0.51" lineColor="202020" lineWidth="0.009"/>
+        </transform>
+        <transform visibility="t">
+          <input as="translateX" min="0" max="1" mapMin="0" mapMax="0.9">amplitude</input>
+          <geometry shape="line" aspectRatio="5" startX="0.05" startY="0.12" endX="0.05" endY="0.51" lineColor="ffffff" lineWidth="0.004"/>
+        </transform>
+        <transform visibility="t">
+          <input as="translateX" min="0" max="1" mapMin="0" mapMax="0.9">amplitude</input>
+          <geometry shape="circle" aspectRatio="5" centerX="0.05" centerY="0.09" radius="0.012" color="ffffff" lineColor="202020" lineWidth="0.003"/>
+        </transform>
+      </stack>
+      <slider type="range" label="Trigger range" minValue="0" maxValue="1" stepSize="0.01">
+        <output value="lowerValue">threshold_low</output>
+        <output value="upperValue">threshold_high</output>
+      </slider>
+      <dropdown label="Trigger">
+        <output>outside</output>
+        <map value="1">outside range</map>
+        <map value="-1">inside range</map>
+      </dropdown>
+      <value label="State">
+        <input>triggering</input>
+        <map max="0.5">Idle</map>
+        <map min="0.5">Triggered</map>
+      </value>
+      <separator height="1"/>
+      <graph label="Luma" labelX="[[quantity_short_time]]" unitX="@second" labelY="[[quantity_short_luma]]" partialUpdate="true">
+        <input axis="x">t</input>
+        <input axis="y">amplitude</input>
+      </graph>
+      <separator height="1"/>
+      <value label="Frame rate" unit="@hertz" precision="1">
+        <input>frameRate</input>
+      </value>
+    </view>
+    <view label="Sequence">
+      <value label="Time 1" size="3" precision="2" unit="@second">
+        <input>dt01</input>
+      </value>
+      <value label="Time 2" size="3" precision="2" unit="@second">
+        <input>dt12</input>
+      </value>
+      <value label="Time 3" size="3" precision="2" unit="@second">
+        <input>dt23</input>
+      </value>
+      <value label="Time 4" size="3" precision="2" unit="@second">
+        <input>dt34</input>
+      </value>
+      <value label="Time 5" size="3" precision="2" unit="@second">
+        <input>dt45</input>
+      </value>
+      <separator height="1"/>
+      <button label="Reset">
+        <input type="value">1</input>
+        <output>reset</output>
+      </button>
+    </view>
+    <view label="Parallel">
+      <value label="Time 1" size="3" precision="2" unit="@second">
+        <input>dt01</input>
+      </value>
+      <value label="Time 2" size="3" precision="2" unit="@second">
+        <input>dt02</input>
+      </value>
+      <value label="Time 3" size="3" precision="2" unit="@second">
+        <input>dt03</input>
+      </value>
+      <value label="Time 4" size="3" precision="2" unit="@second">
+        <input>dt04</input>
+      </value>
+      <value label="Time 5" size="3" precision="2" unit="@second">
+        <input>dt05</input>
+      </value>
+      <separator height="1"/>
+      <button label="Reset">
+        <input type="value">1</input>
+        <output>reset</output>
+      </button>
+    </view>
+    <view label="Duration">
+      <value label="Trigger duration 0" size="3" precision="2" unit="@second">
+        <input>don0</input>
+      </value>
+      <value label="Trigger duration 1" size="3" precision="2" unit="@second">
+        <input>don1</input>
+      </value>
+      <value label="Trigger duration 2" size="3" precision="2" unit="@second">
+        <input>don2</input>
+      </value>
+      <value label="Trigger duration 3" size="3" precision="2" unit="@second">
+        <input>don3</input>
+      </value>
+      <value label="Trigger duration 4" size="3" precision="2" unit="@second">
+        <input>don4</input>
+      </value>
+      <value label="Trigger duration 5" size="3" precision="2" unit="@second">
+        <input>don5</input>
+      </value>
+      <separator height="1"/>
+      <button label="Reset">
+        <input type="value">1</input>
+        <output>reset</output>
+      </button>
+    </view>
+    <view label="Triggers">
+      <value label="Trigger on 0" size="1" precision="2" unit="@second">
+        <input>on0</input>
+      </value>
+      <value label="Trigger off 0" size="1" precision="2" unit="@second">
+        <input>off0</input>
+      </value>
+      <separator height="1"/>
+      <value label="Trigger on 1" size="1" precision="2" unit="@second">
+        <input>on1</input>
+      </value>
+      <value label="Trigger off 1" size="1" precision="2" unit="@second">
+        <input>off1</input>
+      </value>
+      <separator height="1"/>
+      <value label="Trigger on 2" size="1" precision="2" unit="@second">
+        <input>on2</input>
+      </value>
+      <value label="Trigger off 2" size="1" precision="2" unit="@second">
+        <input>off2</input>
+      </value>
+      <separator height="1"/>
+      <value label="Trigger on 3" size="1" precision="2" unit="@second">
+        <input>on3</input>
+      </value>
+      <value label="Trigger off 3" size="1" precision="2" unit="@second">
+        <input>off3</input>
+      </value>
+      <separator height="1"/>
+      <value label="Trigger on 4" size="1" precision="2" unit="@second">
+        <input>on4</input>
+      </value>
+      <value label="Trigger off 4" size="1" precision="2" unit="@second">
+        <input>off4</input>
+      </value>
+      <separator height="1"/>
+      <value label="Trigger on 5" size="1" precision="2" unit="@second">
+        <input>on5</input>
+      </value>
+      <value label="Trigger off 5" size="1" precision="2" unit="@second">
+        <input>off5</input>
+      </value>
+      <separator height="1"/>
+      <button label="Reset">
+        <input type="value">1</input>
+        <output>reset</output>
+      </button>
+    </view>
+    <view label="Many">
+      <grid maxWidth="1" maxWidthUnit="screen">
+        <graph label="Trigger on events" labelX="Event number" labelY="Time interval" unitY="@second">
+          <input axis="x">tindex</input>
+          <input axis="y" style="vbars" lineWidth="0.9">dtlist</input>
+        </graph>
+        <graph label="Trigger durations" labelX="Event number" labelY="Duration" unitY="@second" scaleMinY="fixed" minY="0">
+          <input axis="x">tindex</input>
+          <input axis="y" style="vbars" lineWidth="0.9">ddlist</input>
+        </graph>
+      </grid>
+      <value label="Event number" size="1" precision="0">
+        <input>tindex</input>
+      </value>
+      <value label="Average interval" size="2" precision="3" unit="@second">
+        <input>avgInterval</input>
+      </value>
+      <value label="Average rate" size="2" precision="2" unit="@hertz">
+        <input>avgRate</input>
+      </value>
+      <value label="Average rate (bpm)" size="2" precision="1" unit="1/min">
+        <input>avgBPM</input>
+      </value>
+      <button label="Reset">
+        <input type="value">1</input>
+        <output>reset</output>
+      </button>
+    </view>
+  </views>
+  <analysis>
+    <!-- Keep input data to show in preview graph -->
+    <append>
+      <input keep="true">inLuma</input>
+      <output append="true">amplitude</output>
+    </append>
+    <append>
+      <input keep="true">inT</input>
+      <output append="true">t</output>
+    </append>
+    <append>
+      <input keep="true">inLuma</input>
+      <input>luma_last</input>
+      <output>luma_last</output>
+    </append>
+    <append>
+      <input>luma_last</input>
+      <input>inLuma</input>
+      <output>thisLuma</output>
+    </append>
+    <append>
+      <input keep="true">thisLuma</input>
+      <output>luma_last</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>t_last</output>
+    </append>
+    <subtract>
+      <input>t_last</input>
+      <input type="value">10</input>
+      <output>t_limit</output>
+    </subtract>
+    <rangefilter>
+      <input>t</input>
+      <input as="min">t_limit</input>
+      <input>amplitude</input>
+      <output>t</output>
+      <output>amplitude</output>
+    </rangefilter>
+    <!-- Translate input values into 1 (for triggering) and 0 (non-triggering) according to user-selected trigger range -->
+    <formula formula="min((1-heaviside([4]))*(heaviside([1_]-[3]) * heaviside([2]-[1_])) + (heaviside([4]))*(heaviside([1_]-[2]) + heaviside([3]-[1_])),1)">
+      <input>thisLuma</input>
+      <input keep="true">threshold_high</input>
+      <input keep="true">threshold_low</input>
+      <input keep="true">outside</input>
+      <output>triggering</output>
+    </formula>
+    <!-- Dermine times when triggering turns on or off -->
+    <differentiate>
+      <input keep="true">triggering</input>
+      <output>triggering_change</output>
+    </differentiate>
+    <rangefilter>
+      <input keep="true">inT</input>
+      <input keep="true">triggering_change</input>
+      <input as="min" type="value">0.5</input>
+      <output append="true">onEvents</output>
+    </rangefilter>
+    <rangefilter>
+      <input>inT</input>
+      <input>triggering_change</input>
+      <input as="max" type="value">-0.5</input>
+      <output append="true">offEvents</output>
+    </rangefilter>
+    <append>
+      <input keep="true">t</input>
+      <output>on0</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>on1</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>on2</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>on3</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>on4</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>on5</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>off0</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>off1</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>off2</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>off3</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>off4</output>
+    </append>
+    <append>
+      <input keep="true">t</input>
+      <output>off5</output>
+    </append>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>amplitude</output>
+    </if>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>t</output>
+    </if>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>luma_last</output>
+    </if>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>onEvents</output>
+    </if>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>offEvents</output>
+    </if>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>inT</output>
+    </if>
+    <if greater="true">
+      <input clear="false">reset</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>inLuma</output>
+    </if>
+    <append>
+      <input type="value">0</input>
+      <output>reset</output>
+    </append>
+    <!-- Collect results -->
+    <subrange>
+      <input keep="true">onEvents</input>
+      <input type="value" as="from">0</input>
+      <input type="value" as="length">1</input>
+      <output append="true">on0</output>
+    </subrange>
+    <subrange>
+      <input keep="true">onEvents</input>
+      <input type="value" as="from">1</input>
+      <input type="value" as="length">1</input>
+      <output append="true">on1</output>
+    </subrange>
+    <subrange>
+      <input keep="true">onEvents</input>
+      <input type="value" as="from">2</input>
+      <input type="value" as="length">1</input>
+      <output append="true">on2</output>
+    </subrange>
+    <subrange>
+      <input keep="true">onEvents</input>
+      <input type="value" as="from">3</input>
+      <input type="value" as="length">1</input>
+      <output append="true">on3</output>
+    </subrange>
+    <subrange>
+      <input keep="true">onEvents</input>
+      <input type="value" as="from">4</input>
+      <input type="value" as="length">1</input>
+      <output append="true">on4</output>
+    </subrange>
+    <subrange>
+      <input keep="true">onEvents</input>
+      <input type="value" as="from">5</input>
+      <input type="value" as="length">1</input>
+      <output append="true">on5</output>
+    </subrange>
+    <subrange>
+      <input keep="true">offEvents</input>
+      <input type="value" as="from">0</input>
+      <input type="value" as="length">1</input>
+      <output append="true">off0</output>
+    </subrange>
+    <subrange>
+      <input keep="true">offEvents</input>
+      <input type="value" as="from">1</input>
+      <input type="value" as="length">1</input>
+      <output append="true">off1</output>
+    </subrange>
+    <subrange>
+      <input keep="true">offEvents</input>
+      <input type="value" as="from">2</input>
+      <input type="value" as="length">1</input>
+      <output append="true">off2</output>
+    </subrange>
+    <subrange>
+      <input keep="true">offEvents</input>
+      <input type="value" as="from">3</input>
+      <input type="value" as="length">1</input>
+      <output append="true">off3</output>
+    </subrange>
+    <subrange>
+      <input keep="true">offEvents</input>
+      <input type="value" as="from">4</input>
+      <input type="value" as="length">1</input>
+      <output append="true">off4</output>
+    </subrange>
+    <subrange>
+      <input keep="true">offEvents</input>
+      <input type="value" as="from">5</input>
+      <input type="value" as="length">1</input>
+      <output append="true">off5</output>
+    </subrange>
+    <subtract>
+      <input clear="false">on1</input>
+      <input clear="false">on0</input>
+      <output>dt01</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on2</input>
+      <input clear="false">on0</input>
+      <output>dt02</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on3</input>
+      <input clear="false">on0</input>
+      <output>dt03</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on4</input>
+      <input clear="false">on0</input>
+      <output>dt04</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on5</input>
+      <input clear="false">on0</input>
+      <output>dt05</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on2</input>
+      <input clear="false">on1</input>
+      <output>dt12</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on3</input>
+      <input clear="false">on2</input>
+      <output>dt23</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on4</input>
+      <input clear="false">on3</input>
+      <output>dt34</output>
+    </subtract>
+    <subtract>
+      <input clear="false">on5</input>
+      <input clear="false">on4</input>
+      <output>dt45</output>
+    </subtract>
+    <subtract>
+      <input clear="false">off0</input>
+      <input clear="false">on0</input>
+      <output>don0</output>
+    </subtract>
+    <subtract>
+      <input clear="false">off1</input>
+      <input clear="false">on1</input>
+      <output>don1</output>
+    </subtract>
+    <subtract>
+      <input clear="false">off2</input>
+      <input clear="false">on2</input>
+      <output>don2</output>
+    </subtract>
+    <subtract>
+      <input clear="false">off3</input>
+      <input clear="false">on3</input>
+      <output>don3</output>
+    </subtract>
+    <subtract>
+      <input clear="false">off4</input>
+      <input clear="false">on4</input>
+      <output>don4</output>
+    </subtract>
+    <subtract>
+      <input clear="false">off5</input>
+      <input clear="false">on5</input>
+      <output>don5</output>
+    </subtract>
+    <if less="true" equal="true">
+      <input clear="false">dt01</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt01</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt02</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt02</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt03</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt03</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt04</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt04</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt05</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt05</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt12</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt12</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt23</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt23</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt34</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt34</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">dt45</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>dt45</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">don0</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>don0</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">don1</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>don1</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">don2</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>don2</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">don3</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>don3</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">don4</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>don4</output>
+    </if>
+    <if less="true" equal="true">
+      <input clear="false">don5</input>
+      <input type="value">0</input>
+      <input type="empty"/>
+      <output>don5</output>
+    </if>
+    <append>
+      <input keep="true">t</input>
+      <output>lastTimes</output>
+    </append>
+    <differentiate>
+      <input keep="true">lastTimes</input>
+      <output>lastPeriods</output>
+    </differentiate>
+    <average>
+      <input>lastPeriods</input>
+      <output>framePeriod</output>
+    </average>
+    <divide>
+      <input type="value">1</input>
+      <input keep="true">framePeriod</input>
+      <output>frameRate</output>
+    </divide>
+    <!-- BPM and many plot -->
+    <differentiate>
+      <input clear="false">onEvents</input>
+      <output>dtlist</output>
+    </differentiate>
+    <average>
+      <input clear="false">dtlist</input>
+      <output>avgInterval</output>
+    </average>
+    <divide>
+      <input type="value">1</input>
+      <input clear="false">avgInterval</input>
+      <output>avgRate</output>
+    </divide>
+    <multiply>
+      <input clear="false">avgRate</input>
+      <input type="value">60</input>
+      <output>avgBPM</output>
+    </multiply>
+    <append>
+      <input type="value">0</input>
+      <input>dtlist</input>
+      <input type="value">0</input>
+      <output>dtlist</output>
+    </append>
+    <subtract>
+      <input keep="true">offEvents</input>
+      <input keep="true">onEvents</input>
+      <output>ddlist</output>
+    </subtract>
+    <append>
+      <input type="value">0</input>
+      <output clear="false">ddlist</output>
+    </append>
+    <count>
+      <input clear="false">ddlist</input>
+      <output>tcount</output>
+    </count>
+    <subtract>
+      <input clear="false">tcount</input>
+      <input type="value">1</input>
+      <output>tcount-1</output>
+    </subtract>
+    <ramp>
+      <input as="start" type="value">0</input>
+      <input as="stop">tcount-1</input>
+      <input as="length">tcount</input>
+      <output>tindex</output>
+    </ramp>
+  </analysis>
+  <export>
+    <set name="Raw">
+      <data name="t (s)">t</data>
+      <data name="Luma">amplitude</data>
+    </set>
+    <set name="Events">
+      <data name="On (s)">onEvents</data>
+      <data name="Off (s)">offEvents</data>
+    </set>
+  </export>
+</phyphox>

@@ -1,0 +1,23 @@
+{
+    "name": "Phyphox",
+    "description": "The phyphox physics experiments app, ready to build offline. Needs the NDK-Installer plugin",
+    "version": "1.0.0",
+    "tooltipTag": "template.phyphox",
+    "parameters": {
+        "required": {
+            "appName": { "identifier": "APP_NAME" },
+            "packageName": { "identifier": "PACKAGE_NAME" },
+            "saveLocation": { "identifier": "SAVE_LOCATION" }
+        }
+    },
+    "system": {
+        "agpVersion": { "identifier": "AGP_VERSION" },
+        "kotlinVersion": { "identifier": "KOTLIN_VERSION" },
+        "gradleVersion": { "identifier": "GRADLE_VERSION" },
+        "compileSdk": { "identifier": "COMPILE_SDK" },
+        "targetSdk": { "identifier": "TARGET_SDK" },
+        "javaSourceCompat": { "identifier": "JAVA_SOURCE_COMPAT" },
+        "javaTargetCompat": { "identifier": "JAVA_TARGET_COMPAT" },
+        "javaTarget": { "identifier": "JAVA_TARGET" }
+    }
+}

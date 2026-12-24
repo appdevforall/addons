@@ -1,0 +1,23 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+// Repositories are declared here, not in build.gradle: Code on the Go adds its on-device Maven
+// repository to this list, and Gradle ignores the list when a project declares its own.
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        // Libraries phyphox needs that Code on the Go does not bundle, so the first build works offline
+        maven { url = uri("$rootDir/offline-repo") }
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "${{APP_NAME}}"
+
+include ':app'
