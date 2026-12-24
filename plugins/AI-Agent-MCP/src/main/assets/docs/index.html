@@ -192,9 +192,12 @@ SELECT * FROM ${{ "orders" | sql_ident }} WHERE customer_id = :id;</pre>
       wrote. A <code>read_sql_template</code> call also has its template functions send
       text from the template (a database path, a table or column name, or the SQL
       <code>suggest_indexes</code> analyses) to your app's SQLite debugger, on this
-      device, without asking again. The SQL a template renders goes to the Agent; it
-      reaches a server only if the Agent then runs it on your app's database, or passes
-      it to another server's tool, which always asks first.</li>
+      device, without asking again. The SQL a template renders goes to the Agent and, like any tool
+      result, to your AI backend, which may be a cloud service. If the template calls
+      <code>sample_rows</code> or <code>distinct_values</code>, that includes rows from
+      your app's database. Beyond the backend, it reaches a server only if the Agent runs
+      it on your app's database, or passes it to another server's tool, which asks first
+      unless you chose "Always Allow" for that tool.</li>
     <li>Server and tool names are reduced here to the alphabet a tool name may
       use, and the Agent flattens and caps every description a plugin contributes
       before it reaches the prompt — so a server cannot forge instructions with
