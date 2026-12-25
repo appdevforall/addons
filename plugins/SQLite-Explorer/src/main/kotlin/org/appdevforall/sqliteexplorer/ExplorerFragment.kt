@@ -3,6 +3,7 @@ package org.appdevforall.sqliteexplorer
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
@@ -696,7 +697,8 @@ class ExplorerFragment : Fragment() {
         })
         maxWidth = dp(CELL_MAX_WIDTH_DP)
         setPadding(dp(6), dp(4), dp(6), dp(4))
-        setBackgroundResource(android.R.drawable.editbox_background)
+        // A border in the theme's text colour over no fill: editbox_background is white even in dark mode, under light text.
+        background = GradientDrawable().apply { setStroke(dp(1), (currentTextColor and 0x00FFFFFF) or 0x80000000.toInt()) }
     }
 
     /** Long-press shows the tooltip. */
