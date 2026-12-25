@@ -58,6 +58,9 @@ import org.appdevforall.sqliteexplorer.core.UnreachableException
 private sealed class Page {
     object Connect : Page()
 
+    /** The apps a Connect listed, kept so a recreation shows the same choice without looking again. */
+    class Choose(val endpoints: List<Endpoint>) : Page()
+
     object Databases : Page()
 
     class OneDatabase(val database: Database) : Page()
@@ -218,6 +221,7 @@ class ExplorerFragment : Fragment() {
         back.isEnabled = stack.size > 1
         when (val page = stack.last()) {
             Page.Connect -> showConnect()
+            is Page.Choose -> showChoose(page)
             Page.Databases -> showDatabases()
             is Page.OneDatabase -> showDatabase(page.database)
             is Page.Query -> showQuery(page.database)
@@ -363,15 +367,16 @@ class ExplorerFragment : Fragment() {
                         },
                     )
                 }
-                is EndpointChoice.Outcome.Several -> {
-                    val ctx = requireContext()
-                    content.removeAllViews()
-                    problemViews.clear()
-                    content.addView(heading(ctx, "Choose the app", Help.APP))
-                    outcome.endpoints.forEach { endpoint -> content.addView(button(ctx, endpoint.applicationId, Help.APP) { choose(endpoint) }) }
-                }
+                // Above Connect, not in place of it: a stack whose root isn't Connect is cleared while disconnected.
+                is EndpointChoice.Outcome.Several -> push(Page.Choose(outcome.endpoints))
             }
         }
+    }
+
+    private fun showChoose(page: Page.Choose) {
+        val ctx = requireContext()
+        content.addView(heading(ctx, "Choose the app", Help.APP))
+        page.endpoints.forEach { endpoint -> content.addView(button(ctx, endpoint.applicationId, Help.APP) { choose(endpoint) }) }
     }
 
     private fun choose(endpoint: Endpoint) {
