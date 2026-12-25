@@ -69,9 +69,9 @@ object IconImages {
 
     /**
      * Code on the Go's own icon drawn every way it appears, for the look-alike check ([IconCheck.compare] keeps the
-     * closest): the `drawable/ic_launcher` vector (full-bleed), `mipmap/ic_launcher` and `ic_launcher_round` as
-     * this device resolves them (the adaptive icon with this launcher's mask on Android 8 and later, and its two
-     * layers again without the mask), the in-app logo `cogo_brand_mark`, and the legacy launcher PNGs read out of
+     * closest): the `drawable/ic_launcher` vector (full-bleed), the `mipmap` launcher icons as this device resolves
+     * them (the adaptive icon with this launcher's mask on Android 8 and later, and its two layers again as
+     * [HostIcons.adaptiveViews] shows them), the in-app logo `cogo_brand_mark`, and the legacy launcher PNGs read out of
      * [hostApk]. Each is [HASH_PX] square; a drawing that fails is left out, so the list can be empty.
      */
     fun hostIcons(context: Context, hostPackage: String, hostApk: File): List<PixelImage> {
@@ -87,7 +87,7 @@ object IconImages {
                 null
             }
         if (resources != null) {
-            for ((type, name) in DRAWN) {
+            for ((type, name) in HostIcons.DRAWN) {
                 val id = resources.getIdentifier(name, type, hostPackage)
                 if (id == 0) continue
                 val drawable =
@@ -100,7 +100,7 @@ object IconImages {
                 drawn(drawable)?.let { out.add(it) }
                 // The plugin's minSdk is 26, so AdaptiveIconDrawable is always there.
                 if (drawable is AdaptiveIconDrawable) {
-                    drawn(drawable.background, drawable.foreground)?.let { out.add(it) }
+                    drawn(drawable.background, drawable.foreground)?.let { out.addAll(HostIcons.adaptiveViews(it)) }
                 }
             }
         }
@@ -122,9 +122,6 @@ object IconImages {
         generation++
         cachedHostIcons = null
     }
-
-    /** Resources drawn through the host's Resources, as type to name. */
-    private val DRAWN = listOf("drawable" to "ic_launcher", "mipmap" to "ic_launcher", "mipmap" to "ic_launcher_round", "drawable" to "cogo_brand_mark")
 
     /** [layers] drawn one over another on a transparent [HASH_PX] square, each fitted to it with its aspect kept. */
     private fun drawn(vararg layers: Drawable?): PixelImage? {

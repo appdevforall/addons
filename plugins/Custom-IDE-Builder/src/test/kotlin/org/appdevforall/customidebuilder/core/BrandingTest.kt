@@ -177,8 +177,10 @@ class BrandingTest {
         }
         assertEquals("the adaptive config points straight at a PNG", "$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher [anydpi-v26]"])
         assertEquals("$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher_round [anydpi-v26]"])
+        assertEquals("$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher_cogo [anydpi-v26]"])
+        assertEquals("$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher_cogo_round [anydpi-v26]"])
         assertEquals(ArscSupport.ids(ArscSupport.load(ArscSupport.table())), ArscSupport.ids(after))
-        assertEquals(1 + 1 + 1 + 1 + 1 + 5 * 3 + 2, r.report.iconEntriesRepointed)
+        assertEquals(1 + 1 + 1 + 1 + 1 + 5 * 3 + 4, r.report.iconEntriesRepointed)
         // Every file an entry names is among the files to add, and nothing else is.
         val named = (dr.values + mm.values).filterNotNull().filter { it.startsWith("$d/") }.toSet()
         assertEquals(named, r.files.keys)

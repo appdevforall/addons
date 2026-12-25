@@ -20,6 +20,8 @@ import javax.imageio.ImageIO
  * Fixtures: `cogo-icons/ic_launcher-<density>.png` are copies of
  * resources/src/main/res/mipmap-<density>/ic_launcher.png in appdevforall/CodeOnTheGo (GPL-3.0, as this
  * repository; unchanged on stage at 8302d5a5ef). They show the phone outline with padding on white.
+ * `ic_launcher_cogo-layers.png` is drawn from that repository's `ic_launcher_cogo_background.xml` and
+ * `ic_launcher_cogo_foreground.xml` at 432 px, one over the other with no mask.
  *
  * The device's references are drawn from vectors, which a JVM cannot render, so they are rebuilt from the
  * xxxhdpi PNG at the geometry the vectors give: `drawable/ic_launcher` puts the 413-unit-tall phone in a
@@ -95,7 +97,8 @@ class CogoIconCheckTest {
 
     /** Every reference this test can rebuild, as IconImages.hostIcons collects them on a device. */
     private fun deviceReferences(): List<PixelImage> =
-        listOf(fullBleed(), adaptiveMasked()) + densities.map { pixels(draw(launcher(it), 128)) }
+        listOf(fullBleed(), adaptiveMasked()) + densities.map { pixels(draw(launcher(it), 128)) } +
+            HostIcons.adaptiveViews(pixels(draw(cogoLayers(), 128)))
 
     @Test
     fun theLauncherPngAtEveryDensityMatchesTheIconDrawnFullBleed() {
@@ -148,6 +151,44 @@ class CogoIconCheckTest {
         assertTrue(IconCheck.compare(cogo, listOf(unrelated)) is IconVerdict.Different)
         val v = IconCheck.compare(cogo, listOf(unrelated, pixels(draw(launcher("hdpi"), 128))))
         assertTrue(v.toString(), v is IconVerdict.TooSimilar)
+    }
+
+    /** The launcher icon since 26.51 (ADFA-7505): both layers of `mipmap/ic_launcher_cogo`, 108 dp at xxxhdpi. */
+    private fun cogoLayers() = png("ic_launcher_cogo-layers.png")
+
+    /** The central 72 of 108 dp of [cogoLayers], under a mask with corners [arc] px across; 288 is a circle. */
+    private fun cogoMasked(arc: Double): BufferedImage {
+        val n = 288
+        val out = BufferedImage(n, n, BufferedImage.TYPE_INT_ARGB)
+        val g = out.createGraphics()
+        g.clip = java.awt.geom.RoundRectangle2D.Double(0.0, 0.0, n.toDouble(), n.toDouble(), arc, arc)
+        g.drawImage(cogoLayers().getSubimage(72, 72, n, n), 0, 0, null)
+        g.dispose()
+        return out
+    }
+
+    @Test
+    fun theAdaptiveLauncherIconIsRefusedUnderAnyMask() {
+        val refs = HostIcons.adaptiveViews(pixels(draw(cogoLayers(), 128)))
+        val square = cogoMasked(0.0)
+        val copies = mapOf(
+            "both layers" to cogoLayers(),
+            "square" to square,
+            "circle" to cogoMasked(288.0),
+            "rounded square" to cogoMasked(100.0),
+            "cropped square" to square.getSubimage(20, 20, 248, 248),
+            "circle with a white margin" to draw(cogoMasked(288.0), 400, 56, 56, 288, 288, fill = 0xFFFFFFFF.toInt()),
+        )
+        val accepted = copies.filter { IconCheck.compare(prepared(it.value), refs) !is IconVerdict.TooSimilar }.keys
+        assertEquals(emptySet<String>(), accepted)
+    }
+
+    @Test
+    fun everyLauncherIconTheBuilderReplacesIsAlsoCompared() {
+        for (name in BrandingRules.IconRole.LAUNCHER.resources) {
+            assertTrue("$name is not drawn", "mipmap" to name in HostIcons.DRAWN)
+            assertTrue("$name's files are not read", name in HostIcons.NAMES)
+        }
     }
 
     /** A picture drawn from a seed: a few coloured blocks and discs on a background, like an icon. */

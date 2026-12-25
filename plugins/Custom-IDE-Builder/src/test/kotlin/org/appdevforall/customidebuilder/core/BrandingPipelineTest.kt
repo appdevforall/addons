@@ -18,9 +18,9 @@ class BrandingPipelineTest {
     private val minSdk = 26
     private val oldTable = ArscSupport.table()
 
-    private fun host(arsc: ByteArray = oldTable, method: Int = ZipEntry.DEFLATED): File {
+    private fun host(arsc: ByteArray = oldTable, method: Int = ZipEntry.DEFLATED, manifest: ByteArray = ArscSupport.hostManifest(arsc)): File {
         val unsigned = tmp.newFile("host-unsigned.apk")
-        TestSupport.syntheticApk(unsigned, mapOf("resources.arsc" to (method to arsc)))
+        TestSupport.syntheticApk(unsigned, mapOf("resources.arsc" to (method to arsc), "AndroidManifest.xml" to (ZipEntry.DEFLATED to manifest)))
         val signed = tmp.newFile("host.apk")
         Signing.sign(unsigned, signed, TestSupport.signingKey("Host"), minSdk)
         return signed
@@ -88,6 +88,27 @@ class BrandingPipelineTest {
             assertArrayEquals(ArscSupport.png("M2-xxxhdpi"), zip.getInputStream(zip.getEntry("res/custom-ide-builder/mark-xxxhdpi.png")).readBytes())
         }
     }
+
+    private fun refusedWithLauncherIcons(icon: String, round: String) {
+        val table = ArscSupport.load(oldTable)
+        table.iterator().next().getOrCreate("anydpi-v26", "mipmap", "ic_launcher_next").setValueAsString("res/next.xml")
+        table.refreshFull()
+        val source = host(table.bytes, manifest = ArscSupport.hostManifest(table.bytes, icon, round))
+        val message =
+            try {
+                run(Branding("My IDE", icons), source)
+                "built a copy that keeps the host's icon"
+            } catch (e: BuildException) {
+                e.message!!
+            }
+        assertTrue(message, message.contains("mipmap/ic_launcher_next"))
+    }
+
+    @Test
+    fun aHostWhoseLauncherIconIsNotReplacedIsRefused() = refusedWithLauncherIcons("ic_launcher_next", "ic_launcher_cogo_round")
+
+    @Test
+    fun aHostWhoseRoundLauncherIconIsNotReplacedIsRefused() = refusedWithLauncherIcons("ic_launcher_cogo", "ic_launcher_next")
 
     @Test
     fun aCompressedHostTableComesOutStored() {

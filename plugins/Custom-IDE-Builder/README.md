@@ -60,7 +60,8 @@ that holds "Code on the Go" (any case, whitespace between the words) is rewritte
 (ADFA-7237): keep the two equal. A string with markup (spans) is skipped and counted, never rewritten, because
 a rewrite could drop the spans. `CodeOnTheGo` without spaces (URLs) is never matched.
 
-**Icon.** `ic_launcher` and `ic_launcher_round` (the whole icon, 48 dp), `ic_launcher_foreground` and
+**Icon.** `ic_launcher_cogo` and `ic_launcher_cogo_round` (the manifest's icon since 26.51), `ic_launcher` and
+`ic_launcher_round` (the whole icon, 48 dp), `ic_launcher_foreground` and
 `ic_launcher_fg_vector` (the picture in the central 66 dp of a transparent 108 dp canvas, which is the
 adaptive-icon safe zone and what the splash screen and the drawer header use), and `ic_cogo_notification`
 (a white silhouette, 24 dp) and `cogo_brand_mark` (the logo on the welcome screen, the main screen, About and the
@@ -68,7 +69,10 @@ editor sidebar header; the whole picture, 80 dp) are repointed, in `drawable` an
 do not change. New files are `res/custom-ide-builder/<role>-<density>.png`, stored and 4-byte aligned like
 `resources.arsc`, which Android 11 and later require to be uncompressed.
 
-- **Adaptive icon.** The `anydpi-v26` entries of `ic_launcher` and `ic_launcher_round` point straight at a
+- **Launcher check.** After the edit, the icon and round icon the manifest names must point at the new files. If Code on
+  the Go moves its launcher icon to another resource again, the build is refused instead of keeping that icon
+  (`ResourceBranding.checkLauncher`).
+- **Adaptive icon.** The `anydpi-v26` entries of the launcher icons point straight at a
   launcher PNG instead of at the adaptive XML (which would keep the old foreground). A PNG is a valid
   launcher icon on API 26 and later; the launcher puts its own backing behind it.
 - **Density.** A config's density picks the nearest generated density. A config with no density, `anydpi` or
@@ -81,8 +85,8 @@ do not change. New files are `res/custom-ide-builder/<role>-<density>.png`, stor
   differs from the colour of its corners.
 - **Look-alike check.** A 128-bit difference hash (9x8 horizontal and 8x9 vertical, brightness steps under 4
   levels ignored) of the chosen picture is compared, flipped or not, with every drawing of the host's icon:
-  `drawable/ic_launcher` (a vector, full-bleed), `mipmap/ic_launcher` and `ic_launcher_round` as the device
-  resolves them (the masked adaptive icon, and its layers unmasked), `cogo_brand_mark`, and the raster files
+  `drawable/ic_launcher` (a vector, full-bleed), the `mipmap` launcher icons as the device resolves them (the
+  masked adaptive icon, and its layers whole, as a square and as a circle), `cogo_brand_mark`, and the raster files
   those resources name in the APK (the legacy launcher PNGs). Each pair is compared as it is and trimmed to
   what stands out from a background the corners agree on, so padding does not count; the closest is kept. At
   most 14 differing bits is refused. Before trimming, the vector (the phone fills its height) and the legacy

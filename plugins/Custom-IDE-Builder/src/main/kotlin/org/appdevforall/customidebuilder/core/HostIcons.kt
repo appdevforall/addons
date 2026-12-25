@@ -14,7 +14,30 @@ import java.util.zip.ZipFile
  */
 object HostIcons {
     /** The resources that draw Code on the Go's icon or logo. */
-    val NAMES = setOf("ic_launcher", "ic_launcher_round", "ic_launcher_foreground", "cogo_brand_mark")
+    val NAMES = BrandingRules.IconRole.LAUNCHER.resources + setOf("ic_launcher_foreground", "cogo_brand_mark")
+
+    /** The resources the look-alike check draws through the host's Resources, as type to name. */
+    val DRAWN = listOf("drawable" to "ic_launcher") + BrandingRules.IconRole.LAUNCHER.resources.map { "mipmap" to it } + ("drawable" to "cogo_brand_mark")
+
+    /**
+     * The ways a launcher shows an adaptive icon, from its [layers] drawn without a mask: the layers whole, their central
+     * 72 of 108 dp as a square, and that square cut to a circle. The device's own mask is only one of these, and a copy
+     * taken from another phone or a store page can have any.
+     */
+    fun adaptiveViews(layers: PixelImage): List<PixelImage> {
+        val w = layers.width * 2 / 3
+        val h = layers.height * 2 / 3
+        val left = (layers.width - w) / 2
+        val top = (layers.height - h) / 2
+        val square = PixelImage(IntArray(w * h) { layers.argb[(top + it / w) * layers.width + left + it % w] }, w, h)
+        val circle =
+            IntArray(w * h) {
+                val dx = (it % w + 0.5) / w - 0.5
+                val dy = (it / w + 0.5) / h - 0.5
+                if (dx * dx + dy * dy <= 0.25) square.argb[it] else 0
+            }
+        return listOf(layers, square, PixelImage(circle, w, h))
+    }
 
     private val TYPES = listOf("mipmap", "drawable")
     private val RASTER = listOf(".png", ".webp", ".jpg", ".jpeg")

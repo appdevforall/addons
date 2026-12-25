@@ -22,6 +22,7 @@ class RewriteReport(
  */
 object ApkRewriter {
     const val RESOURCE_TABLE = "resources.arsc"
+    private const val MANIFEST = "AndroidManifest.xml"
 
     /** Entries that belong to the build being replaced: its add-ons, their index and its v1 signature. */
     fun isDropped(name: String): Boolean {
@@ -80,13 +81,14 @@ object ApkRewriter {
             if (branding == null) {
                 null
             } else {
-                val arsc =
+                val (arsc, manifest) =
                     java.util.zip.ZipFile(source).use { z ->
-                        val e = z.getEntry(RESOURCE_TABLE) ?: throw BrandingException("The app has no $RESOURCE_TABLE to rename or re-icon.")
-                        z.getInputStream(e).use { it.readBytes() }
+                        val table = z.getEntry(RESOURCE_TABLE) ?: throw BrandingException("The app has no $RESOURCE_TABLE to rename or re-icon.")
+                        val manifest = z.getEntry(MANIFEST) ?: throw BrandingException("The app has no $MANIFEST.")
+                        z.getInputStream(table).use { it.readBytes() } to z.getInputStream(manifest).use { it.readBytes() }
                     }
                 checkCancelled()
-                ResourceBranding.apply(arsc, branding)
+                ResourceBranding.apply(arsc, branding).also { ResourceBranding.checkLauncher(it.table, manifest) }
             }
         val extra = branded?.files.orEmpty()
 

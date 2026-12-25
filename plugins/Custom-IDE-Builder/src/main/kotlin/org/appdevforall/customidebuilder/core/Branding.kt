@@ -2,6 +2,7 @@ package org.appdevforall.customidebuilder.core
 
 import com.reandroid.arsc.chunk.PackageBlock
 import com.reandroid.arsc.chunk.TableBlock
+import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
 import com.reandroid.arsc.value.Entry
 import com.reandroid.arsc.value.ValueType
 import java.io.ByteArrayInputStream
@@ -81,10 +82,11 @@ object BrandingRules {
 
     /**
      * The `ic_launcher_fg_vector` name is the foreground used in the navigation drawer header. `cogo_brand_mark`
-     * is a vector in Code on the Go (one entry, no density) that the app's own screens show as its logo.
+     * is a vector in Code on the Go (one entry, no density) that the app's own screens show as its logo. The manifest's
+     * icon is `ic_launcher_cogo` since 26.51 (ADFA-7505), and `ic_launcher` before.
      */
     enum class IconRole(val resources: Set<String>, val fileStem: String) {
-        LAUNCHER(setOf("ic_launcher", "ic_launcher_round"), "launcher"),
+        LAUNCHER(setOf("ic_launcher", "ic_launcher_round", "ic_launcher_cogo", "ic_launcher_cogo_round"), "launcher"),
         FOREGROUND(setOf("ic_launcher_foreground", "ic_launcher_fg_vector"), "foreground"),
         NOTIFICATION(setOf("ic_cogo_notification"), "notification"),
         MARK(setOf("cogo_brand_mark"), "mark"),
@@ -215,6 +217,33 @@ object ResourceBranding {
             }
         }
         return count
+    }
+
+    /**
+     * Refuses an edited table [arsc] in which the icon or round icon [manifest] names still draws one of the host's own
+     * files: Code on the Go moved its launcher icon to a new resource once, and the copy then kept that icon unnoticed.
+     */
+    internal fun checkLauncher(arsc: ByteArray, manifest: ByteArray) {
+        val ids =
+            try {
+                AndroidManifestBlock.load(ByteArrayInputStream(manifest)).let { setOf(it.iconResourceId, it.roundIconResourceId) } - 0
+            } catch (e: Exception) {
+                throw BrandingException("The app's manifest could not be read, so its launcher icon cannot be checked.", e)
+            }
+        if (ids.isEmpty()) throw BrandingException("The app's manifest names no launcher icon to replace.")
+        val table = loadTable(arsc)
+        for (id in ids) {
+            val resource = table.getResource(id) ?: throw BrandingException("The app's launcher icon is not in its resource table.")
+            for (entry in resource) {
+                if (entry.valueType != ValueType.STRING) continue
+                if (entry.valueAsString?.startsWith("${BrandingRules.ICON_DIR}/") != true) {
+                    throw BrandingException(
+                        "This Code on the Go keeps its launcher icon in ${resource.type}/${resource.name}, which this builder does not " +
+                            "know how to replace. Look for a newer Custom IDE Builder.",
+                    )
+                }
+            }
+        }
     }
 
     /**

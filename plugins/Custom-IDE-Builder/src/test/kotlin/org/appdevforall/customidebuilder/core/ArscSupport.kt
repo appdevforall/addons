@@ -45,6 +45,9 @@ object ArscSupport {
         }
         p.getOrCreate("anydpi-v26", "mipmap", "ic_launcher").setValueAsString("res/mipmap-anydpi-v26/ic_launcher.xml")
         p.getOrCreate("anydpi-v26", "mipmap", "ic_launcher_round").setValueAsString("res/mipmap-anydpi-v26/ic_launcher_round.xml")
+        // The manifest's icon since 26.51 (ADFA-7505): adaptive XML only.
+        p.getOrCreate("anydpi-v26", "mipmap", "ic_launcher_cogo").setValueAsString("res/mipmap-anydpi-v26/ic_launcher_cogo.xml")
+        p.getOrCreate("anydpi-v26", "mipmap", "ic_launcher_cogo_round").setValueAsString("res/mipmap-anydpi-v26/ic_launcher_cogo_round.xml")
         t.refreshFull()
         return t.bytes
     }
@@ -117,6 +120,17 @@ object ArscSupport {
         val m = AndroidManifestBlock()
         m.packageName = "org.example.plugin"
         if (minSdk != null) m.setMinSdkVersion(minSdk)
+        m.refreshFull()
+        return m.bytes
+    }
+
+    /** A host's binary manifest whose application icon and round icon are the `mipmap` resources [icon] and [round] of [table]. */
+    fun hostManifest(table: ByteArray, icon: String = "ic_launcher_cogo", round: String = "ic_launcher_cogo_round"): ByteArray {
+        val ids = ids(load(table))
+        val m = AndroidManifestBlock()
+        m.packageName = PKG
+        m.setIconResourceId(ids.getValue("mipmap/$icon"))
+        m.setRoundIconResourceId(ids.getValue("mipmap/$round"))
         m.refreshFull()
         return m.bytes
     }
