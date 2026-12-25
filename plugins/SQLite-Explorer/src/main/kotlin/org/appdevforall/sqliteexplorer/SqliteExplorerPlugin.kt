@@ -1,13 +1,13 @@
 package org.appdevforall.sqliteexplorer
 
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.MenuItem
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.IdeTooltipService
-import com.itsaky.androidide.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.MenuItem
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 
 /**
  * SQLite Explorer: browses and queries the databases of the open project's app through its database debugger

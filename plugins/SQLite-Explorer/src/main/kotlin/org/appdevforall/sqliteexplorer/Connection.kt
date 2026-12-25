@@ -1,6 +1,6 @@
 package org.appdevforall.sqliteexplorer
 
-import com.itsaky.androidide.plugins.services.DebuggerEndpointService
+import org.appdevforall.codeonthego.plugins.services.DebuggerEndpointService
 import org.appdevforall.sqliteexplorer.core.Endpoint
 import org.appdevforall.sqliteexplorer.core.Explorer
 import org.appdevforall.sqliteexplorer.core.McpClient
