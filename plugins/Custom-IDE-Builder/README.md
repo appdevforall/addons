@@ -14,7 +14,7 @@ Everything with logic is in `org.appdevforall.customidebuilder.core` and imports
 scripts/build-plugins.sh Custom-IDE-Builder   # from the repository root: the .cgp, build/plugin/custom-ide-builder.cgp
 ```
 
-Works with Code on the Go 26.48 and later (`plugin.min_ide_version` 26.48, `plugin.max_ide_version` 99).
+Works with Code on the Go 26.51 and later (`plugin.min_ide_version` 26.51, `plugin.max_ide_version` 99).
 
 | File | Does |
 |---|---|

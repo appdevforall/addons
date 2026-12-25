@@ -1,7 +1,7 @@
 package org.appdevforall.customidebuilder
 
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 
 /**
  * Tooltips for Custom IDE Builder. The category is `plugin_` plus the plugin ID, exactly, and
