@@ -14,7 +14,7 @@ Everything with logic is in `org.appdevforall.customidebuilder.core` and imports
 scripts/build-plugins.sh Custom-IDE-Builder   # from the repository root: the .cgp, build/plugin/custom-ide-builder.cgp
 ```
 
-Needs a Code on the Go that includes ADFA-7313, which no release has yet; the build is refused on one without it (see [Contact details](#contact-details)). The manifest declares `plugin.min_ide_version` 26.48 and `plugin.max_ide_version` 99 until ADFA-7313 ships.
+Needs a Code on the Go that includes ADFA-7313, which no release has yet; the build is refused on one without it (see [Contact details](#contact-details)). The manifest declares `plugin.min_ide_version` 26.51 and `plugin.max_ide_version` 99 until ADFA-7313 ships.
 
 | File | Does |
 |---|---|
@@ -131,7 +131,7 @@ A Code on the Go without `about_website_url` keeps App Dev For All's details whe
 `HostSupport` refuses the build before any work, naming the missing capability and the installed version, not a
 version to install: until ADFA-7313 ships, no release is known to have it.
 That constant must equal `plugin.min_ide_version` in the manifest; `HostSupportTest` compares them. The manifest
-stays at 26.48 until ADFA-7313 ships in a release; raise both then.
+stays at 26.51 until ADFA-7313 ships in a release; raise both then.
 
 ## Resource editing dependency
 

@@ -1,0 +1,22 @@
+{
+  "summary": "Adds a project with the full source of phyphox, the physics experiments app, that builds offline.",
+  "description": "Installs the complete source of phyphox 1.3.0, the app that turns a phone's sensors into physics experiments, as a project on the New Project screen. Its toolchain versions match Code on the Go, its built-in experiments and web interface are included, and the libraries Code on the Go does not bundle ship with the project, so it builds without a network connection. Use it as a source of ideas or code for sensor, camera, Bluetooth and audio apps. Needs the NDK-Installer plugin. Phyphox is made by RWTH Aachen University, which does not endorse this template.",
+  "tags": [
+    "physics",
+    "sensors",
+    "ndk",
+    "offline",
+    "templates"
+  ],
+  "origin": "appdevforall",
+  "license": "GPL-3.0-only",
+  "author": {
+    "name": "James Turner",
+    "url": ""
+  },
+  "template": {
+    "id": "org.appdevforall.codeonthego.phyphox",
+    "version": "1.0.0",
+    "minAppVersion": "26.51"
+  }
+}

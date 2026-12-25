@@ -3,10 +3,10 @@ package dev.omar.plugin.iconsrepo.data.importer;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.itsaky.androidide.plugins.extensions.IModule;
-import com.itsaky.androidide.plugins.extensions.IProject;
-import com.itsaky.androidide.plugins.extensions.ModuleType;
-import com.itsaky.androidide.plugins.extensions.SourceSet;
+import org.appdevforall.codeonthego.plugins.extensions.IModule;
+import org.appdevforall.codeonthego.plugins.extensions.IProject;
+import org.appdevforall.codeonthego.plugins.extensions.ModuleType;
+import org.appdevforall.codeonthego.plugins.extensions.SourceSet;
 
 import java.io.BufferedReader;
 import java.io.File;

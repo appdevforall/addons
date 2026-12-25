@@ -10,7 +10,7 @@ import java.util.zip.ZipFile
  */
 object HostSupport {
     /** Must equal `plugin.min_ide_version` in src/main/AndroidManifest.xml; HostSupportTest compares the two. */
-    const val MIN_IDE_VERSION = "26.48"
+    const val MIN_IDE_VERSION = "26.51"
 
     const val CONTACT_MARKER = "about_website_url"
 

@@ -1,7 +1,7 @@
 package org.appdevforall.customidebuilder
 
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 import org.appdevforall.customidebuilder.core.ContactField
 import org.appdevforall.customidebuilder.core.HostSupport
 

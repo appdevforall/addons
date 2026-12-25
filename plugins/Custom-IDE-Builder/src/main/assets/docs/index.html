@@ -91,7 +91,7 @@
     <li>The contact details are written into the copy's text resources for every language it carries; a blank field
       is written as empty text, which the copy reads as "hide this". A link must be a full <code>https://</code>
       address with a host name and no spaces, and an email address a plain <code>name@example.org</code>. This needs
-      a Code on the Go that includes ADFA-7313; the plugin's minimum version is Code on the Go 26.48. The builder
+      a Code on the Go that includes ADFA-7313; the plugin's minimum version is Code on the Go 26.51. The builder
       looks for ADFA-7313's contact strings in the installed app before anything else and refuses to build on a Code
       on the Go without them, naming the version installed.</li>
     <li>The name is refused if it is empty, over 50 characters, or close to <i>Code on the Go</i> or its short
@@ -191,7 +191,7 @@
       builder cannot tell its plugin ID.</li>
     <li><b>The copy shows no App Dev For All contact details.</b> Each one is replaced by yours or hidden. Your
       contact details are not secret, so they are remembered; passwords never are.</li>
-    <li><b>It needs a Code on the Go that includes ADFA-7313</b> (the plugin's minimum version is 26.48). An older Code on the Go keeps App Dev For All's
+    <li><b>It needs a Code on the Go that includes ADFA-7313</b> (the plugin's minimum version is 26.51). An older Code on the Go keeps App Dev For All's
       details where the builder cannot change them, so the build is refused with a message saying so and naming
       the version installed.</li>
     <li><b>Some text keeps the original name on purpose:</b> the credit line added to Git commits, the link to

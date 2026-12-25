@@ -12,8 +12,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.itsaky.androidide.plugins.extensions.IProject;
-import com.itsaky.androidide.plugins.services.IdeProjectService;
+import org.appdevforall.codeonthego.plugins.extensions.IProject;
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService;
 
 import dev.omar.plugin.iconsrepo.help.IconsRepositoryHelp;
 import dev.omar.plugin.iconsrepo.Main;

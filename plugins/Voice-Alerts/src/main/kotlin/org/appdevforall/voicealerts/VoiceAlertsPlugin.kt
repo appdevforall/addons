@@ -3,10 +3,10 @@ package org.appdevforall.voicealerts
 import android.media.AudioAttributes
 import android.media.SoundPool
 import androidx.annotation.RawRes
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.BuildStatusListener
-import com.itsaky.androidide.plugins.services.IdeBuildService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.services.BuildStatusListener
+import org.appdevforall.codeonthego.plugins.services.IdeBuildService
 
 class VoiceAlertsPlugin : IPlugin, BuildStatusListener {
 

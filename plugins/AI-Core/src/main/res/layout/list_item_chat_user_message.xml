@@ -6,7 +6,7 @@
   only when they do not fit there (see UserMessageRow).
   Framework attributes only: a library's app: attributes are silently dropped in plugin layouts.
 -->
-<com.itsaky.androidide.plugins.aicore.views.UserMessageRow xmlns:android="http://schemas.android.com/apk/res/android"
+<org.appdevforall.codeonthego.plugins.aicore.views.UserMessageRow xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:paddingStart="12dp"
@@ -14,7 +14,7 @@
     android:paddingTop="8dp"
     android:paddingBottom="@dimen/chat_user_message_spacing_bottom">
 
-    <com.itsaky.androidide.plugins.aicore.views.MaxWidthLinearLayout
+    <org.appdevforall.codeonthego.plugins.aicore.views.MaxWidthLinearLayout
         android:id="@+id/user_bubble"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -42,11 +42,11 @@
             android:tint="@color/plugin_on_surface_variant"
             android:visibility="gone" />
 
-    </com.itsaky.androidide.plugins.aicore.views.MaxWidthLinearLayout>
+    </org.appdevforall.codeonthego.plugins.aicore.views.MaxWidthLinearLayout>
 
     <include
         layout="@layout/view_chat_message_actions"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content" />
 
-</com.itsaky.androidide.plugins.aicore.views.UserMessageRow>
+</org.appdevforall.codeonthego.plugins.aicore.views.UserMessageRow>

@@ -8,7 +8,7 @@ import android.os.Looper;
 import androidx.annotation.NonNull;
 import androidx.annotation.WorkerThread;
 
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper;
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
