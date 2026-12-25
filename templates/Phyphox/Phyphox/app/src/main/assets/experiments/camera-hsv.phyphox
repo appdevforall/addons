@@ -1,0 +1,446 @@
+<phyphox locale="en" version="1.21">
+  <title>Color (Hue Saturation Value)</title>
+  <category>Camera</category>
+  <description>Determine the color using the hue saturation value (HSV) color model.
+
+The pixels within the selected area are individually transformed to hue, saturation and value and then averaged. In case of hue, a cyclic average is used.
+
+Note that white balance will impact the result. While your phone's automatic white balance will do a sufficient job in most situations, you may want to set it to a fixed white reference to determine subtle differences.
+</description>
+  <icon format="base64">
+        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
+    </icon>
+  <translations>
+    <translation locale="cs">
+      <string original="Preview">Náhled</string>
+      <string original="Average rate">Průměrné tempo</string>
+      <title>Barva (odstín, sytost, jas)</title>
+      <category>Kamera</category>
+      <description>Urči barvu pomocí barevného modelu HSV (odstín, sytost, hodnota).
+
+Jednotlivé pixely ve vybrané oblasti se převedou na odstín, sytost a hodnotu a poté se tyto veličiny zprůměrují. V případě odstínu se používá cyklický průměr.
+
+Pamatuj, že vyvážení bílé ovlivňuje výsledek. Přestože automatické vyvážení bílé tvého telefonu ve většině situací postačí, pro určení jemných rozdílů může být vhodné nastavit je podle pevné bílé reference.
+</description>
+      <string original="Hue">Odstín</string>
+      <string original="Saturation">Sytost</string>
+      <string original="Value">Jas</string>
+      <string original="Saturation and Value">Sytost a jas</string>
+      <string original="sat., val.">syt., jas</string>
+      <string original="Frame rate">Snímková frekvence</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Klepnutím na náhled a tažením změň oblast obrazu, která se používá k jeho vyhodnocení. Můžeš také zvolit různá nastavení kamery a upravit tak obraz v této oblasti. Podexponované oblasti jsou označeny modře, přeexponované oblasti červeně.</string>
+    </translation>
+    <translation locale="de">
+      <string original="Preview">Vorschau</string>
+      <string original="Average rate">Mittlere Rate</string>
+      <title>Farbe (Farbwert Sättigung Hellwert / HSV)</title>
+      <category>Kamera</category>
+      <description>Bestimme die Farbe im HSV-Farbmodell (Farbwert, Sättigung und Hellwert).
+
+Die Pixel innerhalb des gewählten Bereichs werden einzeln in HSV-Werte umgerechnet und dann gemittelt. Im Falle des Farbwerts wird ein zyklischer Mittelwert gebildet.
+
+Beachte, dass der Weißabgleich das Ergebnis beeinflusst. Auch wenn der automatische Weißabgleich in den meisten Situationen gute Ergebnisse liefern sollte, solltest du zum Messen sehr kleiner Unterschiede einen festen Weißabgleich setzen.
+</description>
+      <string original="Hue">Farbwert</string>
+      <string original="Saturation">Sättigung</string>
+      <string original="Value">Hellwert</string>
+      <string original="Saturation and Value">Sättigung und Hellwert</string>
+      <string original="sat., val.">S, V</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Tippe auf die Vorschau und ziehe die Kreise um den Bereich des Bilds zu wählen, der bei der Messung berücksichtigt wird. Du kannst auch verschiedene Einstellungen für die Kamera vornehmen. Unterbelichtete Bereiche werden blau markiert, überbelichtete werden rot markiert.</string>
+      <string original="Frame rate">Bildrate</string>
+    </translation>
+    <translation locale="el">
+      <string original="Preview">Προεπισκόπηση</string>
+      <string original="Average rate">Μέσος ρυθμός</string>
+      <title>Χρώμα (Απόχρωση, Kορεσμός, Τιμή)</title>
+      <category>Κάμερα</category>
+      <description>Προσδιορίστε το χρώμα χρησιμοποιώντας το χρωματικό μοντέλο απόχρωσης κορεσμού (HSV).
+
+Σε κάθε εικονοστοιχείο της επιλεγμένης περιοχής υπολογίζεται η απόχρωση, ο κορεσμός και η τιμή και στη συνέχεια υπολογίζεται ο μέσος όρος. Στην περίπτωση της απόχρωσης, χρησιμοποιείται κυκλικός μέσος όρος.
+
+Σημειώστε ότι η ισορροπία λευκού επηρεάζει το αποτέλεσμα. Ενώ η αυτόματη ισορροπία λευκού του τηλεφώνου σας λειτουργεί ικανοποιητικά στις περισσότερες περιπτώσεις, ίσως χρειαστεί να την ρυθμίσετε σε μια σταθερή τιμή αναφοράς για να προσδιορίσετε λεπτές διαφορές.
+</description>
+      <string original="Hue">Απόχρωση</string>
+      <string original="Saturation">Κορεσμός (S)</string>
+      <string original="Value">Τιμή (V)</string>
+      <string original="Saturation and Value">Κορεσμός και Τιμή</string>
+      <string original="sat., val.">S, V</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Στην προεπισκόπηση, σύρετε για να αλλάξετε την περιοχή που λαμβάνεται υπόψη για την αξιολόγηση της εικόνας. Μπορείτε επίσης να επιλέξετε διαφορετική ρύθμιση της κάμερας για τη ρύθμιση της εικόνας εντός της περιοχής. Οι υποεκτεθειμένες περιοχές επισημαίνονται με μπλε χρώμα, ενώ οι υπερεκτεθειμένες περιοχές επισημαίνονται με κόκκινο χρώμα.</string>
+      <string original="Frame rate">Ρυθμός ανανέωσης</string>
+    </translation>
+    <translation locale="es">
+      <string original="Average rate">Tasa promedio</string>
+    </translation>
+    <translation locale="fr">
+      <string original="Average rate">Fréquence moyenne</string>
+      <category>Caméra</category>
+      <title>Couleur (Teinte, Saturation, Valeur)</title>
+      <description>Détermine la couleur dans le système de couleur teinte-saturation-valeur (HSV).
+
+Les pixels de la zone sélectionnée sont convertis individuellement en teinte, saturation et luminosité, puis leur moyenne est calculée. Pour la teinte (hue), on utilise une moyenne cyclique (passage de 360° à 0°).
+
+La balance des blancs aura une incidence sur le résultat. Bien que la balance des blancs automatique de votre téléphone soit suffisante dans la plupart des situations, vous pouvez la régler sur une référence blanche fixe afin de détecter des petites variations.
+</description>
+      <string original="Hue">Teinte (hue)</string>
+      <string original="Value">Valeur</string>
+      <string original="Saturation and Value">Saturation et Valeur</string>
+      <string original="Preview">Aperçu</string>
+      <string original="Frame rate">Images par seconde</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Appuyez sur l'aperçu et faites glisser votre doigt pour modifier la zone de l'image utilisée pour la mesure. Vous pouvez également choisir les réglages de la caméra pour ajuster l'image. Les zones sous-exposées sont indiquées en bleu, les zones surexposées sont indiquées en rouge.</string>
+    </translation>
+    <translation locale="hi">
+      <string original="Preview">पूर्वावलोकन</string>
+      <string original="Average rate">औसत दर</string>
+    </translation>
+    <translation locale="it">
+      <string original="Average rate">Frequenza media</string>
+    </translation>
+    <translation locale="ja">
+      <string original="Average rate">平均周波数</string>
+      <title>色（色相・彩度・明度）</title>
+      <category>カメラ</category>
+      <description>色相・彩度・明度（HSV）カラーモデルを使って色を測定します。
+
+選択した領域内の各画素を色相・彩度・明度に変換し、それぞれの平均を求めます。色相には循環平均を使用します。
+
+ホワイトバランスは測定結果に影響することに注意してください。スマートフォンの自動ホワイトバランスは多くの場合十分に機能しますが、微妙な違いを測定するには、白の基準を固定するとよいでしょう。
+</description>
+      <string original="Hue">色相</string>
+      <string original="Saturation">彩度</string>
+      <string original="Value">明度</string>
+      <string original="Saturation and Value">彩度と明度</string>
+      <string original="sat., val.">彩度・明度</string>
+      <string original="Preview">プレビュー</string>
+      <string original="Frame rate">フレームレート</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">プレビューをタップしてドラッグすると、画像の評価に使用する領域を変更できます。また、カメラの設定を変更して、領域内の画像を調整することもできます。露出不足の領域は青、露出過多の領域は赤で表示されます。</string>
+    </translation>
+    <translation locale="ka">
+      <string original="Preview">ნახვა</string>
+      <string original="Average rate">საშუალო სიხშირე</string>
+      <title>ფერი (ტონი, გაჯერებულობა, სიკაშკაშე)</title>
+      <category>კამერა</category>
+      <description>განსაზღვრე ფერი ფერის ტონის, გაჯერებისა და მნიშვნელობის (HSV) ფერის მოდელის გამოყენებით.
+
+შერჩეული არეალის პიქსელები ცალ-ცალკე გარდაიქმნება ფერის ტონად, გაჯერებად და მნიშვნელობად, შემდეგ კი საშუალოვდება. ფერის ტონის შემთხვევაში ციკლური გასაშუალოება გამოიყენება.
+
+გაითვალისწინე, რომ თეთრის ბალანსი შედეგზე გავლენას ახდენს. მიუხედავად იმისა, რომ შენი ტელეფონის თეთრის ავტომატური ბალანსი უმეტეს სიტუაციაში საკმარისად კარგად მუშაობს, მცირე განსხვავებების დასადგენად შეიძლება მისი ფიქსირებულ თეთრ ეტალონზე დაყენება დაგჭირდეს.
+</description>
+      <string original="Hue">ფერის ტონი</string>
+      <string original="Saturation">გაჯერებულობა</string>
+      <string original="Value">სიკაშკაშე</string>
+      <string original="Saturation and Value">გაჯერება და სიკაშკაშე</string>
+      <string original="sat., val.">გაჯერ., სიკაშკ.</string>
+      <string original="Frame rate">კადრების სიხშირე</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">შეეხე წინასწარ ხედს და გადაათრიე, რათა შეცვალო გამოსახულების არეალი, რომელიც გამოსახულების შეფასებისას გაითვალისწინება. ამ არეალში გამოსახულების მოსარგებად კამერის სხვადასხვა პარამეტრის არჩევაც შეგიძლია. არასაკმარისად ექსპონირებული არეალები ლურჯად აღინიშნება, ზედმეტად ექსპონირებული კი — წითლად.</string>
+    </translation>
+    <translation locale="nl">
+      <string original="Average rate">Gemiddelde snelheid</string>
+      <title>Kleur (Kleurtoon Verzadiging Waarde)</title>
+      <category>Camera</category>
+      <description>Bepaal de kleur met het kleurmodel tint, verzadiging en waarde (HSV).
+
+De pixels binnen het geselecteerde gebied worden afzonderlijk omgezet naar tint, verzadiging en waarde, waarna deze waarden worden gemiddeld. Voor de tint wordt een cyclisch gemiddelde gebruikt.
+
+Houd er rekening mee dat de witbalans het resultaat beïnvloedt. Hoewel de automatische witbalans van je telefoon in de meeste situaties voldoende werkt, kun je deze op een vaste witreferentie instellen om subtiele verschillen te bepalen.
+</description>
+      <string original="Hue">Kleurtoon</string>
+      <string original="Saturation">Verzadiging</string>
+      <string original="Value">Helderheid</string>
+      <string original="Saturation and Value">Verzadiging en helderheid</string>
+      <string original="sat., val.">verz., held.</string>
+      <string original="Preview">Voorbeeld</string>
+      <string original="Frame rate">Beeldfrequentie</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Tik op het cameravoorbeeld en sleep om het gebied van de afbeelding dat voor de analyse wordt gebruikt te wijzigen. Je kunt ook verschillende camera-instellingen kiezen om het beeld binnen dit gebied aan te passen. Onderbelichte gebieden worden blauw gemarkeerd, overbelichte gebieden rood.</string>
+    </translation>
+    <translation locale="pl">
+      <string original="Average rate">Średnia szybkość</string>
+      <title>Kolor (model HSV: odcień, nasycenie, jasność)</title>
+      <category>Kamera</category>
+      <description>Określ kolor z wykorzystaniem modelu HSV (odcień, nasycenie, jasność).
+
+Piksele znajdujące się w wybranym obszarze są indywidualnie przekształcane do wartości odcienia (hue), nasycenia (saturation) oraz jasności (value), a następnie uśredniane. W przypadku odcienia stosowane jest uśrednianie cykliczne.
+
+Należy pamiętać, że na wynik wpływa balans bieli. Choć automatyczny balans bieli w większości sytuacji działa wystarczająco dobrze, w celu wykrywania subtelnych różnic warto ustawić stały punkt odniesienia bieli.
+</description>
+      <string original="HSV">HSV (odcień, nasycenie, jasność)</string>
+      <string original="Hue">Odcień</string>
+      <string original="Saturation">Nasycenie</string>
+      <string original="Value">Jasność</string>
+      <string original="Saturation and Value">Nasycenie i jasność</string>
+      <string original="sat., val.">nas., jas.</string>
+      <string original="Preview">Podgląd</string>
+      <string original="Frame rate">Zakres klatek</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Dotknij obrazu podglądu i przeciągnij, aby zmienić obszar obrazu brany pod uwagę przy analizie. Możesz także wybrać różne ustawienia aparatu, aby skonfigurować obraz w obrębie tego obszaru. Obszary niedoświetlone są oznaczone kolorem niebieskim, a obszary prześwietlone — kolorem czerwonym.</string>
+    </translation>
+    <translation locale="pt">
+      <string original="Average rate">Taxa média</string>
+    </translation>
+    <translation locale="ru">
+      <string original="Preview">Предпросмотр</string>
+      <string original="Average rate">Средняя частота</string>
+      <title>Цвет (тон, насыщенность, значение)</title>
+      <category>Камера</category>
+      <description>Определение цвета с помощью цветовой модели «цветовой тон, насыщенность, яркость» (HSV).
+
+Для каждого пикселя в выбранной области отдельно вычисляются цветовой тон, насыщенность и яркость, а затем полученные значения усредняются. Для цветового тона используется циклическое усреднение.
+
+Учти, что баланс белого влияет на результат. Хотя автоматический баланс белого твоего телефона в большинстве ситуаций справляется достаточно хорошо, для определения небольших различий можно настроить его по фиксированному эталону белого.
+</description>
+      <string original="Hue">Цветовой тон</string>
+      <string original="Saturation">Насыщенность</string>
+      <string original="Value">Значение</string>
+      <string original="Saturation and Value">Насыщенность и значение</string>
+      <string original="sat., val.">нас., знач.</string>
+      <string original="Frame rate">Частота кадров</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Коснитесь изображения предпросмотра и перетащите, чтобы изменить область кадра, учитываемую при анализе изображения. Вы также можете выбрать другие настройки камеры, чтобы подготовить изображение в этой области. Недоэкспонированные участки отмечаются синим, переэкспонированные — красным.</string>
+    </translation>
+    <translation locale="sr">
+      <string original="Average rate">Prosečna stopa</string>
+      <title>Boja (nijansa, zasićenost, svetlina)</title>
+      <category>Kamera</category>
+      <description>Odredi boju pomoću modela boja koji koristi nijansu, zasićenost i vrednost (HSV).
+
+Za svaki piksel unutar izabrane oblasti pojedinačno se izračunavaju nijansa, zasićenost i vrednost, a zatim se izračunava njihov prosek. Za nijansu se koristi ciklični prosek.
+
+Imaj u vidu da balans bele boje utiče na rezultat. Iako će automatski balans bele boje na tvom telefonu u većini situacija dati zadovoljavajuće rezultate, za određivanje suptilnih razlika možeš da ga podesiš prema fiksnoj referenci bele boje.
+</description>
+      <string original="Hue">Nijansa</string>
+      <string original="Saturation">Zasićenost</string>
+      <string original="Value">Svetlina</string>
+      <string original="Saturation and Value">Zasićenost i svetlina</string>
+      <string original="sat., val.">zas., svet.</string>
+      <string original="Preview">Pregled</string>
+      <string original="Frame rate">Frekvencija kadrova</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Dodirni pregled i prevuci da promeniš oblast slike koja se uzima u obzir pri analizi slike. Možeš i da izabereš različita podešavanja kamere kako bi podesio sliku unutar te oblasti. Nedovoljno eksponirane oblasti označene su plavom, a previše eksponirane crvenom bojom.</string>
+    </translation>
+    <translation locale="sr_Latn">
+      <string original="Average rate">Prosečna stopa</string>
+    </translation>
+    <translation locale="tr">
+      <string original="Average rate">Ortalama oran</string>
+      <title>Renk (Renk Tonu, Doygunluk, Parlaklık)</title>
+      <category>Kamera</category>
+      <description>Renk tonu, doygunluk ve değer (HSV) renk modelini kullanarak rengi belirle.
+
+Seçilen alandaki pikseller ayrı ayrı renk tonu, doygunluk ve değer bileşenlerine dönüştürülür ve ardından ortalamaları alınır. Renk tonu için döngüsel ortalama kullanılır.
+
+Beyaz dengesinin sonucu etkileyeceğini unutma. Telefonunun otomatik beyaz dengesi çoğu durumda yeterli olsa da küçük farkları belirlemek için beyaz dengesini sabit bir beyaz referansa göre ayarlamak isteyebilirsin.
+</description>
+      <string original="Hue">Renk tonu</string>
+      <string original="Saturation">Doygunluk</string>
+      <string original="Value">Parlaklık</string>
+      <string original="Saturation and Value">Doygunluk ve Parlaklık</string>
+      <string original="sat., val.">doy., parl.</string>
+      <string original="Preview">Önizleme</string>
+      <string original="Frame rate">Kare hızı</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Görüntüyü değerlendirmek için dikkate alınan alanı değiştirmek üzere önizlemeye dokun ve sürükle. Alan içindeki görüntüyü ayarlamak için farklı kamera ayarları da seçebilirsin. Yetersiz pozlanmış alanlar mavi, aşırı pozlanmış alanlar kırmızı ile işaretlenir.</string>
+    </translation>
+    <translation locale="vi">
+      <string original="Preview">Xem trước</string>
+      <string original="Average rate">Tần số trung bình</string>
+      <string original="Frame rate">Tốc độ khung hình</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Chạm vào hình ảnh xem trước và kéo để thay đổi vùng ảnh được sử dụng trong quá trình phân tích. Bạn cũng có thể chọn các thiết lập camera khác nhau để điều chỉnh hình ảnh trong vùng đã chọn. Các vùng thiếu sáng được đánh dấu màu xanh lam, các vùng thừa sáng được đánh dấu màu đỏ.</string>
+    </translation>
+    <translation locale="zh_Hans">
+      <string original="Average rate">平均频率</string>
+      <category>相机</category>
+      <title>颜色（HSV）</title>
+      <description>使用色相-饱和度-明度 (HSV) 颜色模型确定颜色。
+
+选定区域内的像素会分别转换为色相、饱和度和明度，然后取平均值。对于色相，采用循环平均法。
+
+请注意：白平衡会影响结果。虽然手机的自动白平衡在大多数情况下都能正常工作，但您可能需要将其设置为固定白平衡，以便分辨细微差别。
+</description>
+      <string original="Hue">色调</string>
+      <string original="Saturation">饱和度</string>
+      <string original="Value">明度值</string>
+      <string original="Saturation and Value">饱和度和明度</string>
+      <string original="sat., val.">饱和度, 明度</string>
+      <string original="Preview">预览</string>
+      <string original="Frame rate">帧率</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">点击预览画面并拖动，即可更改用于评估图像的区域。您还可以选择不同的相机设置来调整该区域内的图像。曝光不足的区域会以蓝色表示，曝光过度的区域则以红色表示。</string>
+    </translation>
+    <translation locale="zh_Hant"/>
+    <translation locale="ta">
+      <title>நிறம் (சாயல் செறிவு மதிப்பு)</title>
+      <category>ஒளிப்படவி</category>
+      <description>சாயல் செறிவு மதிப்பு (HSV) வண்ண மாதிரியைப் பயன்படுத்தி நிறத்தைத் தீர்மானிக்கவும்.
+
+தேர்ந்தெடுக்கப்பட்ட பகுதிக்குள் உள்ள புள்ளியின் தனித்தனியாக சாயல், செறிவு மற்றும் மதிப்பு என மாற்றப்பட்டு பின்னர் சராசரியாக மாற்றப்படுகின்றன. சாயல் விஷயத்தில், ஒரு சுழற்சி சராசரி பயன்படுத்தப்படுகிறது.
+
+வெள்ளை சமநிலை (White Balance) முடிவை பாதிக்கும் என்பதை நினைவில் கொள்க. உங்கள் தொலைபேசியின் தானியங்கி வெள்ளை சமநிலை பெரும்பாலான சூழ்நிலைகளில் போதுமான வேலையைச் செய்யும் என்றாலும், நுட்பமான வேறுபாடுகளைத் தீர்மானிக்க அதை ஒரு நிலையான வெள்ளை குறிப்புக்கு அமைக்க நீங்கள் விரும்பலாம்.
+</description>
+      <string original="Hue">சாயல்</string>
+      <string original="Saturation">செறிவு</string>
+      <string original="Value">அளவு</string>
+      <string original="Saturation and Value">செறிவு மற்றும் அளவு</string>
+      <string original="sat., val.">செறி., அளவு.</string>
+      <string original="Preview">வெள்ளோட்டம்</string>
+      <string original="Frame rate">காட்சி வீதம்</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">படத்தை மதிப்பிடுவதற்கு கணக்கில் எடுத்துக்கொள்ளப்படும் படத்தின் பகுதியை மாற்ற, முன்னோட்டத்தைத் தட்டி நகர்த்தவும். அந்தப் பகுதிக்குள் படத்தை அமைக்க நீங்கள் வெவ்வேறு ஒளிப்படவி அமைப்புகளையும் தேர்வு செய்யலாம். குறைவாக வெளிப்படும் பகுதிகள் நீல நிறத்திலும், அதிகமாக வெளிப்படும் பகுதிகள் சிவப்பு நிறத்திலும் குறிக்கப்பட்டுள்ளன.</string>
+    </translation>
+    <translation locale="bn"/>
+    <translation locale="gu">
+      <title>રંગ (હ્યુ સેચ્યુરેશન મૂલ્ય)</title>
+      <category>કેમેરા</category>
+      <description>હ્યુ સેચ્યુરેશન મુલ્ય (HSV) કલર મોડેલનો ઉપયોગ કરીને રંગ શોધો.
+
+પસંદ કરેલા વિસ્તારમાં પિક્સેલ્સને વિવિધ રંગછટા (હ્યુ), સંતૃપ્તિ (સેચ્યુરેશન) અને મૂલ્યોમાં રૂપાંતરિત કરવામાં આવે છે, અને પછી સરેરાશ કરવામાં આવે છે. હ્યુના કિસ્સામાં, ચક્રીય સરેરાશનો ઉપયોગ થાય છે.
+
+નોંધ કરો કે વ્હાઈટ બેલેન્સ પરિણામોને અસર કરશે. જ્યારે તમારા ફોનનું ઓટોમેટિક વ્હાઈટ બેલેન્સ મોટાભાગની પરિસ્થિતિઓમાં સારું કામ કરશે, તો તમે નાના તફાવતોને ધ્યાનમાં લેવા માટે તેને નિશ્ચિત વ્હાઈટ રેફરન્સ પર સેટ કરી શકો છો.
+</description>
+      <string original="Hue">હ્યુ</string>
+      <string original="Saturation">સેચ્યુરેશન</string>
+      <string original="Value">મુલ્ય</string>
+      <string original="Saturation and Value">સેચ્યુરેશન અને મુલ્ય</string>
+      <string original="sat., val.">સેચ., મુલ્ય</string>
+      <string original="Preview">પૂર્વાવલોકન</string>
+      <string original="Frame rate">ફ્રેમ રેટ</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">છબીનું મૂલ્યાંકન કરવા માટે ધ્યાનમાં લેવામાં આવેલ છબીના ક્ષેત્રફળને બદલવા માટે પૂર્વાવલોકન પર ટેપ કરો અને ડ્રેગ કરો. તમે વિસ્તારની અંદર છબીને એડજસ્ટ કરવા માટે વિવિધ કેમેરા સેટિંગ્સ પણ પસંદ કરી શકો છો. અન્ડરએક્સપોઝ્ડ વિસ્તારો વાદળી રંગમાં ચિહ્નિત થયેલ છે, ઓવરએક્સપોઝ્ડ વિસ્તારો લાલ રંગમાં ચિહ્નિત થયેલ છે.</string>
+    </translation>
+    <translation locale="kn"/>
+    <translation locale="or"/>
+    <translation locale="ko">
+      <title>색상 (HSV 모델)</title>
+      <category>카메라</category>
+      <description>색상·채도·명도(HSV) 색상 모델을 사용하여 색상을 측정합니다.
+
+선택한 영역 내부의 픽셀들을 각각 색상(Hue), 채도(Saturation), 명도(Value)로 변환한 후 평균을 계산합니다. 색상(Hue)의 경우 순환 평균 방식을 사용합니다.
+
+화이트 밸런스가 결과에 영향을 미칩니다. 휴대폰의 자동 화이트 밸런스는 대부분의 상황에서 충분히 잘 작동하지만, 미세한 차이를 구분하려면 고정된 화이트 레퍼런스로 설정하는 것이 좋습니다.
+</description>
+      <string original="Hue">색상</string>
+      <string original="Saturation">채도(Saturation)</string>
+      <string original="Value">명도(Value)</string>
+      <string original="Saturation and Value">채도 및 명도</string>
+      <string original="sat., val.">채도, 명도.</string>
+      <string original="Preview">미리보기</string>
+      <string original="Frame rate">프레임 속도</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">미리보기를 탭하고 드래그하여 이미지 분석에 반영될 영역을 변경하세요. 영역 내 이미지를 설정하기 위해 다른 카메라 설정을 선택할 수도 있습니다. 노출 부족 영역은 파란색, 노출 과다 영역은 빨간색으로 표시됩니다.</string>
+    </translation>
+    <translation locale="az">
+      <title>Rəng (Rəngin çaları, Doyma, Parlaqlıq)</title>
+      <category>Kamera</category>
+      <description>Rəngi rəng çaları, doyma və parlaqlıq (HSV) rəng modelindən istifadə edərək müəyyən edin.
+
+Seçilmiş sahədəki hər bir piksel ayrıca rəng çaları, doyma və parlaqlıq qiymətlərinə çevrilir, sonra isə onların orta qiyməti hesablanır. Rəng çaları üçün dövri ortalamadan istifadə olunur.
+
+Nəzərə alın ki, ağ balansı nəticəyə təsir edir. Telefonunuzun avtomatik ağ balansı əksər hallarda kifayət qədər yaxşı nəticə versə də, kiçik rəng fərqlərini müəyyən etmək üçün ağ balansını sabit ağ etalonuna uyğun təyin etmək daha məqsədəuyğun ola bilər.
+</description>
+      <string original="Hue">Rəng çaları</string>
+      <string original="Saturation">Doyma</string>
+      <string original="Value">Parlaqlıq</string>
+      <string original="Saturation and Value">Doyma və Parlaqlıq</string>
+      <string original="sat., val.">doy., parl.</string>
+      <string original="Preview">Önizləmə</string>
+      <string original="Frame rate">Kadr tezliyi</string>
+      <string original="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red.">Önizləmə şəklinə toxunub sürüşdürərək görüntünün qiymətləndirilməsi zamanı nəzərə alınacaq sahəni dəyişə bilərsiniz. Həmçinin seçilmiş sahədə görüntünü tənzimləmək üçün müxtəlif kamera parametrlərini seçə bilərsiniz. Az ekspozisiyalı sahələr mavi, həddindən artıq ekspozisiyalı sahələr isə qırmızı rənglə işarələnir.</string>
+    </translation>
+  </translations>
+  <data-containers>
+    <container size="0">h</container>
+    <container size="0">s</container>
+    <container size="0">v</container>
+    <container size="0">t</container>
+    <container size="0">shutterSpeed</container>
+    <container size="0">iso</container>
+    <container size="0">aperture</container>
+    <container size="0">exposure</container>
+    <container size="5">lastTimes</container>
+    <container size="0">lastPeriods</container>
+    <container size="1">framePeriod</container>
+    <container size="1">frameRate</container>
+  </data-containers>
+  <input>
+    <camera auto_exposure="true" feature="photometric" x1="0.4" x2="0.6" y1="0.4" y2="0.6">
+      <output component="hue">h</output>
+      <output component="saturation">s</output>
+      <output component="value">v</output>
+      <output component="t">t</output>
+      <output component="shutterSpeed">shutterSpeed</output>
+      <output component="iso">iso</output>
+      <output component="aperture">aperture</output>
+    </camera>
+  </input>
+  <views>
+    <view label="HSV">
+      <value label="Hue" size="1" unit="@degree" color="orange">
+        <input>h</input>
+      </value>
+      <value label="Saturation" size="1" color="green">
+        <input>s</input>
+      </value>
+      <value label="Value" size="1" color="white">
+        <input>v</input>
+      </value>
+      <stack>
+        <image src="hue_bar.png"/>
+        <geometry aspectRatio="5" left="0.05" top="0.18" right="0.95" bottom="0.45" lineColor="808080" lineWidth="0.002"/>
+        <scale aspectRatio="5" min="0" max="360" size="0.8" ticStep="60" startX="0.05" startY="0.45" endX="0.95" endY="0.45" lineWidth="0" ticLength="0.012" minorTics="1" minorTicLength="0.006" valueDistance="0.04"/>
+        <transform visibility="t">
+          <input as="translateX" min="0" max="360" mapMin="0" mapMax="0.9">h</input>
+          <geometry shape="line" aspectRatio="5" startX="0.05" startY="0.12" endX="0.05" endY="0.51" lineColor="202020" lineWidth="0.009"/>
+        </transform>
+        <transform visibility="t">
+          <input as="translateX" min="0" max="360" mapMin="0" mapMax="0.9">h</input>
+          <geometry shape="line" aspectRatio="5" startX="0.05" startY="0.12" endX="0.05" endY="0.51" lineColor="ffffff" lineWidth="0.004"/>
+        </transform>
+        <transform visibility="t">
+          <input as="translateX" min="0" max="360" mapMin="0" mapMax="0.9">h</input>
+          <geometry shape="circle" aspectRatio="5" centerX="0.05" centerY="0.09" radius="0.012" color="ffffff" lineColor="202020" lineWidth="0.003"/>
+        </transform>
+      </stack>
+      <grid maxWidth="1" maxWidthUnit="screen">
+        <graph label="Hue" labelX="[[quantity_short_time]]" labelY="Hue" partialUpdate="true" unitX="@second" unitY="@degree">
+          <input axis="x" lineWidth="2" color="orange">t</input>
+          <input axis="y">h</input>
+        </graph>
+        <graph label="Saturation and Value" labelX="[[quantity_short_time]]" labelY="sat., val." partialUpdate="true" unitX="@second">
+          <input axis="x" lineWidth="2" color="green">t</input>
+          <input axis="y">s</input>
+          <input axis="x" lineWidth="2" color="white">t</input>
+          <input axis="y">v</input>
+        </graph>
+      </grid>
+      <separator height="1"/>
+      <separator color="white"/>
+      <separator height="1"/>
+      <camera-gui label="Preview" exposure_adjustment_level="3" markOverexposure="ff0000" markUnderexposure="0000ff"/>
+      <separator height="1"/>
+      <value label="Frame rate" unit="@hertz" precision="1">
+        <input>frameRate</input>
+      </value>
+      <info label="Tap onto the preview and drag to change the area of the image that is taken into account to evaluate the image. You can also choose different camera settings to set up the image within the area. Underexposed areas are marked blue, overexposed areas are marked red."/>
+    </view>
+  </views>
+  <analysis>
+    <append>
+      <input keep="true">t</input>
+      <output>lastTimes</output>
+    </append>
+    <differentiate>
+      <input keep="true">lastTimes</input>
+      <output>lastPeriods</output>
+    </differentiate>
+    <average>
+      <input>lastPeriods</input>
+      <output>framePeriod</output>
+    </average>
+    <divide>
+      <input type="value">1</input>
+      <input keep="true">framePeriod</input>
+      <output>frameRate</output>
+    </divide>
+  </analysis>
+  <export>
+    <set name="Data">
+      <data name="t">t</data>
+      <data name="hue (°)">h</data>
+      <data name="saturation">s</data>
+      <data name="value">v</data>
+      <data name="Shutter Speed (s)">shutterSpeed</data>
+      <data name="Aperture (f/N)">aperture</data>
+      <data name="ISO">iso</data>
+    </set>
+  </export>
+</phyphox>

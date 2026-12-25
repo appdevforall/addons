@@ -1,0 +1,107 @@
+package de.rwth_aachen.phyphox.NetworkConnection.Mqtt;
+
+import android.content.Context;
+import android.os.Handler;
+import android.util.Log;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import javax.net.ssl.SSLSocketFactory;
+
+import de.rwth_aachen.phyphox.NetworkConnection.NetworkService;
+import de.rwth_aachen.phyphox.helper.Helper;
+
+/**
+ * Base class for the MQTT network services, driving {@link MqttClient}. Subclasses only choose the
+ * payload format (JSON/CSV) and whether TLS and authentication are used. persistence="true" means
+ * QoS 1 while connected (no offline buffering); plain publishes use QoS 0.
+ */
+public abstract class MqttService extends NetworkService.Service {
+    private final List<byte[]> data = new ArrayList<>();
+    String receiveTopic = "";
+    String clientID;
+    String address; // scheme-normalised, used as the salt for the per-broker metadata id
+    Context context;
+
+    // set by the subclasses before connect()
+    String username = null;
+    String password = null;
+    boolean tls = false;
+    String certificateFileName = null; // resource name of a custom CA (see the certificate attribute); null = system trust store
+    String resourceFolder = null; // the experiment's resource folder, where the certificate lives
+    int qos = 0;
+
+    SSLSocketFactory sslSocketFactory = null;
+    MqttClient client = null;
+
+    public void connect(String address) {
+        if (tls) {
+            try {
+                sslSocketFactory = MqttHelper.buildSslSocketFactory(context, resourceFolder, certificateFileName);
+            } catch (Exception e) {
+                Log.e("MQTT", "TLS: " + e.getMessage());
+                toast("MQTT: " + e.getMessage());
+                return; // do not connect with a different trust model than the experiment intended
+            }
+        }
+        // scheme-normalised address feeds the metadata id; host and port are parsed out separately
+        if (address.contains("://"))
+            this.address = address;
+        else
+            this.address = "tcp://" + address;
+
+        Helper.HostPort hostPort = Helper.splitHostPort(address, tls ? 8883 : 1883);
+        client = new MqttClient(hostPort.host, hostPort.port, clientID, username, password, true, 60, sslSocketFactory,
+                tls && certificateFileName == null, receiveTopic, new MqttClient.Listener() {
+            @Override
+            public void onMessage(String topic, byte[] payload) {
+                synchronized (data) {
+                    data.add(payload);
+                }
+            }
+
+            @Override
+            public void onConnected() {
+                toast("MQTT: Connected");
+            }
+
+            @Override
+            public void onConnectionLost(String reason) {
+                Log.e("MQTT", "Connection lost: " + reason);
+                toast("MQTT: " + reason);
+            }
+        });
+        client.connect();
+    }
+
+    public void disconnect() {
+        if (client != null)
+            client.disconnect();
+        client = null;
+    }
+
+    public byte[][] getResults() {
+        synchronized (data) {
+            byte[][] ret = data.toArray(new byte[data.size()][]);
+            data.clear();
+            return ret;
+        }
+    }
+
+    public boolean isConnected() {
+        return client != null && client.isConnected();
+    }
+
+    public boolean isSubscribed() {
+        return client != null && client.isSubscribed();
+    }
+
+    private void toast(final String message) {
+        if (context == null)
+            return;
+        new Handler(context.getMainLooper()).post(() ->
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show());
+    }
+}

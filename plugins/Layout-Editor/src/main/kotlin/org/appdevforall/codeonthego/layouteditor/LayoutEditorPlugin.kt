@@ -3,19 +3,19 @@ package org.appdevforall.codeonthego.layouteditor
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.PluginTooltipButton
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.ShowAsAction
-import com.itsaky.androidide.plugins.extensions.ToolbarAction
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.BuildStatusListener
-import com.itsaky.androidide.plugins.services.IdeBuildService
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.ShowAsAction
+import org.appdevforall.codeonthego.plugins.extensions.ToolbarAction
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.BuildStatusListener
+import org.appdevforall.codeonthego.plugins.services.IdeBuildService
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import org.appdevforall.codeonthego.layouteditor.editor.convert.ConvertImportedXml
 import org.appdevforall.codeonthego.layouteditor.tools.ValidationResult
 import org.appdevforall.codeonthego.layouteditor.tools.XmlLayoutParser
@@ -115,10 +115,16 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
             return
         }
 
+        val resDir = resolveResDirectory(file)
+        if (resDir == null) {
+            context.logger.warn("Layout Editor could not resolve res directory for ${file.absolutePath}")
+            return
+        }
+
         editorService.saveCurrentFile()
 
         LayoutEditorState.set(
-            filePath = file.absolutePath.substringBefore("layout"),
+            filePath = resDir.absolutePath,
             layoutFileName = file.name.substringBefore("."),
         )
         uiService.openPluginScreen(PLUGIN_ID, LayoutEditorFragment::class.java.name, "Layout Editor")
@@ -176,8 +182,10 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
             tag = LayoutEditorDocs.TAG_HELP,
             summary = "<b>Help</b><br>Open the Layout Editor documentation.",
             detail = "Everything in the editor is documented — long-press any control, palette item, or " +
-                "attribute for its tooltip. Tap <i>Learn more</i> for the IDE's plugin documentation.",
-            buttons = docButtons(),
+                "attribute for its tooltip. Tap <i>Learn more</i> for the Layout Editor guide.",
+            buttons = listOf(
+                PluginTooltipButton(description = "Learn more", uri = "i/layout-editor.html", order = 0, directPath = true),
+            ),
         ),
         PluginTooltipEntry(
             tag = LayoutEditorDocs.TAG_VIEW_TYPE,
@@ -270,5 +278,8 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
     companion object {
         const val PLUGIN_ID = "org.appdevforall.codeonthego.layouteditor"
         private const val PREVIEW_LAYOUT_ORDER = 7
+
+        internal fun resolveResDirectory(layoutFile: File): File? =
+            layoutFile.absoluteFile.parentFile?.parentFile
     }
 }

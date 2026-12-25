@@ -27,7 +27,7 @@
 
 # These come from Code On The Go at run time, not from the plugin, so R8 won't find them in it.
 -dontwarn io.pebbletemplates.**
--dontwarn com.itsaky.androidide.**
+-dontwarn org.appdevforall.codeonthego.**
 -dontwarn org.slf4j.**
 -dontwarn kotlin.**
 -dontwarn kotlinx.**
