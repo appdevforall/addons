@@ -9,7 +9,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {
@@ -182,8 +182,8 @@ android {
         applicationId = "com.appdevforall.python.plugin"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 8
+        versionName = "2.2.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
@@ -257,6 +257,8 @@ dependencies {
 
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 tasks.wrapper {

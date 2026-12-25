@@ -28,7 +28,7 @@
         <!-- Supported Code on the Go IDE version range. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.27" />
+            android:value="26.51" />
         <meta-data
             android:name="plugin.max_ide_version"
             android:value="99.0.0" />
