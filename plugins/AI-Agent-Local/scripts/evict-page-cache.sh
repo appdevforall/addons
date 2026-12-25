@@ -4,7 +4,7 @@
 # connected device, and runs it against the given file. That asks the kernel to drop the file's
 # cached pages, so the next model load reads from storage. It is only advice: pages that a loaded
 # model still maps stay cached, and nothing checks what was dropped. Unload the model first, for
-# example with `adb shell am force-stop com.itsaky.androidide`.
+# example with `adb shell am force-stop org.appdevforall.codeonthego`.
 #
 # Not part of the plugin: this never runs as part of assemblePlugin and nothing here reaches the
 # .cgp. It exists purely so Phase 1/2 of ADFA-6810's measurement plan can repeat a cold-cache
@@ -14,10 +14,10 @@
 #   scripts/evict-page-cache.sh <device-path-to-model-file> [run-as-package]
 #
 #   <device-path-to-model-file>  path on the device, e.g. /sdcard/Download/model.gguf or
-#                                 /data/user/0/com.itsaky.androidide/files/home/model.gguf
+#                                 /data/user/0/org.appdevforall.codeonthego/files/home/model.gguf
 #   [run-as-package]             when the file sits under an app's private storage, the plain
 #                                 shell user can't open it -- pass the app id (e.g.
-#                                 com.itsaky.androidide) to run the evictor via `run-as`. Omit it
+#                                 org.appdevforall.codeonthego) to run the evictor via `run-as`. Omit it
 #                                 for a file under /sdcard, which the shell can read directly.
 #                                 `run-as` works only when that app is a debuggable build (a debug
 #                                 CoGo APK); with a release CoGo it fails with "package not

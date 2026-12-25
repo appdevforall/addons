@@ -1,6 +1,6 @@
 package dev.omar.plugin.iconsrepo.data.importer;
 
-import com.itsaky.androidide.plugins.extensions.IProject;
+import org.appdevforall.codeonthego.plugins.extensions.IProject;
 
 public class ImportParams {
 

@@ -1,6 +1,6 @@
 package android.llama.cpp
 
-import com.itsaky.androidide.llamacpp.api.ILlamaController
+import org.appdevforall.codeonthego.llamacpp.api.ILlamaController
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
