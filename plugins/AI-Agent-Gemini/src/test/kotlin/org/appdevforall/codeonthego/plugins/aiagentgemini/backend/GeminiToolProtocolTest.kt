@@ -49,6 +49,35 @@ class GeminiToolProtocolTest {
     }
 
     @Test
+    fun givenAnArgumentWithAListOfTypes_whenDeclared_thenTheToolGoesAsJsonSchemaKeepingTheList() {
+        // The SQLite debugger's query `args` is "array or object". Through `parameters` its type
+        // was dropped, and Gemini then sent `"[7]"`, a string the server refuses (ADFA-7297).
+        val declaration = GeminiToolProtocol.functionDeclarations(
+            listOf(
+                ToolDefinition(
+                    "query",
+                    "Run SQL",
+                    schema(
+                        "sql" to mapOf("type" to "string"),
+                        "args" to mapOf("type" to listOf("array", "object"), "description" to "Values to bind."),
+                        "options" to mapOf("type" to "object", "description" to "Free-form."),
+                        required = listOf("sql"),
+                    ),
+                )
+            )
+        ).getJSONObject(0)
+
+        assertFalse(declaration.has("parameters"))
+        val properties = declaration.getJSONObject("parametersJsonSchema").getJSONObject("properties")
+        val args = properties.getJSONObject("args")
+        assertEquals(JSONArray(listOf("array", "object")).toString(), args.getJSONArray("type").toString())
+        assertEquals("Values to bind.", args.getString("description"))
+        assertEquals("string", properties.getJSONObject("sql").getString("type"))
+        // Gemini sends {} for a free-form object here, so it is still declared as JSON text.
+        assertEquals("string", properties.getJSONObject("options").getString("type"))
+    }
+
+    @Test
     fun givenAFreeFormObjectArgument_whenDeclared_thenItIsDeclaredAsJsonText() {
         // Gemini rejects an OBJECT with no properties ("should be non-empty for OBJECT type"),
         // and that 400 fails the whole request — every other tool in it included.
