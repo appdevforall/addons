@@ -1,0 +1,428 @@
+package ${{PACKAGE_NAME}} 
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattServer
+import android.bluetooth.BluetoothGattServerCallback
+import android.bluetooth.BluetoothGattService
+import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
+import android.bluetooth.le.AdvertiseCallback
+import android.bluetooth.le.AdvertiseData
+import android.bluetooth.le.AdvertiseSettings
+import android.bluetooth.le.BluetoothLeAdvertiser
+import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.Build
+import android.os.Bundle
+import android.os.ParcelUuid
+import android.os.SystemClock
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.UUID
+import kotlin.math.sqrt
+
+/**
+ * Serves the watch's sensors over Bluetooth LE while this screen is open:
+ *  - heart rate as the standard Heart Rate Service (0x180D), readable by any heart rate client;
+ *  - acceleration as a custom service, one sample per notification: four float32 little-endian
+ *    values, t (seconds since the client subscribed, from the sensor's own clock), then x, y, z
+ *    in m/s^2, gravity included.
+ */
+@SuppressLint("MissingPermission") // start() checks every permission before any Bluetooth call
+class MainActivity : Activity(), SensorEventListener {
+
+	private lateinit var bpmView: TextView
+	private lateinit var accelView: TextView
+	private lateinit var statusView: TextView
+	private lateinit var button: Button
+
+	private var server: BluetoothGattServer? = null
+	private var advertiser: BluetoothLeAdvertiser? = null
+	private val characteristics = HashMap<UUID, BluetoothGattCharacteristic>()
+	private var running = false
+	private var state = ""
+
+	// Sensor events arrive on the main thread, GATT callbacks on a binder thread.
+	private val lock = Any()
+
+	// Characteristics each connected device has subscribed to.
+	private val subscriptions = HashMap<BluetoothDevice, MutableSet<UUID>>()
+
+	// Android sends one notification per connection at a time: until onNotificationSent, the
+	// next value waits here, and a newer value for the same characteristic replaces it.
+	// At the accelerometer's rate that drops samples when the link is slower than the sensor.
+	private val inFlight = HashSet<BluetoothDevice>()
+	private val waiting = HashMap<BluetoothDevice, LinkedHashMap<UUID, ByteArray>>()
+
+	// Sensor timestamp that accelerometer t counts from; -1 takes the next event's.
+	private var accelOrigin = -1L
+	private var lastAccelText = 0L
+
+	override fun onCreate(savedInstanceState: Bundle?) {
+		super.onCreate(savedInstanceState)
+		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+		bpmView = TextView(this).apply {
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
+			gravity = Gravity.CENTER
+		}
+		accelView = TextView(this).apply {
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+			gravity = Gravity.CENTER
+		}
+		statusView = TextView(this).apply {
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+			gravity = Gravity.CENTER
+		}
+		button = Button(this).apply { setOnClickListener { if (running) stop() else start() } }
+
+		val pad = (resources.displayMetrics.density * 24).toInt()
+		val column = LinearLayout(this).apply {
+			orientation = LinearLayout.VERTICAL
+			gravity = Gravity.CENTER
+			setPadding(pad, pad, pad, pad)
+			addView(bpmView)
+			addView(accelView)
+			addView(statusView)
+			addView(button)
+		}
+		setContentView(ScrollView(this).apply {
+			isFillViewport = true
+			addView(column)
+		})
+		showStopped()
+	}
+
+	// Leaving the screen stops streaming; onDestroy alone would leave a hidden activity
+	// sensing and advertising.
+	override fun onStop() {
+		stop()
+		super.onStop()
+	}
+
+	override fun onDestroy() {
+		stop()
+		super.onDestroy()
+	}
+
+	private fun missingPermissions(): Array<String> {
+		val wanted = mutableListOf(Manifest.permission.BODY_SENSORS)
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			wanted += Manifest.permission.BLUETOOTH_ADVERTISE
+			wanted += Manifest.permission.BLUETOOTH_CONNECT
+		}
+		return wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }.toTypedArray()
+	}
+
+	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+		if (missingPermissions().isEmpty()) start() else statusView.setText(R.string.need_permissions)
+	}
+
+	private fun notifyingCharacteristic(uuid: UUID) = BluetoothGattCharacteristic(
+		uuid,
+		BluetoothGattCharacteristic.PROPERTY_NOTIFY,
+		0,
+	).apply {
+		addDescriptor(
+			BluetoothGattDescriptor(
+				CLIENT_CONFIG,
+				BluetoothGattDescriptor.PERMISSION_READ or BluetoothGattDescriptor.PERMISSION_WRITE,
+			),
+		)
+		characteristics[uuid] = this
+	}
+
+	private fun start() {
+		val missing = missingPermissions()
+		if (missing.isNotEmpty()) {
+			requestPermissions(missing, 1)
+			return
+		}
+		val sensors = getSystemService(SensorManager::class.java)
+		val heartRate = sensors.getDefaultSensor(Sensor.TYPE_HEART_RATE)
+		val accelerometer = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+		if (heartRate == null && accelerometer == null) {
+			statusView.setText(R.string.no_sensor)
+			return
+		}
+		val bluetooth = getSystemService(BluetoothManager::class.java)
+		val adapter = bluetooth?.adapter
+		val leAdvertiser = adapter?.bluetoothLeAdvertiser
+		if (adapter == null || !adapter.isEnabled || leAdvertiser == null) {
+			statusView.setText(R.string.no_bluetooth)
+			return
+		}
+		val gattServer = bluetooth.openGattServer(this, gattCallback) ?: run {
+			statusView.setText(R.string.no_bluetooth)
+			return
+		}
+		server = gattServer
+		advertiser = leAdvertiser
+
+		// One service at a time: addService fails while another is still being added.
+		val services = ArrayDeque<BluetoothGattService>()
+		services += BluetoothGattService(HEART_RATE_SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
+			addCharacteristic(notifyingCharacteristic(HEART_RATE_MEASUREMENT))
+		}
+		services += BluetoothGattService(ACCEL_SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY).apply {
+			addCharacteristic(notifyingCharacteristic(ACCEL_SAMPLE))
+		}
+		// Advertising starts from onServiceAdded once both services are registered, so a client
+		// never connects to a database missing an advertised service.
+		pendingServices = services
+		if (!gattServer.addService(services.removeFirst())) {
+			gattServer.close()
+			server = null
+			advertiser = null
+			characteristics.clear()
+			statusView.text = getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE)
+			return
+		}
+		heartRate?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
+		accelerometer?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
+
+		running = true
+		button.setText(R.string.stop)
+		setState(getString(R.string.advertising))
+	}
+
+	private fun startAdvertising() {
+		// Flags, a 16-bit and a 128-bit UUID fill 25 of the 31 bytes, so the device name goes in
+		// the scan response.
+		advertiser?.startAdvertising(
+			AdvertiseSettings.Builder()
+				.setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+				.setConnectable(true)
+				.build(),
+			AdvertiseData.Builder()
+				.addServiceUuid(ParcelUuid(HEART_RATE_SERVICE))
+				.addServiceUuid(ParcelUuid(ACCEL_SERVICE))
+				.build(),
+			AdvertiseData.Builder().setIncludeDeviceName(true).build(),
+			advertiseCallback,
+		)
+	}
+
+	private var pendingServices = ArrayDeque<BluetoothGattService>()
+
+	private fun stop() {
+		if (!running) return
+		running = false
+		getSystemService(SensorManager::class.java).unregisterListener(this)
+		if (missingPermissions().isEmpty()) {
+			advertiser?.stopAdvertising(advertiseCallback)
+			server?.close()
+		}
+		server = null
+		advertiser = null
+		characteristics.clear()
+		synchronized(lock) {
+			subscriptions.clear()
+			inFlight.clear()
+			waiting.clear()
+		}
+		showStopped()
+	}
+
+	private fun showStopped() {
+		button.setText(R.string.start)
+		bpmView.text = getString(R.string.no_reading)
+		accelView.text = ""
+		statusView.setText(R.string.idle)
+	}
+
+	private fun setState(text: String) {
+		state = text
+		val connected = synchronized(lock) { subscriptions.count { it.value.isNotEmpty() } }
+		runOnUiThread {
+			// state is the advertising state; once phyphox subscribes, say so instead.
+			val label = if (connected == 0) state else getString(R.string.sending)
+			if (running) statusView.text = getString(R.string.status, label, connected)
+		}
+	}
+
+	override fun onSensorChanged(event: SensorEvent) {
+		when (event.sensor.type) {
+			Sensor.TYPE_HEART_RATE -> onHeartRate(event)
+			Sensor.TYPE_ACCELEROMETER -> onAcceleration(event)
+		}
+	}
+
+	private fun onHeartRate(event: SensorEvent) {
+		val bpm = event.values[0].toInt()
+		// 0 means no reading yet, e.g. the watch is not on a wrist.
+		if (bpm <= 0) {
+			bpmView.text = getString(R.string.no_reading)
+			return
+		}
+		bpmView.text = getString(R.string.bpm, bpm)
+		// Flags 0x00: heart rate as uint8, no contact or energy fields.
+		send(HEART_RATE_MEASUREMENT, byteArrayOf(0, bpm.coerceAtMost(255).toByte()))
+	}
+
+	private fun onAcceleration(event: SensorEvent) {
+		val (x, y, z) = event.values
+		val now = SystemClock.elapsedRealtime()
+		if (now - lastAccelText >= 250) {
+			lastAccelText = now
+			accelView.text = getString(R.string.accel, sqrt(x * x + y * y + z * z))
+		}
+		val t = synchronized(lock) {
+			if (accelOrigin < 0) accelOrigin = event.timestamp
+			(event.timestamp - accelOrigin) / 1e9f
+		}
+		val sample = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
+			.putFloat(t).putFloat(x).putFloat(y).putFloat(z)
+			.array()
+		send(ACCEL_SAMPLE, sample)
+	}
+
+	private fun send(uuid: UUID, value: ByteArray) {
+		synchronized(lock) {
+			for ((device, subscribed) in subscriptions) {
+				if (uuid !in subscribed) continue
+				if (device in inFlight) {
+					waiting.getOrPut(device) { LinkedHashMap() }[uuid] = value
+				} else if (notify(device, uuid, value)) {
+					inFlight += device
+				}
+			}
+		}
+	}
+
+	/** Must hold [lock]. Returns whether the notification was queued. */
+	private fun notify(device: BluetoothDevice, uuid: UUID, value: ByteArray): Boolean {
+		val gattServer = server ?: return false
+		val characteristic = characteristics[uuid] ?: return false
+		return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			gattServer.notifyCharacteristicChanged(device, characteristic, false, value) == BluetoothStatusCodes.SUCCESS
+		} else {
+			@Suppress("DEPRECATION")
+			characteristic.value = value
+			@Suppress("DEPRECATION")
+			gattServer.notifyCharacteristicChanged(device, characteristic, false)
+		}
+	}
+
+	override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
+
+	private val advertiseCallback = object : AdvertiseCallback() {
+		override fun onStartFailure(errorCode: Int) {
+			setState(getString(R.string.advertise_failed, errorCode))
+		}
+	}
+
+	private val gattCallback = object : BluetoothGattServerCallback() {
+		override fun onServiceAdded(status: Int, service: BluetoothGattService) {
+			if (!running) return
+			if (status != BluetoothGatt.GATT_SUCCESS) {
+				pendingServices.clear()
+				setState(getString(R.string.service_failed, status))
+				return
+			}
+			val next = pendingServices.removeFirstOrNull()
+			when {
+				next == null -> startAdvertising()
+				server?.addService(next) != true -> setState(getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE))
+			}
+		}
+
+		override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
+			if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+				synchronized(lock) {
+					subscriptions.remove(device)
+					inFlight.remove(device)
+					waiting.remove(device)
+				}
+			}
+			setState(state)
+		}
+
+		override fun onNotificationSent(device: BluetoothDevice, status: Int) {
+			synchronized(lock) {
+				inFlight.remove(device)
+				val queue = waiting[device] ?: return
+				// Never submit a value queued before the client unsubscribed.
+				queue.keys.retainAll(subscriptions[device].orEmpty())
+				// Heart rate first: it is rare and each value matters more than one sample.
+				val uuid = if (HEART_RATE_MEASUREMENT in queue) HEART_RATE_MEASUREMENT else queue.keys.firstOrNull()
+				val value = uuid?.let { queue.remove(it) } ?: return
+				if (notify(device, uuid, value)) inFlight += device
+			}
+		}
+
+		override fun onDescriptorWriteRequest(
+			device: BluetoothDevice,
+			requestId: Int,
+			descriptor: BluetoothGattDescriptor,
+			preparedWrite: Boolean,
+			responseNeeded: Boolean,
+			offset: Int,
+			value: ByteArray,
+		) {
+			val ok = descriptor.uuid == CLIENT_CONFIG
+			if (ok) {
+				val uuid = descriptor.characteristic.uuid
+				synchronized(lock) {
+					val subscribed = subscriptions.getOrPut(device) { HashSet() }
+					if (value.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
+						// t starts at 0 for the first accelerometer subscriber.
+						if (uuid == ACCEL_SAMPLE && subscriptions.values.none { ACCEL_SAMPLE in it }) {
+							accelOrigin = -1
+						}
+						subscribed += uuid
+					} else {
+						subscribed -= uuid
+						waiting[device]?.remove(uuid)
+					}
+				}
+				setState(state)
+			}
+			if (responseNeeded) {
+				val status = if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE
+				server?.sendResponse(device, requestId, status, 0, null)
+			}
+		}
+
+		override fun onDescriptorReadRequest(
+			device: BluetoothDevice,
+			requestId: Int,
+			offset: Int,
+			descriptor: BluetoothGattDescriptor,
+		) {
+			val subscribed = synchronized(lock) { subscriptions[device]?.contains(descriptor.characteristic.uuid) == true }
+			val value = if (subscribed) {
+				BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+			} else {
+				BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+			}
+			server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, value)
+		}
+	}
+
+	private companion object {
+		val HEART_RATE_SERVICE: UUID = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
+		val HEART_RATE_MEASUREMENT: UUID = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
+		val CLIENT_CONFIG: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
+		val ACCEL_SERVICE: UUID = UUID.fromString("90a67d1a-24db-4cfe-b0d8-e1c50d2bcc5c")
+		val ACCEL_SAMPLE: UUID = UUID.fromString("90a67d1b-24db-4cfe-b0d8-e1c50d2bcc5c")
+	}
+}
