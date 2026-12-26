@@ -3,6 +3,7 @@ package org.appdevforall.customidebuilder.core
 import com.reandroid.arsc.chunk.PackageBlock
 import com.reandroid.arsc.chunk.TableBlock
 import com.reandroid.arsc.chunk.xml.AndroidManifestBlock
+import com.reandroid.arsc.model.ResourceEntry
 import com.reandroid.arsc.value.Entry
 import com.reandroid.arsc.value.ValueType
 import java.io.ByteArrayInputStream
@@ -105,6 +106,9 @@ object ResourceBranding {
     /** `RES_TABLE_TYPE`, the first chunk type of a resources.arsc. */
     private const val RES_TABLE_TYPE = 0x0002
 
+    /** `ResTable_config::DENSITY_ANY`. */
+    private const val ANYDPI = 0xFFFE
+
     /** Reads [arsc] with ARSCLib, or throws [BrandingException] when it is not a resource table. */
     internal fun loadTable(arsc: ByteArray): TableBlock {
         // ARSCLib trusts the sizes in the header and allocates by them, so a file that is not a table is refused first.
@@ -138,6 +142,7 @@ object ResourceBranding {
         var kept = 0
         var repointed = 0
         val files = LinkedHashMap<String, ByteArray>()
+        val aliases = HashMap<String, String>()
 
         for (pkg in table) {
             val newName = branding.appName
@@ -171,7 +176,7 @@ object ResourceBranding {
                     otherReplaced++
                 }
             }
-            repointed += repointIcons(pkg, branding.icons, files, notes)
+            repointed += repointIcons(pkg, branding.icons, files, aliases, notes)
             if (contacts != null) ContactBranding.write(pkg, contacts, contactsWritten)
         }
         if (appNameEntries == 0) {
@@ -180,11 +185,22 @@ object ResourceBranding {
         for (key in contactKeys) if (key !in contactsWritten) notes.add("$key is not in the app's resources, left out")
         table.refreshFull()
         val bytes = table.bytes
-        checkEdit(bytes, before, branding, files)
+        checkEdit(bytes, before + aliases, branding, files)
         return BrandedResources(bytes, files, BrandingReport(appNameEntries, otherReplaced, styled, kept, repointed, notes, contactsWritten.values.sum()))
     }
 
-    private fun repointIcons(pkg: PackageBlock, icons: BrandIcons, files: MutableMap<String, ByteArray>, notes: MutableList<String>): Int {
+    /**
+     * An `anydpi` entry (an adaptive icon) is pointed at the role's plain drawable, never at a PNG: Android takes the
+     * entry's density for the picture's, 65534 dpi, and scales it down to one pixel, so a launcher shows a plain
+     * square. [aliases] gets the [fingerprint] each of those entries has afterwards.
+     */
+    private fun repointIcons(
+        pkg: PackageBlock,
+        icons: BrandIcons,
+        files: MutableMap<String, ByteArray>,
+        aliases: MutableMap<String, String>,
+        notes: MutableList<String>,
+    ): Int {
         var count = 0
         for (role in BrandingRules.IconRole.values()) {
             val byDensity =
@@ -195,6 +211,7 @@ object ResourceBranding {
                     BrandingRules.IconRole.MARK -> icons.mark
                 }
             if (byDensity.isEmpty()) continue
+            val plain = plainDrawable(pkg, role)
             for (type in BrandingRules.ICON_TYPES) {
                 val resources = pkg.getResources(type)
                 while (resources.hasNext()) {
@@ -205,6 +222,13 @@ object ResourceBranding {
                         if (entry.valueType != ValueType.STRING || entry.valueAsString?.startsWith("res/") != true) {
                             // An alias such as @mipmap/ic_launcher resolves to an entry changed here anyway.
                             notes.add("$where is not a file, left as it is")
+                            continue
+                        }
+                        if (entry.resConfig.densityValue == ANYDPI) {
+                            val target = plain ?: throw BrandingException("This Code on the Go has no plain drawable to show in place of $where.")
+                            entry.setValueAsReference(target)
+                            aliases[keyOf(pkg, resource, entry)] = "${ValueType.REFERENCE}:$target"
+                            count++
                             continue
                         }
                         val density = Density.nearest(entry.resConfig.densityValue, byDensity.keys) ?: continue
@@ -219,9 +243,27 @@ object ResourceBranding {
         return count
     }
 
+    /** The id of a drawable of [role] with a file for every configuration, or null. */
+    private fun plainDrawable(pkg: PackageBlock, role: BrandingRules.IconRole): Int? {
+        val drawables = pkg.getResources("drawable")
+        while (drawables.hasNext()) {
+            val resource = drawables.next()
+            if (resource.name !in role.resources) continue
+            val entries = resource.filter { it.valueType != null }
+            val isPlain = entries.any { it.resConfig.isDefault } && entries.all { isFile(it) && it.resConfig.densityValue != ANYDPI }
+            if (isPlain) return resource.resourceId
+        }
+        return null
+    }
+
+    private fun isFile(entry: Entry): Boolean = entry.valueType == ValueType.STRING && entry.valueAsString?.startsWith("res/") == true
+
+    private fun keyOf(pkg: PackageBlock, resource: ResourceEntry, entry: Entry): String = "${pkg.id}:${resource.hexId}:${entry.resConfig.qualifiers}"
+
     /**
      * Refuses an edited table [arsc] in which the icon or round icon [manifest] names still draws one of the host's own
      * files: Code on the Go moved its launcher icon to a new resource once, and the copy then kept that icon unnoticed.
+     * Also refuses a picture in an `anydpi` entry, which Android draws as one pixel (see [repointIcons]).
      */
     internal fun checkLauncher(arsc: ByteArray, manifest: ByteArray) {
         val ids =
@@ -235,8 +277,15 @@ object ResourceBranding {
         for (id in ids) {
             val resource = table.getResource(id) ?: throw BrandingException("The app's launcher icon is not in its resource table.")
             for (entry in resource) {
-                if (entry.valueType != ValueType.STRING) continue
-                if (entry.valueAsString?.startsWith("${BrandingRules.ICON_DIR}/") != true) {
+                val type = entry.valueType ?: continue
+                val replaced =
+                    if (type == ValueType.REFERENCE) {
+                        val target = table.getResource(entry.resValue.data)?.filter { it.valueType != null }.orEmpty()
+                        target.isNotEmpty() && target.all { isReplaced(it) }
+                    } else {
+                        isReplaced(entry)
+                    }
+                if (!replaced) {
                     throw BrandingException(
                         "This Code on the Go keeps its launcher icon in ${resource.type}/${resource.name}, which this builder does not " +
                             "know how to replace. Look for a newer Custom IDE Builder.",
@@ -245,6 +294,10 @@ object ResourceBranding {
             }
         }
     }
+
+    private fun isReplaced(entry: Entry): Boolean =
+        entry.valueType == ValueType.STRING && entry.resConfig.densityValue != ANYDPI &&
+            entry.valueAsString?.startsWith("${BrandingRules.ICON_DIR}/") == true
 
     /**
      * Every entry's identity and, for a plain number, colour, boolean or reference, its value: what the edit
@@ -258,7 +311,7 @@ object ResourceBranding {
             while (types.hasNext()) {
                 val resource = types.next()
                 for (entry in resource) {
-                    val key = "${pkg.id}:${resource.hexId}:${entry.resConfig.qualifiers}"
+                    val key = keyOf(pkg, resource, entry)
                     val type = entry.valueType
                     val simple = entry.resValue
                     out[key] =

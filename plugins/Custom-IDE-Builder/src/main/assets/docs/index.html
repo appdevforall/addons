@@ -121,7 +121,9 @@
     <li>A keystore file in <b>PKCS12</b> (<code>.p12</code>) or <b>BKS</b> format, such as one made by
       <b>Keystore Generator</b>. A Java KeyStore (<code>.jks</code>) file made by <code>keytool</code> must
       be converted first, on a computer:
-      <code>keytool -importkeystore -srckeystore old.jks -srcstoretype JKS -destkeystore new.p12 -deststoretype PKCS12</code>.</li>
+      <code>keytool -J-Dkeystore.pkcs12.legacy -importkeystore -srckeystore old.jks -srcstoretype JKS -destkeystore new.p12 -deststoretype PKCS12</code>.
+      If your phone cannot read a <code>.p12</code> file, a recent <code>keytool</code> or Android Studio may have made it with
+      newer encryption. Run the same command with <code>old.p12</code> and <code>-srcstoretype PKCS12</code>.</li>
     <li>The add-ons: <code>.cgp</code> plugin files and <code>.cgt</code> template files from this device, or
       downloaded from the add-ons website.</li>
     <li>A folder to save the finished APK in, and free space for about twice the size of Code on the Go.</li>

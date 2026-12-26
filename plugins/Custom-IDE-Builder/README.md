@@ -24,7 +24,7 @@ Needs a Code on the Go that includes ADFA-7313, which no release has yet; the bu
 | `Selection.kt` | Validates the chosen add-ons: duplicate plugin IDs, duplicate template names, `core.cgt`, entry names |
 | `Naming.kt` | The output file name; cleans a typed one, finds a free `<stem>-2.apk` when the folder already holds the name, and words the notes for a file the provider saved under a different name and for a partial file it would not delete |
 | `Staging.kt` | Names the copy of a picked file (`<n>/addon.cgp`, never the provider's name) and checks a path is inside the staging folder before any write or delete |
-| `Keystores.kt` | Detects PKCS12 or BKS, rejects JKS with the `keytool` conversion, loads a key |
+| `Keystores.kt` | Detects PKCS12 or BKS, rejects JKS, and PKCS12 this Android cannot read, with the `keytool` conversion, loads a key |
 | `Signing.kt` | apksig: signs v1, v2 and v3, then verifies |
 | `Catalog.kt`, `Download.kt` | The v2 catalog, `minAppVersion` filtering, verified downloads from `addons.appdevforall.org` only |
 | `Pipeline.kt` | Rewrite, sign, verify, check alignment |
@@ -72,9 +72,10 @@ do not change. New files are `res/custom-ide-builder/<role>-<density>.png`, stor
 - **Launcher check.** After the edit, the icon and round icon the manifest names must point at the new files. If Code on
   the Go moves its launcher icon to another resource again, the build is refused instead of keeping that icon
   (`ResourceBranding.checkLauncher`).
-- **Adaptive icon.** The `anydpi-v26` entries of the launcher icons point straight at a
-  launcher PNG instead of at the adaptive XML (which would keep the old foreground). A PNG is a valid
-  launcher icon on API 26 and later; the launcher puts its own backing behind it.
+- **Adaptive icon.** The `anydpi-v26` entries of the launcher icons become references to `drawable/ic_launcher`, which
+  holds the new PNG, instead of the adaptive XML (which would keep the old foreground). They must never name a PNG
+  directly: Android then reads the picture as 65534 dpi and shrinks it to one pixel, so the launcher shows a plain
+  square. The launcher shows the picture as a legacy icon, with no adaptive mask of its own.
 - **Density.** A config's density picks the nearest generated density. A config with no density, `anydpi` or
   `nodpi` gets the sharpest (xxxhdpi).
 - **Logo.** `cogo_brand_mark` is a vector with one entry and no density, so it gets the 320 px xxxhdpi file,

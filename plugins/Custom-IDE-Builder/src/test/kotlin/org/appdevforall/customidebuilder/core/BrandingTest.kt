@@ -175,16 +175,48 @@ class BrandingTest {
             assertEquals("$d/launcher-$q.png", mm["mipmap/ic_launcher_round [$q]"])
             assertEquals("$d/foreground-$q.png", mm["mipmap/ic_launcher_foreground [$q]"])
         }
-        assertEquals("the adaptive config points straight at a PNG", "$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher [anydpi-v26]"])
-        assertEquals("$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher_round [anydpi-v26]"])
-        assertEquals("$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher_cogo [anydpi-v26]"])
-        assertEquals("$d/launcher-xxxhdpi.png", mm["mipmap/ic_launcher_cogo_round [anydpi-v26]"])
+        // Android scales a PNG in an anydpi entry as 65534 dpi, to one pixel, so those entries name the drawable instead.
+        val launcherId = ArscSupport.ids(after).getValue("drawable/ic_launcher")
+        for (icon in listOf("ic_launcher", "ic_launcher_round", "ic_launcher_cogo", "ic_launcher_cogo_round")) {
+            val entry = after.iterator().next().getEntry("anydpi-v26", "mipmap", icon)
+            assertEquals(icon, com.reandroid.arsc.value.ValueType.REFERENCE, entry.valueType)
+            assertEquals(icon, launcherId, entry.resValue.data)
+        }
         assertEquals(ArscSupport.ids(ArscSupport.load(ArscSupport.table())), ArscSupport.ids(after))
         assertEquals(1 + 1 + 1 + 1 + 1 + 5 * 3 + 4, r.report.iconEntriesRepointed)
         // Every file an entry names is among the files to add, and nothing else is.
         val named = (dr.values + mm.values).filterNotNull().filter { it.startsWith("$d/") }.toSet()
         assertEquals(named, r.files.keys)
         assertArrayEquals(ArscSupport.png("launcher-xxxhdpi"), r.files["$d/launcher-xxxhdpi.png"])
+    }
+
+    @Test
+    fun anAdaptiveIconWithNoPlainDrawableToNameIsRefused() {
+        val table = ArscSupport.load(ArscSupport.table())
+        table.iterator().next().getEntry("", "drawable", "ic_launcher").setValueAsRaw(com.reandroid.arsc.value.ValueType.COLOR_RGB8, 0)
+        table.refreshFull()
+        try {
+            ResourceBranding.apply(table.bytes, Branding(name, icons(*all)))
+            fail("an adaptive icon was left with nothing to show")
+        } catch (e: BrandingException) {
+            assertTrue(e.message, e.message!!.contains("mipmap/ic_launcher"))
+        }
+    }
+
+    @Test
+    fun theLauncherCheckRefusesAPictureInAnAnydpiEntry() {
+        val good = ResourceBranding.apply(ArscSupport.table(), Branding(name, icons(*all)))
+        val manifest = ArscSupport.hostManifest(good.table)
+        ResourceBranding.checkLauncher(good.table, manifest)
+        val bad = ArscSupport.load(good.table)
+        bad.iterator().next().getEntry("anydpi-v26", "mipmap", "ic_launcher_cogo").setValueAsString("res/custom-ide-builder/launcher-xxxhdpi.png")
+        bad.refreshFull()
+        try {
+            ResourceBranding.checkLauncher(bad.bytes, manifest)
+            fail("a launcher icon Android draws as one pixel was accepted")
+        } catch (e: BrandingException) {
+            assertTrue(e.message, e.message!!.contains("mipmap/ic_launcher_cogo"))
+        }
     }
 
     @Test
@@ -224,8 +256,13 @@ class BrandingTest {
     fun theCheckAfterTheEditCatchesAChangedValueALostEntryAWrongNameAndAStrayIconPath() {
         val original = ArscSupport.table()
         // The edit itself is fine: nothing to complain about.
-        val good = ResourceBranding.apply(original, Branding(name, icons(*all)))
-        ResourceBranding.verify(good.table, ResourceBranding.fingerprint(ArscSupport.load(original)), Branding(name, icons(*all)), good.files)
+        var expected = emptyMap<String, String>()
+        val good = ResourceBranding.apply(original, Branding(name, icons(*all))) { _, values, _, _ -> expected = values }
+        ResourceBranding.verify(good.table, expected, Branding(name, icons(*all)), good.files)
+        // The adaptive icons' four entries are the only values the edit may change.
+        val untouched = ResourceBranding.fingerprint(ArscSupport.load(original))
+        assertEquals(untouched.keys, expected.keys)
+        assertEquals(4, expected.count { untouched[it.key] != it.value })
 
         val changed = ArscSupport.load(original)
         changed.iterator().next().getEntry("", "integer", "answer").setValueAsRaw(com.reandroid.arsc.value.ValueType.DEC, 7)

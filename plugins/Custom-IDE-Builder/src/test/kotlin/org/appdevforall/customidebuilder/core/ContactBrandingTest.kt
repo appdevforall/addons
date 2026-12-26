@@ -103,8 +103,9 @@ class ContactBrandingTest {
             assertTrue(e.message, e.message!!.contains("about_website_url") && e.message!!.contains("not written back"))
         }
         // And the edit itself passes it.
-        val good = ResourceBranding.apply(source, Branding("My IDE", icons, full))
-        ResourceBranding.verify(good.table, ResourceBranding.fingerprint(ArscSupport.load(source)), Branding("My IDE", icons, full), good.files)
+        var expected = emptyMap<String, String>()
+        val good = ResourceBranding.apply(source, Branding("My IDE", icons, full)) { _, values, _, _ -> expected = values }
+        ResourceBranding.verify(good.table, expected, Branding("My IDE", icons, full), good.files)
     }
 
     @Test
