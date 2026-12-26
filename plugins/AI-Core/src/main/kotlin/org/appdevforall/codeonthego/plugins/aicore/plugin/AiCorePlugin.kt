@@ -102,6 +102,7 @@ class AiCorePlugin : IPlugin, UIExtension, DocumentationExtension, SettingsExten
         // Tags for the interactive controls on the AI Settings screen (see AiSettingsFragment).
         const val TOOLTIP_TAG_SETTINGS_BACK = "ai_settings_back"
         const val TOOLTIP_TAG_SETTINGS_BACKEND = "ai_settings_backend"
+        const val TOOLTIP_TAG_SETTINGS_CUSTOM_INSTRUCTIONS = "ai_settings_custom_instructions"
 
         /** Id of the AI Assistant plugin this one absorbed; its data is adopted on first run. */
         private const val LEGACY_ASSISTANT_PLUGIN_ID = "com.itsaky.androidide.plugins.aiassistant"
@@ -846,9 +847,10 @@ class AiCorePlugin : IPlugin, UIExtension, DocumentationExtension, SettingsExten
             tag = TOOLTIP_TAG_SETTINGS_BACK,
             summary = "Closes AI Settings.",
             detail = """
-                Your backend choice is saved when you leave, and the Agent uses it the next
-                time you send a message. API keys and server addresses are saved only when
-                you tap their <b>Save</b> buttons, so save them before you leave.
+                Your backend choice and custom instructions are saved when you leave, and the
+                Agent uses them the next time you send a message. API keys and server addresses
+                are saved only when you tap their <b>Save</b> buttons, so save them before you
+                leave.
             """.trimIndent(),
             buttons = listOf(
                 PluginTooltipButton(
@@ -884,6 +886,23 @@ class AiCorePlugin : IPlugin, UIExtension, DocumentationExtension, SettingsExten
                     order = 1,
                     directPath = true,
                 ),
+            ),
+        ),
+        PluginTooltipEntry(
+            tag = TOOLTIP_TAG_SETTINGS_CUSTOM_INSTRUCTIONS,
+            summary = "Instructions the Agent follows in every chat.",
+            detail = """
+                <p>Write what you would otherwise type into every request, such as
+                <i>explain things simply</i> or <i>answer in Spanish</i>. The Agent follows
+                them in every chat, whichever backend you use. Leave the box empty to stop.</p>
+                <p>They change how the Agent answers, not what it may do: it still asks before
+                it changes your project. Long instructions leave an on-device model less room
+                for the conversation.</p>
+                <p>They are saved when you leave this screen and apply from your next
+                message.</p>
+            """.trimIndent(),
+            buttons = listOf(
+                PluginTooltipButton(description = "AI Core Agent guide", uri = "index.html", order = 0),
             ),
         ),
     )

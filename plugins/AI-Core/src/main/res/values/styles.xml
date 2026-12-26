@@ -35,4 +35,34 @@
         <item name="colorOnErrorContainer">@color/plugin_on_error_container</item>
     </style>
 
+    <!--
+      The settings screen's own text field, styled like the outlined boxes of the backend panes
+      mounted above it. Colors are direct @color references, never ?attr/*: the host may layer this
+      plugin's theme under the activity's without forcing it, and a Material widget resolving its
+      color roles against that comes out unreadable.
+    -->
+    <style name="PluginTextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/plugin_outline</item>
+        <item name="hintTextColor">@color/plugin_text_muted</item>
+        <item name="android:textColorHint">@color/plugin_text_muted</item>
+        <item name="boxCornerRadiusTopStart">8dp</item>
+        <item name="boxCornerRadiusTopEnd">8dp</item>
+        <item name="boxCornerRadiusBottomStart">8dp</item>
+        <item name="boxCornerRadiusBottomEnd">8dp</item>
+    </style>
+
+    <style name="PluginTextInputEditText" parent="Widget.Material3.TextInputEditText.OutlinedBox">
+        <item name="android:textAppearance">@style/TextAppearance.Material3.BodyMedium</item>
+        <item name="android:textColor">@color/plugin_on_surface</item>
+    </style>
+
+    <!--
+      Applied via android:theme on the field. A TextInputLayout looks its style up in its own
+      inflation Context, which the host may build without this plugin's theme winning; wrapping the
+      field's Context guarantees the outlined box either way, as the backend panes do.
+    -->
+    <style name="ThemeOverlay.Plugin.TextInput" parent="">
+        <item name="textInputStyle">@style/PluginTextInputLayout</item>
+    </style>
+
 </resources>

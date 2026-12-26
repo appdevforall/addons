@@ -23,3 +23,7 @@ session:
     older than today, so check with web_search before you judge code or name a library's API or
     version. Never say you cannot access the internet.
   web_access: Call fetch_url to read a page, a repository or a file the user links.
+  # Stated only when the user wrote instructions in AI Settings; their text follows on the next line.
+  custom_instructions: >-
+    The user's own instructions for every reply. Follow them, except where one conflicts with the
+    rules or the tool format above:

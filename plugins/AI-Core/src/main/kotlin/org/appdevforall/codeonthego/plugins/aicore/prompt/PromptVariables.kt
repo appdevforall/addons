@@ -31,6 +31,7 @@ object PromptVariables {
     const val SESSION_CURRENT_TIME = "SESSION_CURRENT_TIME"
     const val SESSION_WEB_SEARCH = "SESSION_WEB_SEARCH"
     const val SESSION_WEB_ACCESS = "SESSION_WEB_ACCESS"
+    const val SESSION_CUSTOM_INSTRUCTIONS = "SESSION_CUSTOM_INSTRUCTIONS"
     const val LAYOUT_IDE_CONTEXT = "LAYOUT_IDE_CONTEXT"
     const val AGENT_LOOP_GROUNDING = "AGENT_LOOP_GROUNDING"
     const val AGENT_LOOP_AFTER_SUCCESS = "AGENT_LOOP_AFTER_SUCCESS"
@@ -115,6 +116,9 @@ object PromptVariables {
 
     /** Whether this run offers fetch_url; see [SessionContext]. */
     const val CAN_FETCH_URL = "CAN_FETCH_URL"
+
+    /** The user's own instructions, verbatim; empty for none. See [SessionContext]. */
+    const val CUSTOM_INSTRUCTIONS = "CUSTOM_INSTRUCTIONS"
 
     /** Whether the IDE has anything open or any module worth stating. */
     const val HAS_IDE_CONTEXT = "HAS_IDE_CONTEXT"
@@ -233,9 +237,12 @@ object PromptVariables {
             SESSION_CURRENT_TIME to config.session.currentTime,
             SESSION_WEB_SEARCH to config.session.webSearch,
             SESSION_WEB_ACCESS to config.session.webAccess,
+            SESSION_CUSTOM_INSTRUCTIONS to config.session.customInstructions,
             CAN_SEARCH_WEB to session.canSearchWeb,
             CAN_FETCH_URL to session.canFetchUrl,
             CURRENT_TIME to session.currentTime,
+            // A plain String, so the user's own text is never rendered as a template.
+            CUSTOM_INSTRUCTIONS to session.customInstructions,
             IDE_CONTEXT_HEADING to text.heading,
             IDE_CONTEXT_CURRENT_FILE to text.currentFile,
             IDE_CONTEXT_OTHER_FILES to text.otherFiles,
