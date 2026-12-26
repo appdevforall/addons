@@ -92,12 +92,26 @@ says so instead of installing anything.</p>
 is fetched with pip before the tests start, so the first run needs an internet connection and
 takes longer than later ones. pytest runs the functions whose names start with <code>test_</code>
 in files named <code>test_*.py</code>. When the project has no tests yet, Run tests says so
-instead of failing. If
-pytest cannot even load a test file because a module is missing, and the project has a
-<code>requirements.txt</code>, the dependencies are installed for you and you are
-asked to tap Run tests again. If the module is still missing, you are told to check the name of your
-own file or add the package to <code>requirements.txt</code>. If you tap Run tests while the install is still running, you
-are asked to wait. For any other missing-module problem, tap <b>Install requirements</b>.</p>
+instead of failing; when there is a test file but pytest found no test functions in it, it says that
+instead. If pytest cannot load a test file or <code>conftest.py</code> because a module is missing, Run tests
+first looks in your project folder, following the dotted name the way Python does (<code>app.models</code> is
+<code>app/models.py</code>). If that file is there, it says so, and the error above tells you more. If the
+<code>app</code> package is there but <code>models.py</code> is missing, it names the missing file. When a file or
+folder with the module's name is somewhere else in the project, for example under <code>src</code> or in another test
+folder, it asks you to check the module's name and folder, and nothing is installed. If the missing name has
+capital letters and a Python file or folder in the project folder has it with different ones (<code>utils.py</code>
+for <code>import Utils</code>), it names that file or folder and asks you to match the case, because Python reads
+names exactly. For a submodule of your package and for <code>main</code>, <code>app</code> and <code>config</code>
+it says so at once; for any other name, when your project has a <code>requirements.txt</code>, it installs that
+first, since a package can have such a name too, and also says so if the install fails. If <code>main</code>,
+<code>app</code> or <code>config</code>, which the templates import, is missing, it asks you to check the file name,
+and nothing is installed. Otherwise, without a <code>requirements.txt</code>, it asks you to check the module's name
+or <code>requirements.txt</code>. When the project has a <code>requirements.txt</code>, the
+dependencies are installed for you (once per module, and again after you edit <code>requirements.txt</code>) and you
+are asked to tap Run tests again. If the install fails, the message names the package pip could not find, says you need an
+internet connection when that is the cause, or else gives pip's error. If the module is still missing afterwards, it asks you to check the module's name or <code>requirements.txt</code>.
+If you tap Run tests while the install is still running, you are asked to wait. For
+any other missing-module problem, tap <b>Install requirements</b>.</p>
 
 <h2>The project templates</h2>
 <p>Both templates appear on the New Project screen beside the built-in ones:</p>
