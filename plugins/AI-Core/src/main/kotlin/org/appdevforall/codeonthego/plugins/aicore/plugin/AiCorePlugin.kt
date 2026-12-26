@@ -102,6 +102,7 @@ class AiCorePlugin : IPlugin, UIExtension, DocumentationExtension, SettingsExten
         // Tags for the interactive controls on the AI Settings screen (see AiSettingsFragment).
         const val TOOLTIP_TAG_SETTINGS_BACK = "ai_settings_back"
         const val TOOLTIP_TAG_SETTINGS_BACKEND = "ai_settings_backend"
+        const val TOOLTIP_TAG_SETTINGS_REQUESTS_PER_MINUTE = "ai_settings_requests_per_minute"
 
         /** Id of the AI Assistant plugin this one absorbed; its data is adopted on first run. */
         private const val LEGACY_ASSISTANT_PLUGIN_ID = "com.itsaky.androidide.plugins.aiassistant"
@@ -885,6 +886,19 @@ class AiCorePlugin : IPlugin, UIExtension, DocumentationExtension, SettingsExten
                     directPath = true,
                 ),
             ),
+        ),
+        PluginTooltipEntry(
+            tag = TOOLTIP_TAG_SETTINGS_REQUESTS_PER_MINUTE,
+            summary = "Caps how many requests the Agent sends to the AI backend each minute.",
+            detail = """
+                Use it to stay under a provider's rate limit or a free tier. When the Agent
+                reaches the limit it waits until the oldest request is a minute old, and the
+                chat shows how long. Every request counts, including web searches, summaries
+                and chat titles. Leave the field empty for no limit.
+            """.trimIndent(),
+            buttons = listOf(
+                PluginTooltipButton(description = "AI Core Agent guide", uri = "index.html", order = 0)
+            )
         ),
     )
 

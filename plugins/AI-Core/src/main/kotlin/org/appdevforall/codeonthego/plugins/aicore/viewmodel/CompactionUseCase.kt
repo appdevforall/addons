@@ -15,12 +15,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param config supplies the cached prompt config.
  * @param contextWindow the window a backend reports, in tokens; 0 when it reports none.
  * @param logWarn records a summarize call that failed.
+ * @param beforeRequest suspends until the summarize call may be sent.
  * @param summarizing told true before each summarize call and false after, so a Stop can cancel it.
  */
 internal class CompactionUseCase(
     private val config: PromptConfigProvider<AgentPromptConfig>,
     private val contextWindow: (backendId: String) -> Int,
     private val logWarn: (String, Throwable?) -> Unit,
+    private val beforeRequest: suspend () -> Unit = {},
     private val summarizing: (Boolean) -> Unit,
 ) {
 
@@ -119,6 +121,7 @@ internal class CompactionUseCase(
             maxTokens = replyTokens
             this.systemPrompt = systemPrompt
         }
+        beforeRequest()
         summarizing(true)
         return try {
             val response = withTimeoutOrNull(HistoryCompactor.TIMEOUT_MS) {
