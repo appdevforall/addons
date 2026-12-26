@@ -1,0 +1,64 @@
+name: Plugin unit tests
+
+# Runs the JVM unit tests of the plugins named below (ADFA-7636), on pull
+# requests and pushes to main that touch them. The tests run through
+# scripts/test-plugins.sh, so a local run is the same command:
+#   ./scripts/test-plugins.sh Python-Tools
+#
+# It uses the committed libs/ and needs no secrets. The build downloads the
+# plugin's own pinned, checksummed assets (Python Tools: its wheels and its
+# tree-sitter grammar), so it needs the network.
+#
+# Only Python Tools is listed for now. To add a plugin, add its directory to
+# the paths below and its name to the script's arguments.
+#
+# Because of the paths filter, this check does not run on every pull request:
+# don't make it a required check without removing the filter.
+
+on:
+  pull_request:
+    paths:
+      - 'plugins/Python-Tools/**'
+      - 'libs/**'
+      - 'scripts/test-plugins.sh'
+      - 'tools/addons/**'
+      - '.github/workflows/test-plugins.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/Python-Tools/**'
+      - 'libs/**'
+      - 'scripts/test-plugins.sh'
+      - 'tools/addons/**'
+      - '.github/workflows/test-plugins.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python Tools unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          cache-disabled: true
+          add-job-summary: 'never'
+
+      - name: Run unit tests
+        run: ./scripts/test-plugins.sh Python-Tools

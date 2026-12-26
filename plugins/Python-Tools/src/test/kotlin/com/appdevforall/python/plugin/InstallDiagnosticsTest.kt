@@ -392,6 +392,31 @@ class InstallDiagnosticsTest {
         assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(update = mainCaptive, install = unknownPackage)))
     }
 
+    // ADFA-7636: a sign-in page's own certificate fails apt's check, in the update step or the install step.
+    @Test fun certificateVerificationFailedSaysSignIn() {
+        val why = "Certificate verification failed: The certificate is NOT trusted. The certificate issuer is unknown.  " +
+            "Could not handshake: Error in the certificate verification."
+        val update = "Err:1 https://packages.appdevforall.org stable InRelease\n  $why\n" +
+            "W: Failed to fetch https://packages.appdevforall.org/dists/stable/InRelease  $why"
+        val install = "E: Failed to fetch https://packages.appdevforall.org/pool/python.deb  $why\n" +
+            "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?"
+        assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(update = update, install = unknownPackage)))
+        assertEquals(D.Messages.SIGN_IN, failure(stderr = steps(install = install)))
+    }
+
+    // ADFA-7636, from #202's review (F02): the package ca-certificates is not a certificate failure.
+    @Test fun caCertificatesDpkgErrorIsNotSignIn() {
+        val install = "Setting up ca-certificates (20240203) ...\n" +
+            "Updating certificates in /etc/ssl/certs...\n" +
+            "dpkg: error processing package ca-certificates (--configure):\n" +
+            " installed ca-certificates package post-installation script subprocess returned error exit status 1\n" +
+            "E: Sub-process /usr/bin/dpkg returned an error code (1)"
+        val msg = failure(stderr = steps(install = install))
+        assertFalse(msg, msg == D.Messages.SIGN_IN)
+        // The toast may shorten the package name to fit, so match only its start.
+        assertTrue(msg, msg.contains("dpkg could not set up ca-"))
+    }
+
     @Test fun deadMirrorWithRealDpkgErrorReportsDpkg() {
         assertEquals(
             "Failed to install Python: dpkg could not set up python",
