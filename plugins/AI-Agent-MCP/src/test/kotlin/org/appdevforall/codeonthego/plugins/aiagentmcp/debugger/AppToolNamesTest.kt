@@ -178,4 +178,35 @@ class AppToolNamesTest {
         val outcome = invoke("db_notes_query")
         assertTrue(outcome.errorMessage, outcome.isSuccess)
     }
+
+    /**
+     * The first 200 characters of `read_sql_template`'s description as it is offered for [app], which is all of it
+     * that AI Core puts in the prompt (PromptToolBudget.MAX_DESCRIPTION_CHARS in AI-Core). The offered text starts
+     * with the app's own prefix, so the window is measured with it.
+     */
+    private fun templateHeadFor(app: String): String {
+        connectAll(app to fake("t", tool(SqlTemplateRead.VARIABLES_TOOL, true)))
+        val description = offered().values.single { it.name.endsWith(SqlTemplateRead.TOOL_NAME) }.description
+        assertTrue(description, description.startsWith("$app (SQLite debugger): "))
+        return description.take(200)
+    }
+
+    /** What the model must not miss: nothing runs, a partial result says so, and how to run the SQL. */
+    private val templateEssentials = listOf(
+        "nothing is run", "-- not read", "-- truncated", "incomplete", "query or execute", "one statement at a time", "args",
+    )
+
+    @Test
+    fun `read_sql_template's prompt window keeps the essentials for a long application ID`() {
+        val head = templateHeadFor("com.example.longer.application.id")
+        for (word in templateEssentials) assertTrue("\"$word\" is not in the first 200 characters: $head", head.contains(word))
+    }
+
+    @Test
+    fun `read_sql_template's prompt window also says how to list templates for a usual application ID`() {
+        val head = templateHeadFor("com.example.myapplication")
+        for (word in templateEssentials + "No template: lists") {
+            assertTrue("\"$word\" is not in the first 200 characters: $head", head.contains(word))
+        }
+    }
 }
