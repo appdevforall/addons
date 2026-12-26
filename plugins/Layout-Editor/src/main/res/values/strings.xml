@@ -228,4 +228,9 @@
     <string name="api_key_cannot_be_empty">API Key cannot be empty.</string>
     <string name="api_key_saved_securely">API Key saved securely.</string>
     <string name="obfuscated_api_key">••••••••••••••••••••</string>
+    <string name="drawable_preview_tab_tooltip">Shows the image or vector drawable you opened</string>
+    <string name="drawable_preview_size_px">%1$d x %2$d px</string>
+    <string name="drawable_preview_size_dp">%1$d x %2$d dp</string>
+    <string name="drawable_preview_error_image">This image can\'t be shown. The file may be damaged, or Android can\'t read its format.</string>
+    <string name="drawable_preview_error_vector">This vector can\'t be drawn. Check that its XML is a valid vector drawable.</string>
 </resources>
