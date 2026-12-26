@@ -32,6 +32,7 @@
     <string name="error_no_project">No project is currently open</string>
 
     <string name="error_required">Required</string>
+    <string name="error_password_mismatch">Key password must match keystore password</string>
     <string name="error_country_length">Must be exactly 2 characters</string>
     <string name="generating_keystore">Generating keystore…</string>
     <string name="form_cleared">Form cleared</string>

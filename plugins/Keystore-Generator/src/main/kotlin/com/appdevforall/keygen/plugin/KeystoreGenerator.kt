@@ -96,6 +96,12 @@ object KeystoreGenerator {
      * @return Result of the generation operation
      */
     fun generateKeystore(config: KeystoreConfig, outputDirectory: File): KeystoreGenerationResult {
+        if (!config.keystorePassword.contentEquals(config.keyPassword)) {
+            return KeystoreGenerationResult.Error(
+                "Key password must match keystore password for PKCS12 keystores"
+            )
+        }
+
         return try {
             // Ensure output directory exists
             if (!outputDirectory.exists()) {
@@ -124,8 +130,8 @@ object KeystoreGenerator {
 
             val certificate = certificateBuilder.build(signer)
 
-            // 3. Create a keystore instance and store the key entry
-            val keyStore = KeyStore.getInstance("BKS")
+            // 3. Create a PKCS12 keystore (natively readable by both Android and OpenJDK/AGP)
+            val keyStore = KeyStore.getInstance("PKCS12", "BC")
             keyStore.load(null, null)
 
             val javaCertificate = JcaX509CertificateConverter()
@@ -192,8 +198,12 @@ object KeystoreGenerator {
 
         if (config.keystoreName.isBlank()) {
             errors.add("Keystore name cannot be empty")
-        } else if (!config.keystoreName.endsWith(".jks") && !config.keystoreName.endsWith(".keystore")) {
-            errors.add("Keystore name should end with .jks or .keystore")
+        } else if (
+            !config.keystoreName.endsWith(".jks") &&
+            !config.keystoreName.endsWith(".keystore") &&
+            !config.keystoreName.endsWith(".p12")
+        ) {
+            errors.add("Keystore name should end with .jks, .keystore, or .p12")
         }
 
         if (config.keystorePassword.isEmpty()) {
@@ -210,6 +220,14 @@ object KeystoreGenerator {
             errors.add("Key password cannot be empty")
         } else if (config.keyPassword.size < 6) {
             errors.add("Key password should be at least 6 characters")
+        }
+
+        if (
+            config.keystorePassword.isNotEmpty() &&
+            config.keyPassword.isNotEmpty() &&
+            !config.keystorePassword.contentEquals(config.keyPassword)
+        ) {
+            errors.add("Key password must match keystore password for PKCS12 keystores")
         }
 
         if (config.certificateName.isBlank()) {
