@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="@string/app_name">
+
+        <!-- Plugin metadata -->
+        <meta-data
+            android:name="plugin.id"
+            android:value="org.appdevforall.keymapeditor" />
+
+        <meta-data
+            android:name="plugin.name"
+            android:value="Keymap Editor" />
+
+        <meta-data
+            android:name="plugin.version"
+            android:value="${pluginVersion}" />
+
+        <meta-data
+            android:name="plugin.description"
+            android:value="Edit Code on the Go's keyboard shortcuts without touching keybindings.json. Lists every command and action with its shortcuts, records a new shortcut when you press it, and warns when two shortcuts share a key. Add, change, remove or reset any shortcut; changes apply at once." />
+
+        <meta-data
+            android:name="plugin.author"
+            android:value="App Dev For All" />
+
+        <!-- IdeKeymapService and the keymap.write permission ship with ADFA-7596. An IDE without
+             them refuses to install a plugin that declares keymap.write. -->
+        <meta-data
+            android:name="plugin.min_ide_version"
+            android:value="26.51" />
+        <meta-data
+            android:name="plugin.max_ide_version"
+            android:value="99.0.0" />
+
+        <!-- keymap.write: replace the user's keybindings.json through IdeKeymapService. Reading
+             the keymap needs no permission. -->
+        <meta-data
+            android:name="plugin.permissions"
+            android:value="keymap.write" />
+
+        <meta-data
+            android:name="plugin.main_class"
+            android:value="org.appdevforall.keymapeditor.KeymapEditorPlugin" />
+
+        <meta-data
+            android:name="plugin.vcs_revision"
+            android:value="${pluginVcsRevision}" />
+        <meta-data
+            android:name="plugin.build_timestamp"
+            android:value="${pluginBuildTimestamp}" />
+
+        <!-- Plugin Manager icons. Required for debug builds. Paths are inside the .cgp zip. -->
+        <meta-data
+            android:name="plugin.icon_day"
+            android:value="assets/icon_day.png" />
+        <meta-data
+            android:name="plugin.icon_night"
+            android:value="assets/icon_night.png" />
+
+    </application>
+
+</manifest>

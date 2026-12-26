@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One command or action: its title and ID, its bindings, then Add and Reset. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_sm"
+    android:background="@color/plugin_surface_variant"
+    android:orientation="vertical"
+    android:padding="@dimen/space_md">
+
+    <TextView
+        android:id="@+id/keTargetTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/plugin_on_surface"
+        android:textSize="@dimen/text_body"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/keTargetId"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="monospace"
+        android:textColor="@color/plugin_text_muted"
+        android:textIsSelectable="true"
+        android:textSize="@dimen/text_mono" />
+
+    <LinearLayout
+        android:id="@+id/keBindings"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/keAdd"
+            style="@style/RowButton"
+            android:text="@string/ke_add" />
+
+        <Button
+            android:id="@+id/keReset"
+            style="@style/RowButton"
+            android:text="@string/ke_reset" />
+
+    </LinearLayout>
+
+</LinearLayout>

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Keymap Editor</string>
+
+    <string name="ke_title">Keyboard shortcuts</string>
+    <string name="ke_back">Back</string>
+    <string name="ke_search_hint">Search commands, actions or keys</string>
+    <string name="ke_loading">Loading shortcuts…</string>
+    <string name="ke_empty">No command or action matches your search.</string>
+    <string name="ke_unavailable">Code on the Go could not open its keymap: %1$s</string>
+    <string name="ke_no_permission">This plugin lacks the keymap.write permission, so it cannot save changes.</string>
+    <string name="ke_file_problems">Your keybindings.json has entries Code on the Go cannot read. Saving from here drops them. First problem: %1$s</string>
+    <string name="ke_hardware_keyboard_note">Shortcuts need a hardware keyboard. You can also type a shortcut, such as ctrl+shift+e.</string>
+
+    <string name="ke_no_shortcut">No shortcut</string>
+    <string name="ke_add">Add shortcut</string>
+    <string name="ke_edit">Edit</string>
+    <string name="ke_remove">Remove</string>
+    <string name="ke_reset">Reset to default</string>
+    <string name="ke_source_default">default</string>
+    <string name="ke_source_user">yours</string>
+    <string name="ke_in_text_fields">works in text fields</string>
+    <string name="ke_binding_detail">%1$s · %2$s</string>
+
+    <string name="ke_context_global">Everywhere</string>
+    <string name="ke_context_main">Projects screen</string>
+    <string name="ke_context_editor">Editor</string>
+    <string name="ke_context_modal">Dialogs</string>
+
+    <string name="ke_dialog_title_add">Add a shortcut for %1$s</string>
+    <string name="ke_dialog_title_edit">Change the shortcut for %1$s</string>
+    <string name="ke_record">Record</string>
+    <string name="ke_recording">Press the keys…</string>
+    <string name="ke_key_label">Shortcut</string>
+    <string name="ke_key_hint">ctrl+shift+e</string>
+    <string name="ke_where_label">Works on</string>
+    <string name="ke_text_input_label">Also works while typing in a text field</string>
+    <string name="ke_arguments_label">Arguments</string>
+    <string name="ke_argument_required">%1$s (required)</string>
+    <string name="ke_save">Save</string>
+    <string name="ke_cancel">Cancel</string>
+    <string name="ke_saving">Saving…</string>
+
+    <string name="ke_error_key">Enter one shortcut: modifiers and a key joined with +, such as ctrl+shift+e.</string>
+    <string name="ke_error_altgr">The right Alt key (AltGr) types characters and never triggers a shortcut. Use the left Alt key.</string>
+    <string name="ke_error_unknown_key">That key has no name Code on the Go can use.</string>
+    <string name="ke_error_context">Choose at least one place where the shortcut works.</string>
+    <string name="ke_error_argument">Fill in %1$s.</string>
+    <string name="ke_error_number">%1$s must be a whole number.</string>
+    <string name="ke_conflict">Also bound to %1$s on %2$s. Your shortcuts win over defaults; between two of the same kind, the more specific place wins.</string>
+    <string name="ke_save_failed">Not saved: %1$s</string>
+    <string name="ke_saved">Saved. The shortcut works now.</string>
+    <string name="ke_reset_done">Restored the default shortcuts for %1$s.</string>
+    <string name="ke_removed">Removed %1$s.</string>
+
+</resources>
