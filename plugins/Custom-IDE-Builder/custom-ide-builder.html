@@ -63,7 +63,11 @@
       folder can still change the name when it creates the file, so the finished message names the file as
       the folder reports it, or says that the folder did not report a name.</li>
     <li><b>Release builds only.</b> It is made for the release build of Code on the Go, which reads its
-      bundled add-ons from <code>assets/plugins/</code> and <code>assets/templates/</code> in its APK.</li>
+      bundled add-ons from <code>assets/plugins/</code> and <code>assets/templates/</code> in its APK.
+      <b>Build APK</b> works only when the installed Code on the Go can install bundled add-ons, which its
+      APK shows with the index <code>assets/bundled-addons.tsv</code>. Code on the Go 26.51 and debug builds
+      cannot, so the build stops with a message instead of making a copy that would start without its
+      add-ons.</li>
     <li><b>Installing the copy.</b> It installs only after Code on the Go is uninstalled, because it is signed
       with a different key.</li>
   </ul>

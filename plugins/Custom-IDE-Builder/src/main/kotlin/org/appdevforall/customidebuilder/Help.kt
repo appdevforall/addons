@@ -76,7 +76,8 @@ object Help {
             "Copy the app, add the add-ons, sign it and save it.",
             "<p>Runs in the background. The app is copied without recompressing, so it takes about as long as " +
                 "copying the file, plus the time to sign it. The keystore is read again for the build, and the " +
-                "build stops if the key in it is no longer the one whose fingerprint was shown.</p>",
+                "build stops if the key in it is no longer the one whose fingerprint was shown. It also stops if " +
+                "this Code on the Go cannot install bundled add-ons (26.51 and debug builds cannot).</p>",
             more,
         ),
         PluginTooltipEntry(

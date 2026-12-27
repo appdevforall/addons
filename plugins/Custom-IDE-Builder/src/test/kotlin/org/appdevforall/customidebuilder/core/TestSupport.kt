@@ -52,7 +52,7 @@ object TestSupport {
      * An APK-shaped zip made with java.util.zip: deflated entries (which ZipOutputStream writes with data
      * descriptors), stored entries, an old add-on bundle and an old v1 signature.
      */
-    fun syntheticApk(file: File, extra: Map<String, Pair<Int, ByteArray>> = emptyMap()): Map<String, ByteArray> {
+    fun syntheticApk(file: File, extra: Map<String, Pair<Int, ByteArray>> = emptyMap(), without: Set<String> = emptySet()): Map<String, ByteArray> {
         val content = linkedMapOf<String, Pair<Int, ByteArray>>(
             "AndroidManifest.xml" to (ZipEntry.DEFLATED to text(3000)),
             "classes.dex" to (ZipEntry.DEFLATED to text(200_000)),
@@ -69,6 +69,7 @@ object TestSupport {
             "META-INF/services/example.Service" to (ZipEntry.DEFLATED to "x\n".toByteArray()),
         )
         content.putAll(extra)
+        content.keys.removeAll(without)
         ZipOutputStream(file.outputStream()).use { zip ->
             for ((name, pair) in content) {
                 val (method, data) = pair

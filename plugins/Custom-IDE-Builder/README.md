@@ -14,7 +14,11 @@ Everything with logic is in `org.appdevforall.customidebuilder.core` and imports
 scripts/build-plugins.sh Custom-IDE-Builder   # from the repository root: the .cgp, build/plugin/custom-ide-builder.cgp
 ```
 
-Works with Code on the Go 26.51 and later (`plugin.min_ide_version` 26.51, `plugin.max_ide_version` 99).
+Loads in Code on the Go 26.51 and later (`plugin.min_ide_version` 26.51, `plugin.max_ide_version` 99), but
+builds only from a host whose APK has `assets/bundled-addons.tsv`: every release build of a Code on the Go
+that installs bundled add-ons writes one, empty when it bundles nothing. 26.51 and debug builds have none,
+so Build refuses them rather than make a copy that would start without its add-ons. Code on the Go does
+not enforce `min_ide_version`, so this check is the gate.
 
 | File | Does |
 |---|---|
