@@ -15,6 +15,7 @@ class HostInfo(
     val splitDirs: List<String>,
     val label: String,
     val versionName: String?,
+    val versionCode: Long,
     val minSdk: Int,
 )
 
@@ -32,13 +33,15 @@ object AndroidBits {
         if (app.applicationInfo.sourceDir.endsWith(".cgp", ignoreCase = true)) app = fallback.applicationContext
         val info = app.applicationInfo
         val pm = app.packageManager
+        val pkg = pm.getPackageInfo(app.packageName, 0)
         @Suppress("DEPRECATION")
-        val versionName = pm.getPackageInfo(app.packageName, 0).versionName
+        val versionCode = if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()
         return HostInfo(
             apk = File(info.sourceDir),
             splitDirs = info.splitSourceDirs?.toList().orEmpty(),
             label = pm.getApplicationLabel(info).toString(),
-            versionName = versionName,
+            versionName = pkg.versionName,
+            versionCode = versionCode,
             minSdk = info.minSdkVersion,
         )
     }

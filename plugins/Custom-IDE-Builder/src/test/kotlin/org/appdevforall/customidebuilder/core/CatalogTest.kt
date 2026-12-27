@@ -23,6 +23,9 @@ class CatalogTest {
 
     private fun catalog(vararg entries: String) = """{"schemaVersion":2,"generated":"x","addons":[${entries.joinToString(",")}]}"""
 
+    /** versionCode of a v8 build at hour 10 on [date] (`YYYY-MM-DD`): `10 * YYMMDDHH + 2`. */
+    private fun code(date: String): Long = ("${date.substring(2).replace("-", "")}10".toLong()) * 10 + 2
+
     @Test
     fun filtersByMinAppVersionAndType() {
         val parsed = Catalog.parse(
@@ -37,29 +40,37 @@ class CatalogTest {
                 entry("plugin", "nomin", ""),
             ),
         )
-        val offer = Catalog.offer(parsed.addons, "26.45")
+        val offer = Catalog.offer(parsed.addons, code("2026-11-03"))
         assertTrue(offer.hostVersionKnown)
         assertEquals(listOf("nomin", "old", "same", "tpl"), offer.addons.map { it.slug }.sorted())
         assertEquals(listOf(AddonKind.PLUGIN, AddonKind.PLUGIN, AddonKind.PLUGIN, AddonKind.TEMPLATE), offer.addons.map { it.kind })
     }
 
     @Test
-    fun hostVersionNamesAreReadLeniently() {
-        val all = Catalog.parse(catalog(entry("plugin", "p", "26.45"))).addons
-        assertEquals(1, Catalog.offer(all, "v26.45-abc123-release").addons.size)
-        assertEquals(0, Catalog.offer(all, "26.44").addons.size)
-        assertEquals(1, Catalog.offer(all, "26.45.1").addons.size)
-        assertEquals(0, Catalog.offer(all, "25.99").addons.size)
-        assertEquals(1, Catalog.offer(all, "100.0").addons.size)
+    fun thePublic2651ApkIsRead2651NotAsANewerVersion() {
+        // versionName C-r-1215-0149, versionCode 261215122: the APK on the download page.
+        assertEquals(listOf(26, 51), AppVersion.fromVersionCode(261215122L))
+        val all = Catalog.parse(catalog(entry("plugin", "now", "26.51"), entry("plugin", "next", "26.52"), entry("plugin", "later", "27.01"))).addons
+        assertEquals(listOf("now"), Catalog.offer(all, 261215122L).addons.map { it.slug })
     }
 
     @Test
-    fun anUnreadableHostVersionOffersEverythingAndSaysSo() {
-        val all = Catalog.parse(catalog(entry("plugin", "p", "26.45"))).addons
-        for (v in listOf(null, "", "unknown")) {
+    fun theReleaseIsTheIsoWeekOfTheBuildDate() {
+        assertEquals(listOf(26, 45), AppVersion.fromVersionCode(code("2026-11-02")))
+        assertEquals(listOf(26, 44), AppVersion.fromVersionCode(code("2026-11-01")))
+        assertEquals(listOf(26, 1), AppVersion.fromVersionCode(code("2025-12-29")))
+        assertEquals(listOf(26, 53), AppVersion.fromVersionCode(code("2027-01-01")))
+        assertEquals(listOf(27, 1), AppVersion.fromVersionCode(code("2027-01-04")))
+        assertEquals(listOf(26, 9), AppVersion.fromVersionCode(code("2026-02-24")))
+    }
+
+    @Test
+    fun anUnreadableHostVersionOffersOnlyAddonsWithoutAMinimumAndSaysSo() {
+        val all = Catalog.parse(catalog(entry("plugin", "p", "26.45"), entry("plugin", "nomin", ""))).addons
+        for (v in listOf(null, 0L, 1234L, 261315122L, 261232102L, 261215252L, 2612151220L)) {
             val offer = Catalog.offer(all, v)
-            assertFalse(offer.hostVersionKnown)
-            assertEquals(1, offer.addons.size)
+            assertFalse("$v", offer.hostVersionKnown)
+            assertEquals("$v", listOf("nomin"), offer.addons.map { it.slug })
         }
     }
 

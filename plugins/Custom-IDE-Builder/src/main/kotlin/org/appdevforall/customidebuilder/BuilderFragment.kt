@@ -327,15 +327,15 @@ class BuilderFragment : Fragment() {
                 "This reads the list of add-ons and downloads the ones you choose from addons.appdevforall.org, " +
                     "which is off this device. Nothing else is sent.",
             )
-            .setPositiveButton("Continue") { _, _ -> Session.fetchOffer(hostVersionName()) }
+            .setPositiveButton("Continue") { _, _ -> Session.fetchOffer(hostVersionCode()) }
             .setNegativeButton("Cancel", null)
             .show()
         tooltipOnDialog(dialog, Help.WEBSITE)
     }
 
-    private fun hostVersionName(): String? =
+    private fun hostVersionCode(): Long? =
         try {
-            AndroidBits.hostInfo(CustomIdeBuilderPlugin.context?.androidContext, requireContext()).versionName
+            AndroidBits.hostInfo(CustomIdeBuilderPlugin.context?.androidContext, requireContext()).versionCode
         } catch (e: Exception) {
             null
         }
@@ -349,7 +349,7 @@ class BuilderFragment : Fragment() {
         val labels = offer.addons.map { "${it.name} ${it.version} (${it.kind.name.lowercase()}, ${megabytes(it.size)})" }.toTypedArray()
         val checked = BooleanArray(labels.size)
         if (!offer.hostVersionKnown) {
-            Session.message = "This app's version could not be read, so every add-on is listed."
+            Session.message = "This app's release could not be read, so only add-ons that need no particular release are listed."
             messageLabel.text = Session.message
         }
         val dialog = AlertDialog.Builder(requireContext())

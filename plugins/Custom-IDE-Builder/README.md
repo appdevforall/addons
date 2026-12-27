@@ -30,7 +30,7 @@ not enforce `min_ide_version`, so this check is the gate.
 | `Staging.kt` | Names the copy of a picked file (`<n>/addon.cgp`, never the provider's name) and checks a path is inside the staging folder before any write or delete |
 | `Keystores.kt` | Detects PKCS12 or BKS, rejects JKS with the `keytool` conversion, loads a key |
 | `Signing.kt` | apksig: signs v1, v2 and v3, then verifies |
-| `Catalog.kt`, `Download.kt` | The v2 catalog, `minAppVersion` filtering, verified downloads from `addons.appdevforall.org` only |
+| `Catalog.kt`, `Download.kt` | The v2 catalog, `minAppVersion` filtering against the release read from the app's versionCode (its versionName holds none), verified downloads from `addons.appdevforall.org` only |
 | `Pipeline.kt` | Rewrite, sign, verify, check alignment |
 | `FinishingLaunch.kt` | Launches a job and runs its end exactly once, even when a Cancel lands before the job starts |
 
