@@ -182,13 +182,51 @@ class GeminiToolProtocolTest {
     }
 
     @Test
-    fun givenAFunctionCallWithNoIdOfItsOwn_whenParsed_thenItIsIdentifiedByName() {
-        // Gemini pairs a functionResponse by name, so the name is the only id there is.
-        val call = GeminiToolProtocol.toolCallOf(JSONObject().put("name", "gradle_sync"))
+    fun givenTwoCallsToOneToolWithNoIdOfTheirOwn_whenParsed_thenEachGetsItsOwnStandInId() {
+        // The name alone made both calls share one id, so their results could not be told apart.
+        val first = GeminiToolProtocol.toolCallOf(JSONObject().put("name", "gradle_sync"))
+        val second = GeminiToolProtocol.toolCallOf(JSONObject().put("name", "gradle_sync"))
 
-        assertEquals("gradle_sync", call.callId)
-        assertEquals("gradle_sync", call.name)
-        assertTrue(call.args!!.isEmpty())
+        assertTrue(first.callId != second.callId)
+        assertTrue(GeminiToolProtocol.isSynthetic(first.callId))
+        assertEquals("gradle_sync", first.name)
+        assertTrue(first.args!!.isEmpty())
+    }
+
+    @Test
+    fun givenAFunctionCallWithItsOwnId_whenParsed_thenThatIdIsKept() {
+        val call = GeminiToolProtocol.toolCallOf(JSONObject().put("name", "gradle_sync").put("id", "fc_1"))
+
+        assertEquals("fc_1", call.callId)
+        assertTrue(!GeminiToolProtocol.isSynthetic(call.callId))
+    }
+
+    @Test
+    fun givenAChunk_whenParsed_thenItsPartsAreKeptAsReceivedWithTheirSignature() {
+        val chunk = GeminiToolProtocol.parseChunk(
+            JSONObject(
+                """{"candidates":[{"content":{"role":"model","parts":[""" +
+                    """{"functionCall":{"name":"read_file","args":{"path":"a.kt"}},"thoughtSignature":"CiQB+sig/=="}]}}]}"""
+            )
+        )
+
+        assertEquals("CiQB+sig/==", chunk.parts.single().getString("thoughtSignature"))
+    }
+
+    @Test
+    fun givenATurnWithACall_whenSaved_thenAnEmptyUnsignedTextPartIsLeftOutAndTheRestKept() {
+        val call = GeminiToolProtocol.toolCallOf(JSONObject().put("name", "read_file").put("id", "fc_1"))
+        val parts = listOf(
+            JSONObject().put("text", ""),
+            JSONObject().put("text", "").put("thoughtSignature", "sig"),
+            JSONObject().put("functionCall", JSONObject().put("name", "read_file")),
+        )
+
+        val saved = GeminiToolProtocol.savedTurn(parts, listOf(call))!!
+
+        assertEquals(2, saved.parts.length())
+        assertEquals(listOf("fc_1" to "read_file"), saved.calls)
+        assertEquals(null, GeminiToolProtocol.savedTurn(parts, emptyList()))
     }
 
     @Test

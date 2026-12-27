@@ -6,6 +6,7 @@ import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ToolCal
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ToolDefinition
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Gemini's half of the native function-calling protocol: tool schemas out, `functionCall` parts in.
@@ -47,11 +48,14 @@ internal object GeminiToolProtocol {
      * @property text the chunk's text parts, concatenated.
      * @property calls the chunk's `functionCall` parts.
      * @property finishReason why generation stopped, on the chunk that carries it.
+     * @property parts the chunk's parts as received, `thoughtSignature` included, to send the turn
+     *   back with its calls' results.
      */
     data class StreamChunk(
         val text: String,
         val calls: List<ToolCallRequest>,
         val finishReason: String?,
+        val parts: List<JSONObject> = emptyList(),
     ) {
         companion object {
             /** A chunk carrying nothing, for a payload that would not parse. */
@@ -75,19 +79,30 @@ internal object GeminiToolProtocol {
 
         val text = StringBuilder()
         val calls = mutableListOf<ToolCallRequest>()
+        val kept = mutableListOf<JSONObject>()
         for (i in 0 until parts.length()) {
             val part = parts.getJSONObject(i)
+            kept += part
             val functionCall = part.optJSONObject("functionCall")
             if (functionCall != null) calls += toolCallOf(functionCall) else text.append(part.optString("text"))
         }
-        return StreamChunk(text.toString(), calls, finishReason)
+        return StreamChunk(text.toString(), calls, finishReason, kept)
     }
+
+    /** Prefix of a stand-in call id; see [toolCallOf]. */
+    private const val SYNTHETIC_PREFIX = "gemini-call-"
+
+    private val syntheticIds = AtomicLong()
+
+    /** Whether [id] is a stand-in [toolCallOf] made for a call Gemini sent without one. */
+    fun isSynthetic(id: String): Boolean = id.startsWith(SYNTHETIC_PREFIX)
 
     /**
      * Reads one `functionCall` part.
      *
-     * Gemini pairs a `functionResponse` by name rather than by id, so a call with no `id` of its
-     * own is identified by its name — never by a synthetic id the API would not recognise.
+     * A call with no `id` of its own gets a stand-in unique in this process: the name alone made
+     * two calls to one tool in a turn share an id, so their results could not be told apart. The
+     * stand-in is never sent: Gemini pairs such a response by name and order.
      *
      * @param functionCall the part's `functionCall` object
      * @return the call, with its arguments already structured
@@ -98,7 +113,26 @@ internal object GeminiToolProtocol {
         functionCall.optJSONObject("args")?.let { declared ->
             for (key in declared.keys()) args[key] = declared.get(key)
         }
-        return ToolCallRequest(functionCall.optString("id").ifEmpty { name }, name, args)
+        val id = functionCall.optString("id").ifEmpty { SYNTHETIC_PREFIX + syntheticIds.incrementAndGet() }
+        return ToolCallRequest(id, name, args)
+    }
+
+    /**
+     * The model turn [parts] make, to keep with [calls] so their results can be sent back paired;
+     * null when nothing was called. A text part that is empty and carries no signature is left
+     * out, as Gemini refuses an empty text part; every other part is kept exactly as received.
+     *
+     * @param parts every part the turn streamed, in order
+     * @param calls the calls those parts carried, in order
+     */
+    fun savedTurn(parts: List<JSONObject>, calls: List<ToolCallRequest>): CallLedger.SavedTurn? {
+        if (calls.isEmpty()) return null
+        val kept = JSONArray()
+        for (part in parts) {
+            val emptyText = part.length() == 1 && part.has("text") && part.optString("text").isEmpty()
+            if (!emptyText) kept.put(part)
+        }
+        return CallLedger.SavedTurn(kept, calls.map { it.callId to it.name })
     }
 
     /**
