@@ -3,11 +3,16 @@ package org.appdevforall.codeonthego.plugins.aicore.viewmodel
 import android.content.Context
 import android.content.SharedPreferences
 import org.appdevforall.codeonthego.plugins.aicore.models.AgentState
+import org.appdevforall.codeonthego.plugins.aicore.models.ToolResult
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.SHIPPED_ROOT
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.sharedPromptConfig
+import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
+import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.EditFileHandler
+import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.ReadFileHandler
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ChatMessage.Role
+import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ToolCallRequest
 import org.appdevforall.codeonthego.plugins.services.SharedServices
 import io.mockk.every
 import io.mockk.mockk
@@ -26,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Test
 
@@ -158,6 +164,43 @@ class ChatViewModelBareCallTest {
     }
 
     @Test
+    fun givenARunAnsweredByARespondBesideARepeatedRead_whenTheChatIsRestored_thenTheFollowUpStillSeesTheAnswer() {
+        // The loop takes the repeat for completion and keeps the answer (ASSUME_COMPLETE); the bubble must too.
+        send(scriptedViewModel(listOf(readA), listOf(readA, answer("done"))), "read a.kt")
+
+        send(scriptedViewModel(listOf(answer("ok"))), "and b.kt?", minTurns = 1)
+
+        val followUp = sentHistories[2]
+        assertEquals(Role.ASSISTANT, followUp.last().role)
+        assertEquals("done", followUp.last().content)
+    }
+
+    @Test
+    fun givenACodeAnswerBesideARepeatedRead_whenTheReviewCorrectsIt_thenTheFollowUpSeesTheCorrection() {
+        val draft = "```kotlin\nval x = 1\n```"
+        val corrected = "```kotlin\nval x = 2\n```"
+        val viewModel = scriptedViewModel(listOf(readA), listOf(readA, answer(draft)), review = corrected)
+        send(viewModel, "read a.kt")
+
+        send(viewModel, "and b.kt?")
+
+        val followUp = sentHistories[2]
+        assertEquals(Role.ASSISTANT, followUp.last().role)
+        assertEquals(corrected, followUp.last().content)
+    }
+
+    @Test
+    fun givenAnAnswerRefusedAfterAFailedEdit_whenTheChatIsRestored_thenTheFollowUpDoesNotSeeIt() {
+        // The loop warns about the unmade change and then stops ABANDONED; it keeps neither answer.
+        send(scriptedViewModel(listOf(editA), listOf(answer("done"))), "fix a.kt", minTurns = 3)
+
+        send(scriptedViewModel(listOf(answer("ok"))), "and b.kt?", minTurns = 1)
+
+        val followUp = sentHistories[3]
+        assertFalse("a refused answer reached the restored history", followUp.any { it.role == Role.ASSISTANT && it.content.contains("done") })
+    }
+
+    @Test
     fun givenStaleEvidenceLeftBehind_whenANewRunStarts_thenItIsClearedBeforeTheFirstTurn() {
         // finishActivity clears the evidence on every exit that ran a tool, so no real run leaves any behind;
         // seeding it is the only way to see the start-of-run clear on its own.
@@ -175,12 +218,12 @@ class ChatViewModelBareCallTest {
         return field.get(viewModel) as List<*>
     }
 
-    /** Sends [text] and waits for its run to finish. */
-    private fun send(viewModel: ChatViewModel, text: String) {
+    /** Sends [text] and waits for its run, of at least [minTurns] model turns, to finish. */
+    private fun send(viewModel: ChatViewModel, text: String, minTurns: Int = 2) {
         generated.set(0)
         val turns = sentHistories.size
         awaitCondition { viewModel.sendMessage(text) }
-        awaitCondition { sentHistories.size >= turns + 2 && viewModel.agentState.value !is AgentState.Processing }
+        awaitCondition { sentHistories.size >= turns + minTurns && viewModel.agentState.value !is AgentState.Processing }
         awaitCondition { viewModel.canChangePrompts.value || viewModel.agentState.value is AgentState.Error }
     }
 
@@ -222,6 +265,51 @@ class ChatViewModelBareCallTest {
             checkBackendAvailability()
             awaitCondition { isBackendAvailable.value }
         }.also(viewModels::add).also { current = it }
+    }
+
+    private val readA = ToolCallRequest("r1", "read_file", mapOf("file_path" to "a.kt"))
+    private val editA = ToolCallRequest("e1", "edit_file", mapOf("file_path" to "a.kt"))
+
+    private fun answer(message: String) = ToolCallRequest("a1", "respond", mapOf("message" to message))
+
+    /**
+     * The real read and edit tools, so the shipped descriptions fit them, but the read always succeeds and the edit
+     * always fails, with no dialog.
+     */
+    private val fakeTools = listOf(
+        object : ToolHandler by ReadFileHandler(mockk(relaxed = true)) {
+            override val requiresApproval = false
+            override suspend fun execute(args: Map<String, Any?>) = ToolResult.success("read", "class A")
+        },
+        object : ToolHandler by EditFileHandler(mockk(relaxed = true)) {
+            override val requiresApproval = false
+            override suspend fun execute(args: Map<String, Any?>) = ToolResult.failure("no match")
+        },
+    )
+
+    /**
+     * A ViewModel with [fakeTools] whose backend answers each run's turn n with the native calls [turns] holds at n,
+     * the last of them for every turn after, and no prose. The answer review returns [review] when set.
+     */
+    private fun scriptedViewModel(vararg turns: List<ToolCallRequest>, review: String? = null): ChatViewModel {
+        val viewModel = newViewModel()
+        val service = SharedServices.get(LlmInferenceService::class.java)!!
+        every { service.generateStreamingWithTools(any(), any(), any(), any(), any()) } answers {
+            sentHistories += arg<List<LlmInferenceService.ChatMessage>>(1).toList()
+            sentPrompts += arg<String>(0)
+            val callback = arg<LlmInferenceService.ToolStreamCallback>(4)
+            turns[generated.getAndIncrement().coerceAtMost(turns.size - 1)].forEach(callback::onToolCall)
+            // A restored chat keeps only a finished bubble, one with a duration.
+            Thread.sleep(2)
+            callback.onComplete(LlmInferenceService.LlmResponse.success("", 4, 10))
+        }
+        if (review != null) {
+            every { service.generateCompletion(match { it.contains("val x = 1") }, any()) } returns
+                CompletableFuture.completedFuture(LlmInferenceService.LlmResponse.success("$review\n<<END OF ANSWER>>", 4, 10))
+        }
+        ChatViewModel::class.java.getDeclaredField("builtInHandlers").apply { isAccessible = true }.set(viewModel, fakeTools)
+        ChatViewModel::class.java.getDeclaredMethod("rebuildAgentTools").apply { isAccessible = true }.invoke(viewModel)
+        return viewModel
     }
 
     private var current: ChatViewModel? = null

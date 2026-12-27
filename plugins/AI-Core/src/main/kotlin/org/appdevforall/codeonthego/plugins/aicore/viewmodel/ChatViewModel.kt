@@ -45,9 +45,7 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.ToolCallExtractor
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolExecutionTracker
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolOutputBudget
-import org.appdevforall.codeonthego.plugins.aicore.tool.isTerminalToolName
 import org.appdevforall.codeonthego.plugins.aicore.tool.pathsIn
-import org.appdevforall.codeonthego.plugins.aicore.tool.respondMessageOf
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.PathGuard
@@ -371,7 +369,8 @@ class ChatViewModel(
      *
      * @property messageId the bubble it was shown in.
      * @property displayText the bubble's text.
-     * @property historyText what the model wrote, as the transcript keeps it.
+     * @property historyText the turn the transcript keeps for it: what the model wrote, then the answer of a native
+     *   respond when the run ended on one; see [AgentLoop.Result.answerTurn].
      * @property historyIndex where that turn was appended to the transcript.
      */
     private data class CodeReply(val messageId: String, val displayText: String, val historyText: String, val historyIndex: Int)
@@ -379,6 +378,10 @@ class ChatViewModel(
     /** This run's last reply holding code; written on the stream's thread, read after the loop. */
     @Volatile
     private var runCodeReply: CodeReply? = null
+
+    /** The bubble of this run's latest model turn, which [AgentLoop.Result.answerTurn] belongs to. */
+    @Volatile
+    private var runReplyMessageId: String? = null
 
     /** Whether this run changed the project; its answer then reports that, and is not reviewed. */
     @Volatile
@@ -1129,6 +1132,7 @@ class ChatViewModel(
         runToolLog.clear()
         runEvidence.clear()
         runCodeReply = null
+        runReplyMessageId = null
         runChangedProject = false
         // Created here, on Main, so the retry point below names the prompt it belongs to.
         val userChatMessage = ChatMessage(
@@ -1280,6 +1284,7 @@ class ChatViewModel(
                     )
                     rollBack = false
                     if (loopResult.completed && generationEpoch.get() == epoch) {
+                        loopResult.answerTurn?.let { keepAnswerTurn(it) }
                         runCodeReply?.let { draft -> reviewAnswer(llmService, userMessage, draft, history, epoch) }
                     }
                     AgentTrace.endRun(loopResult.reason.name, loopResult.turns)
@@ -1409,6 +1414,25 @@ class ChatViewModel(
         addSystemMessage(str(notice), MessageStatus.SENT)
         withContext(Dispatchers.Main) { setState(AgentState.Processing(str(R.string.msg_generating))) }
         return compacted
+    }
+
+    /**
+     * Saves the answer turn the loop stored as the last reply's bubble's history text, and as the code reply's, so a
+     * restored chat and the answer review see the turn the live history holds. Taken from the loop, not worked out
+     * again here: the loop alone knows whether it kept the answer.
+     *
+     * @param answerTurn the run's [AgentLoop.Result.answerTurn].
+     */
+    private suspend fun keepAnswerTurn(answerTurn: String) {
+        val id = runReplyMessageId ?: return
+        runCodeReply = runCodeReply?.let { if (it.messageId == id) it.copy(historyText = answerTurn) else it }
+        withContext(Dispatchers.Main) {
+            // A silent turn's bubble was removed; its turn then has no bubble to restore from.
+            val shown = _messages.value.firstOrNull { it.id == id } ?: return@withContext
+            val updated = shown.copy(historyText = answerTurn.takeIf { it != shown.text })
+            _messages.value = _messages.value.map { if (it.id == id) updated else it }
+            syncMessageToSession(updated)
+        }
     }
 
     /**
@@ -1830,16 +1854,12 @@ class ChatViewModel(
                     // The transcript keeps what the model wrote, never the envelopes below; the calls
                     // themselves go along so each result can carry its call's id back.
                     val reply = AgentLoop.ModelReply(text = text, historyText = written, nativeCalls = calls)
-                    // The turn AgentLoop keeps for a reply that answers through a native respond alone: its prose, then
-                    // the answer. Saved with the bubble, so a restored chat and the answer review see that turn too.
-                    val answer = calls.takeIf { c -> c.isNotEmpty() && c.all { isTerminalToolName(it.name, RESPOND_TOOL) } }
-                        ?.firstNotNullOfOrNull { respondMessageOf(it.args.orEmpty()) }
-                    val turnText = listOf(written, answer.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
                     if (isStale()) {
                         // Already cancelled; the awaiting loop was unblocked by job cancel.
                         deferred.complete(reply)
                         return
                     }
+                    runReplyMessageId = agentMessageId
                     val durationMs = System.currentTimeMillis() - startTime
                     // Not from onModelTurn, which fires later and would order the trace wrongly.
                     AgentTrace.stage(
@@ -1883,7 +1903,7 @@ class ChatViewModel(
                     proseTurnShowedAnswer = toolCalls.isEmpty() &&
                         AgentReplyRenderer.showsAnswer(displayText, str(R.string.agent_no_response))
                     if (AnswerReview.holdsCode(displayText)) {
-                        runCodeReply = CodeReply(agentMessageId, displayText, turnText, turns.size)
+                        runCodeReply = CodeReply(agentMessageId, displayText, reply.historyText, turns.size)
                     }
                     // An unreadable call usually parses on a second try, so its bubble carries Retry.
                     val unparsed = toolCalls.isEmpty() && ToolCallExtractor.diagnoseUnparsedReply(text) != null
@@ -1896,7 +1916,7 @@ class ChatViewModel(
                             status = if (unparsed) MessageStatus.ERROR else MessageStatus.COMPLETED,
                             durationMs = durationMs,
                             // Only when it differs, so a turn is not stored twice over.
-                            historyText = turnText.takeIf { it != displayText }
+                            historyText = reply.historyText.takeIf { it != displayText }
                         )
                         _messages.value = _messages.value.map { if (it.id == agentMessageId) finalMsg else it }
                         syncMessageToSession(finalMsg)

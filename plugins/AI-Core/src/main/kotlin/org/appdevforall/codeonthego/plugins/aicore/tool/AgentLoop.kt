@@ -250,8 +250,12 @@ class AgentLoop(
      * outstanding, which is not the same as the loop simply having stopped.
      * @property turns model turns executed.
      * @property reason why the loop stopped.
+     * @property answerTurn the ASSISTANT turn a native terminal call's answer left last in the history: its
+     *   prose, then the answer. Null when the run stored none: a text-mode reply, whose turn already holds
+     *   the answer; a blank answer; or an answer the run refused, as an ABANDONED stop does, so a false
+     *   "done" is not kept. The one record of that turn, for a caller that saves the transcript elsewhere.
      */
-    data class Result(val turns: Int, val reason: StopReason) {
+    data class Result(val turns: Int, val reason: StopReason, val answerTurn: String? = null) {
         val completed: Boolean get() = reason == StopReason.COMPLETED
     }
 
@@ -397,24 +401,23 @@ class AgentLoop(
             // A native terminal call's answer is in its arguments, not in any turn: without it the next
             // prompt follows the last tool result, and the model does not know what it answered
             // (ADFA-7340). A text-mode reply's turn already holds the call, answer and all.
-            val recordAnswer: () -> Unit = {
+            // Returns the turn it stored, or null when it stored none; see [Result.answerTurn].
+            val recordAnswer: () -> String? = recordAnswer@{
                 val answer = terminal?.let { respondMessageOf(it.args) }.orEmpty()
-                if (answer.isNotBlank() && nativeOf[terminalIndex] != null) {
-                    val prose = reply.historyText
-                    if (prose.isBlank()) {
-                        history.add(ChatMessage(Role.ASSISTANT, answer))
-                    } else {
-                        history[proseIndex] = ChatMessage(Role.ASSISTANT, prose + "\n\n" + answer)
-                    }
-                }
+                if (answer.isBlank() || nativeOf[terminalIndex] == null) return@recordAnswer null
+                val prose = reply.historyText
+                val stored = if (prose.isBlank()) answer else prose + "\n\n" + answer
+                val turnMessage = ChatMessage(Role.ASSISTANT, stored)
+                if (prose.isBlank()) history.add(turnMessage) else history[proseIndex] = turnMessage
+                stored
             }
             if (terminal != null && realCalls.isEmpty()) {
                 if (unapplied.warn(turn, history, events)) continue
                 // Told once and answered again: the user's change is still not made.
                 if (unapplied.outstanding) return unapplied.stop(turn, StopReason.ABANDONED, events)
-                recordAnswer()
+                val answerTurn = recordAnswer()
                 events.onFinalAnswer(turn, respondMessageOf(terminal.args).orEmpty())
-                return Result(turn, StopReason.COMPLETED)
+                return Result(turn, StopReason.COMPLETED, answerTurn)
             }
 
             when (progress.inspect(realCalls)) {
@@ -434,9 +437,9 @@ class AgentLoop(
                     if (unapplied.outstanding) return unapplied.stop(turn, StopReason.ABANDONED, events)
                     // The turn that repeats also answered: that is the answer, so nothing is asked.
                     if (terminal != null) {
-                        recordAnswer()
+                        val answerTurn = recordAnswer()
                         events.onFinalAnswer(turn, respondMessageOf(terminal.args).orEmpty())
-                        return Result(turn, StopReason.COMPLETED)
+                        return Result(turn, StopReason.COMPLETED, answerTurn)
                     }
                     // A read-only question not yet answered looks the same as a finished write, so the
                     // run gets one turn to answer before it is ended; the repeated batch is not run.
