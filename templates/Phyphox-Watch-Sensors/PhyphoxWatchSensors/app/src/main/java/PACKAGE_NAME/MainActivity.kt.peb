@@ -107,7 +107,7 @@ class MainActivity : Activity(), SensorEventListener {
 			isFillViewport = true
 			addView(column)
 		})
-		showStopped()
+		showStopped(getString(R.string.idle))
 	}
 
 	// Leaving the screen stops streaming; onDestroy alone would leave a hidden activity
@@ -170,10 +170,12 @@ class MainActivity : Activity(), SensorEventListener {
 			statusView.setText(R.string.no_bluetooth)
 			return
 		}
-		val gattServer = bluetooth.openGattServer(this, gattCallback) ?: run {
+		val callback = GattCallback()
+		val gattServer = bluetooth.openGattServer(this, callback) ?: run {
 			statusView.setText(R.string.no_bluetooth)
 			return
 		}
+		gattCallback = callback
 		server = gattServer
 		advertiser = leAdvertiser
 
@@ -190,8 +192,10 @@ class MainActivity : Activity(), SensorEventListener {
 		pendingServices = services
 		if (!gattServer.addService(services.removeFirst())) {
 			gattServer.close()
+			gattCallback = null
 			server = null
 			advertiser = null
+			pendingServices.clear()
 			characteristics.clear()
 			statusView.text = getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE)
 			return
@@ -223,7 +227,8 @@ class MainActivity : Activity(), SensorEventListener {
 
 	private var pendingServices = ArrayDeque<BluetoothGattService>()
 
-	private fun stop() {
+	/** [status] says why, when it is not the user who stopped. */
+	private fun stop(status: String = getString(R.string.idle)) {
 		if (!running) return
 		running = false
 		getSystemService(SensorManager::class.java).unregisterListener(this)
@@ -231,22 +236,24 @@ class MainActivity : Activity(), SensorEventListener {
 			advertiser?.stopAdvertising(advertiseCallback)
 			server?.close()
 		}
+		gattCallback = null
 		server = null
 		advertiser = null
+		pendingServices.clear()
 		characteristics.clear()
 		synchronized(lock) {
 			subscriptions.clear()
 			inFlight.clear()
 			waiting.clear()
 		}
-		showStopped()
+		showStopped(status)
 	}
 
-	private fun showStopped() {
+	private fun showStopped(status: String) {
 		button.setText(R.string.start)
 		bpmView.text = getString(R.string.no_reading)
 		accelView.text = ""
-		statusView.setText(R.string.idle)
+		statusView.text = status
 	}
 
 	private fun setState(text: String) {
@@ -330,19 +337,26 @@ class MainActivity : Activity(), SensorEventListener {
 		}
 	}
 
-	private val gattCallback = object : BluetoothGattServerCallback() {
-		override fun onServiceAdded(status: Int, service: BluetoothGattService) {
-			if (!running) return
-			if (status != BluetoothGatt.GATT_SUCCESS) {
-				pendingServices.clear()
-				setState(getString(R.string.service_failed, status))
-				return
-			}
-			val next = pendingServices.removeFirstOrNull()
-			when {
-				next == null -> startAdvertising()
-				server?.addService(next) != true -> setState(getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE))
-			}
+	private fun onServiceRegistered(status: Int) {
+		if (status != BluetoothGatt.GATT_SUCCESS) {
+			stop(getString(R.string.service_failed, status))
+			return
+		}
+		val next = pendingServices.removeFirstOrNull()
+		when {
+			next == null -> startAdvertising()
+			server?.addService(next) != true -> stop(getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE))
+		}
+	}
+
+	private var gattCallback: GattCallback? = null
+
+	/** One per start(), so a late result from a server that stop() closed can be told apart. */
+	private inner class GattCallback : BluetoothGattServerCallback() {
+		// Handled on the main thread, like start() and stop(): a result that arrives during
+		// start() waits for it to finish, and advertising cannot begin after stop().
+		override fun onServiceAdded(status: Int, service: BluetoothGattService) = runOnUiThread {
+			if (gattCallback === this) onServiceRegistered(status)
 		}
 
 		override fun onConnectionStateChange(device: BluetoothDevice, status: Int, newState: Int) {
