@@ -126,6 +126,32 @@ class ClaudeRequestBuilderTest {
     }
 
     @Test
+    fun givenAPreviousRunEndedOnResults_whenANewPromptFollows_thenOnlyTheCurrentRunsThinkingIsSent() {
+        // A run that stops on MAX_ITERATIONS or a network error leaves its results last, and the
+        // next prompt merges into that tool_result turn. The new run's system prompt carries a new
+        // time, so the old run's thinking would fail the prefix check: a 400.
+        val nextCall = JSONArray(
+            """[{"type":"thinking","thinking":"Now the build.","signature":"Ex9+sig/=="},""" +
+                """{"type":"tool_use","id":"toolu_3","name":"run_build","input":{}}]"""
+        )
+        val ledger = CallLedger().apply { record(savedCall); record(nextCall) }
+
+        val first = ClaudeRequestBuilder.conversation(paired, "Now build it", null, ledger::content)
+        assertEquals("user:text assistant:text,tool_use,tool_use user:tool_result,tool_result,text", ClaudeRequestBuilder.shape(first.messages))
+
+        val history = paired + listOf(
+            ChatMessage(Role.USER, "Now build it"),
+            ChatMessage(Role.ASSISTANT, "Calling run_build."),
+            ChatMessage.toolResult("toolu_3", "run_build", "BUILD SUCCESSFUL"),
+        )
+        val second = ClaudeRequestBuilder.conversation(history, "", null, ledger::content)
+        assertEquals(
+            "user:text assistant:text,tool_use,tool_use user:tool_result,tool_result,text assistant:thinking,tool_use user:tool_result",
+            ClaudeRequestBuilder.shape(second.messages),
+        )
+    }
+
+    @Test
     fun givenResultsTheLedgerDoesNotHold_whenMapped_thenTheyGoAsUserTextAsBefore() {
         val conversation = ClaudeRequestBuilder.conversation(paired, "", null, CallLedger()::content)
 

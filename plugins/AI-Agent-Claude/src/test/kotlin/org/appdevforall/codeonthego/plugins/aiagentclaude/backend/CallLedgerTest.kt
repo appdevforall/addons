@@ -63,14 +63,29 @@ class CallLedgerTest {
     }
 
     @Test
-    fun givenAnUnrelated400_whenSent_thenItIsNotRetried() {
+    fun givenA400WhoseBodyNamesNoBlock_whenSent_thenItIsSentOnceMoreAsText() = runBlocking {
+        // The prefix-check refusal need not name thinking, tool_use or tool_result.
+        val sent = mutableListOf<Boolean>()
+
+        val result = CallLedger.pairedOrText(paired = true, onFallback = {}) { useLedger ->
+            sent += useLedger
+            if (useLedger) throw ClaudeHttpException(400, "messages.3.content.0: bound to a different conversation")
+            "answer"
+        }
+
+        assertEquals("answer", result)
+        assertEquals(listOf(true, false), sent)
+    }
+
+    @Test
+    fun givenANon400Failure_whenSent_thenItIsNotRetriedAsText() {
         val sent = mutableListOf<Boolean>()
 
         assertThrows(ClaudeHttpException::class.java) {
             runBlocking {
                 CallLedger.pairedOrText(paired = true, onFallback = {}) { useLedger ->
                     sent += useLedger
-                    throw ClaudeHttpException(400, "max_tokens: too large")
+                    throw ClaudeHttpException(529, "overloaded")
                 }
             }
         }

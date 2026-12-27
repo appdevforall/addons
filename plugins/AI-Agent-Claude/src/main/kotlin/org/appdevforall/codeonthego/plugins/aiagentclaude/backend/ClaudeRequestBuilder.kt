@@ -104,9 +104,10 @@ internal object ClaudeRequestBuilder {
      * place of the ASSISTANT turn before the results (AI Core's text of the call), and a user turn
      * opens with one `tool_result` per call, any user text after them. Any other run of results goes
      * as user text, as before: the API rejects a `tool_result` without its `tool_use`. Thinking is
-     * sent only for the turn in progress, the calls after the last plain user turn: earlier turns'
-     * thinking may be left out, and their prefix (the system prompt, which carries the time) changes
-     * between runs, which a model with preserved thinking refuses.
+     * sent only for the turn in progress, the calls after the last user turn that carries text (a
+     * new prompt merged after a previous run's `tool_result` blocks counts): earlier turns' thinking
+     * may be left out, and their prefix (the system prompt, which carries the time) changes between
+     * runs, which a model with preserved thinking refuses.
      *
      * Runs of same-role turns are merged into one; blank turns are dropped, since the API refuses an
      * empty text block. SYSTEM turns join the top-level system prompt: the API has no system role
@@ -128,11 +129,14 @@ internal object ClaudeRequestBuilder {
         val turns = mutableListOf<Turn>()
         var hits = 0
         var misses = 0
+        // The last user turn given text: where the turn in progress starts.
+        var current: Turn? = null
 
         fun append(role: String, text: String) {
             if (text.isBlank()) return
             val last = turns.lastOrNull()
             if (last != null && last.role == role) last.addText(text) else turns += Turn(role).apply { addText(text) }
+            if (role == ROLE_USER) current = turns.last()
         }
 
         var i = 0
@@ -173,10 +177,10 @@ internal object ClaudeRequestBuilder {
         // nothing, so the request fails here with the reason rather than as an opaque 400.
         require(turns.lastOrNull()?.role == ROLE_USER) { "nothing to send: the last turn is not the user's" }
 
-        val lastPlainUser = turns.indexOfLast { it.role == ROLE_USER && it.blocks == null }
+        val start = current?.let(turns::indexOf) ?: -1
         val messages = JSONArray()
         turns.forEachIndexed { index, turn ->
-            messages.put(JSONObject().put("role", turn.role).put("content", turn.content(dropThinking = index < lastPlainUser)))
+            messages.put(JSONObject().put("role", turn.role).put("content", turn.content(dropThinking = index < start)))
         }
         return Conversation(system.toString().takeIf { it.isNotBlank() }, messages, hits, misses)
     }

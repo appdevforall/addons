@@ -38,14 +38,13 @@ internal class CallLedger(private val capacity: Int = DEFAULT_CAPACITY) {
         /** Far more calls than one conversation's request carries. */
         const val DEFAULT_CAPACITY = 512
 
-        private val PAIRING_WORDS = Regex("tool_use|tool_result|thinking")
-
         /**
-         * Whether [e] is the API refusing what a paired request sends back: a call, a result or a
-         * thinking block (one bound to a changed prefix, say). The text path sends none of these.
+         * Whether [e] may be the API refusing what a paired request sends back: a call, a result or
+         * a thinking block. Any 400, not one whose body names them: the prefix-check refusal says
+         * only that a block "is bound to a different conversation", and the wording is the API's.
          */
         fun rejectsPairing(e: Throwable): Boolean =
-            e is ClaudeHttpException && e.statusCode == 400 && PAIRING_WORDS.containsMatchIn(e.body)
+            e is ClaudeHttpException && e.statusCode == 400
 
         /**
          * Runs [attempt] with the ledger, and once more without it when the API refuses the pairing,
