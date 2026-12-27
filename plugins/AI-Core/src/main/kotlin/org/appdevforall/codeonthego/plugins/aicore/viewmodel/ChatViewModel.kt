@@ -230,6 +230,7 @@ class ChatViewModel(
         unfinishedTurn = toolResultsPrompt::unfinished,
         repeatedAfterSuccessTurn = toolResultsPrompt::repeatedAfterSuccess,
         bareCallTurn = toolResultsPrompt::bareCall,
+        notRunResult = toolResultsPrompt::notRun,
         requiredToolTurn = toolResultsPrompt::requiredTool,
         unappliedWriteTurn = toolResultsPrompt::unappliedWrite,
     )
@@ -1824,8 +1825,9 @@ class ChatViewModel(
                     val written = response.text.orEmpty()
                     val calls = synchronized(nativeCalls) { nativeCalls.toList() }
                     val text = withNativeCalls(written, calls)
-                    // The transcript keeps what the model wrote, never the envelopes below.
-                    val reply = AgentLoop.ModelReply(text = text, historyText = written)
+                    // The transcript keeps what the model wrote, never the envelopes below; the calls
+                    // themselves go along so each result can carry its call's id back.
+                    val reply = AgentLoop.ModelReply(text = text, historyText = written, nativeCalls = calls)
                     if (isStale()) {
                         // Already cancelled; the awaiting loop was unblocked by job cancel.
                         deferred.complete(reply)
@@ -1926,10 +1928,13 @@ class ChatViewModel(
         try {
             // Every backend takes the structured form: the last turn as the prompt, the rest as
             // history. A backend that reports no native calls simply never calls onToolCall, and
-            // its calls arrive in the reply text as TOOL_CALL_SYNTAX instead.
+            // its calls arrive in the reply text as TOOL_CALL_SYNTAX instead. Tool results stay in
+            // the history with an empty prompt: a prompt is a user turn, and would lose the call id
+            // the backend pairs a result with.
+            val endsOnResults = turns.lastOrNull()?.role == LlmInferenceService.ChatMessage.Role.TOOL
             llmService.generateStreamingWithTools(
-                turns.lastOrNull()?.content.orEmpty(),
-                turns.dropLast(1),
+                if (endsOnResults) "" else turns.lastOrNull()?.content.orEmpty(),
+                if (endsOnResults) turns else turns.dropLast(1),
                 config,
                 toolDefinitions,
                 object : LlmInferenceService.ToolStreamCallback {

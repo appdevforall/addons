@@ -25,8 +25,11 @@ class ToolResultsPrompt(
     private val budget: ToolOutputBudget = ToolOutputBudget.DEFAULT,
 ) : ToolResultsFormatter {
 
-    override suspend fun format(calls: List<ToolCall>, results: List<ToolResult>): String =
-        render(config.config(), terminalTool, budget.chars(), calls, results)
+    override suspend fun format(calls: List<ToolCall>, results: List<ToolResult>): List<String> =
+        renderEach(config.config(), terminalTool, budget.chars(), calls, results)
+
+    /** The result of a natively reported call to [tool] that did not run. */
+    suspend fun notRun(tool: String): String = renderNotRun(config.config(), terminalTool, tool)
 
     /** The turn sent after a reply that ran tools and ended without the terminal tool. */
     suspend fun unfinished(): String = renderUnfinished(config.config(), terminalTool)
@@ -57,13 +60,8 @@ class ToolResultsPrompt(
         )
 
         /**
-         * Renders one batch's turn. Pure and thread-safe.
+         * Renders one batch's turn: [renderEach] joined by blank lines. Pure and thread-safe.
          *
-         * @param config the loaded prompt config.
-         * @param terminalTool the name of the tool that ends a run by answering the user.
-         * @param charLimit each result's cap; a tool in [MIN_CHAR_LIMITS] gets at least its own.
-         * @param calls the tool calls that ran.
-         * @param results their results, positionally aligned with [calls].
          * @return the turn to add to the transcript.
          */
         fun render(
@@ -72,22 +70,63 @@ class ToolResultsPrompt(
             charLimit: Int,
             calls: List<ToolCall>,
             results: List<ToolResult>,
-        ): String {
-            val responses = buildString {
-                results.forEachIndexed { index, result ->
-                    val name = calls.getOrNull(index)?.name ?: "tool"
-                    val limit = maxOf(charLimit, MIN_CHAR_LIMITS[name] ?: 0)
-                    val body = truncate(config, terminalTool, body(config, terminalTool, result), limit)
-                    append("<tool_response>\n[").append(name).append("] ").append(body)
-                    append("\n</tool_response>\n\n")
-                }
+        ): String = renderEach(config, terminalTool, charLimit, calls, results).joinToString("\n\n")
+
+        /**
+         * Renders one body per result, each in its `<tool_response>` envelope; the last also carries
+         * `layout.tool_results`' guidance for the whole batch. Joined by blank lines they are exactly
+         * the one turn a backend without native results is sent. Pure and thread-safe.
+         *
+         * @param config the loaded prompt config.
+         * @param terminalTool the name of the tool that ends a run by answering the user.
+         * @param charLimit each result's cap; a tool in [MIN_CHAR_LIMITS] gets at least its own.
+         * @param calls the tool calls that ran.
+         * @param results their results, positionally aligned with [calls].
+         * @return one body per result; a single guidance-only body for an empty batch.
+         */
+        fun renderEach(
+            config: AgentPromptConfig,
+            terminalTool: String,
+            charLimit: Int,
+            calls: List<ToolCall>,
+            results: List<ToolResult>,
+        ): List<String> {
+            val envelopes = results.mapIndexed { index, result ->
+                val name = calls.getOrNull(index)?.name ?: "tool"
+                val limit = maxOf(charLimit, MIN_CHAR_LIMITS[name] ?: 0)
+                envelope(name, truncate(config, terminalTool, body(config, terminalTool, result), limit))
             }
             val allSucceeded = results.isNotEmpty() && results.all { it.success }
-            return PromptTemplateEngine.render(
+            val last = PromptTemplateEngine.render(
                 config.layout.toolResults,
-                PromptVariables.toolResults(config, terminalTool, responses, allSucceeded),
+                PromptVariables.toolResults(
+                    config,
+                    terminalTool,
+                    envelopes.lastOrNull()?.let { it + "\n\n" }.orEmpty(),
+                    allSucceeded,
+                ),
             )
+            return envelopes.dropLast(1) + last
         }
+
+        private fun envelope(name: String, body: String) = "<tool_response>\n[$name] $body\n</tool_response>"
+
+        /**
+         * Renders the result of a natively reported call to [tool] that did not run.
+         *
+         * @param config the loaded prompt config.
+         * @param terminalTool the name of the tool that ends a run by answering the user.
+         * @param tool the call's tool.
+         * @return the result body, in its `<tool_response>` envelope.
+         */
+        fun renderNotRun(config: AgentPromptConfig, terminalTool: String, tool: String): String =
+            envelope(
+                tool,
+                PromptTemplateEngine.render(
+                    config.agentLoop.notRun,
+                    mapOf(PromptVariables.TERMINAL_TOOL to terminalTool, PromptVariables.TOOL to tool),
+                ),
+            )
 
         /**
          * Renders the turn that asks a run which ended without the terminal tool to finish it.
@@ -198,6 +237,7 @@ class ToolResultsPrompt(
                 { renderUnappliedWrite(config, CHECK_TERMINAL_TOOL) } +
                 { renderRepeatedAfterSuccess(config, CHECK_TERMINAL_TOOL) } +
                 { renderRequiredTool(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) } +
+                { renderNotRun(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) } +
                 { renderBareCall(config, CHECK_BATCHES.first().first) }
             return renders.mapNotNull { check ->
                 try {

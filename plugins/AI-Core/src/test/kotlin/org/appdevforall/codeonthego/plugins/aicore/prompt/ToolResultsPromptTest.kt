@@ -135,7 +135,7 @@ class ToolResultsPromptTest {
 
         val turn = runBlocking { prompt.format(openFile, listOf(ToolResult.success("ok"))) }
 
-        assertEquals(render(openFile, listOf(ToolResult.success("ok"))), turn)
+        assertEquals(render(openFile, listOf(ToolResult.success("ok"))), turn.joinToString("\n\n"))
     }
 
     private fun render(

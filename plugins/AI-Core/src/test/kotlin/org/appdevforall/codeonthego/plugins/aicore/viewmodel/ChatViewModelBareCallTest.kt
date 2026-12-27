@@ -45,6 +45,7 @@ class ChatViewModelBareCallTest {
     private val configScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val viewModels = mutableListOf<ChatViewModel>()
     private val sentHistories = CopyOnWriteArrayList<List<LlmInferenceService.ChatMessage>>()
+    private val sentPrompts = CopyOnWriteArrayList<String>()
 
     /** The size of the run's evidence as each model turn started, in order. */
     private val evidenceSizes = CopyOnWriteArrayList<Int>()
@@ -83,11 +84,14 @@ class ChatViewModelBareCallTest {
 
         send(viewModel, "read a.kt")
 
-        // Turn 2's history: the prompt, then the model's own call in the shipped words. The results are the
-        // turn's prompt, which the service takes apart from the history.
+        // Turn 2's history: the prompt, the model's own call in the shipped words, then the call's result
+        // carrying its id. The prompt is empty: a prompt is a user turn, and would lose that id.
         val second = sentHistories[1]
-        assertEquals(listOf(Role.USER, Role.ASSISTANT), second.map { it.role })
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.TOOL), second.map { it.role })
         assertEquals("Calling no_such_tool with path=a.kt.", second[1].content)
+        assertEquals("id1", second[2].toolCallId)
+        assertEquals("no_such_tool", second[2].toolName)
+        assertEquals("", sentPrompts[1])
     }
 
     @Test
@@ -121,8 +125,9 @@ class ChatViewModelBareCallTest {
 
         assertEquals(
             listOf(Role.USER to "read a.kt", Role.ASSISTANT to "Reading it.\n\nCalling no_such_tool with path=a.kt."),
-            sentHistories[1].map { it.role to it.content },
+            sentHistories[1].dropLast(1).map { it.role to it.content },
         )
+        assertEquals(Role.TOOL, sentHistories[1].last().role)
     }
 
     @Test
@@ -169,6 +174,7 @@ class ChatViewModelBareCallTest {
             CompletableFuture.completedFuture(LlmInferenceService.LlmResponse.failure("no titles"))
         every { service.generateStreamingWithTools(any(), any(), any(), any(), any()) } answers {
             sentHistories += arg<List<LlmInferenceService.ChatMessage>>(1).toList()
+            sentPrompts += arg<String>(0)
             evidenceSizes += evidenceSize()
             val callback = arg<LlmInferenceService.ToolStreamCallback>(4)
             if (generated.getAndIncrement() == 0) {
