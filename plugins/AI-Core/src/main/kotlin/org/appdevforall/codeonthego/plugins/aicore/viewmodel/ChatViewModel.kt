@@ -366,7 +366,7 @@ class ChatViewModel(
 
     /**
      * This run's reply to review ([AnswerReview.candidateAfter]): its last reviewed reply holding
-     * code, unless a later answer after a failed call superseded it. Written on the stream's thread,
+     * code since the last failed tool call, which clears it. Written on the stream's thread,
      * read after the loop.
      */
     @Volatile
@@ -929,6 +929,9 @@ class ChatViewModel(
 
         // Record whether this batch's last tool failed (read by runModelTurn).
         lastToolFailedThisRun = results.lastOrNull()?.success == false
+        // A failure supersedes an earlier code reply: its corrected draft would rewrite a bubble
+        // above the failure. Cleared here, once, so an answer after the failure can still be chosen.
+        if (lastToolFailedThisRun) runCodeReply = null
 
         withContext(Dispatchers.Main) {
             results.forEachIndexed { index, result ->
@@ -1862,7 +1865,6 @@ class ChatViewModel(
                         runCodeReply,
                         CodeReply(agentMessageId, displayText, reply.historyText),
                         displayText,
-                        lastToolFailed,
                         AgentReplyRenderer.addsFailureNote(toolCalls, RESPOND_TOOL, lastToolFailed),
                     )
                     // An unreadable call usually parses on a second try, so its bubble carries Retry.

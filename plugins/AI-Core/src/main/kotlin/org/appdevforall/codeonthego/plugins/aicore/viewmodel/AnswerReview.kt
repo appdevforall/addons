@@ -45,28 +45,17 @@ internal object AnswerReview {
 
     /**
      * The reply a finished run reviews, once a turn has shown [displayText]: that turn's, when it is
-     * reviewed. Otherwise an answer after a failed tool call supersedes an earlier code reply:
-     * reviewing that one when the run ends would rewrite a bubble above the failure, which the user
-     * no longer reads as the answer. A later answer without code and without a failure leaves the
-     * earlier reply under review, as before.
+     * reviewed; otherwise [current]. A failed tool call clears [current] when it fails, not here:
+     * the failure flag outlives the turn after it, so a code answer written after the failure and
+     * then recapped by a `respond` would be dropped too.
      * @param current the reply under review so far, or null.
      * @param turn this turn's reply.
      * @param displayText this turn's bubble text.
-     * @param lastToolFailed whether this run's most recent tool call failed.
      * @param failureNoted whether this turn's bubble opens with the failure note.
      * @return the reply to review, or null for none.
      */
-    fun <T> candidateAfter(
-        current: T?,
-        turn: T,
-        displayText: String,
-        lastToolFailed: Boolean,
-        failureNoted: Boolean,
-    ): T? = when {
-        reviews(displayText, failureNoted) -> turn
-        lastToolFailed -> null
-        else -> current
-    }
+    fun <T> candidateAfter(current: T?, turn: T, displayText: String, failureNoted: Boolean): T? =
+        if (reviews(displayText, failureNoted)) turn else current
 
     /**
      * @param config the loaded prompt config.

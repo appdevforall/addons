@@ -34,7 +34,7 @@ class AnswerReviewTest {
     @Test
     fun givenProseWithCodeAfterAFailedTool_whenTheRunGoesOn_thenItIsStillReviewed() {
         // A prose bubble carries no failure note (AgentReplyRenderer.render), so nothing to protect.
-        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = true, failureNoted = false))
+        assertEquals("B", AnswerReview.candidateAfter(null, "B", draft, failureNoted = false))
     }
 
     @Test
@@ -91,25 +91,25 @@ class AnswerReviewTest {
     fun givenCodeAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
         // CodeRabbit on #183: answer A holds code, a tool call fails, answer B holds code too. B is
         // not reviewed, and A must not be either: its corrected draft would replace A's bubble.
-        val afterA = AnswerReview.candidateAfter(null, "A", draft, lastToolFailed = false, failureNoted = false)
-        assertEquals("A", afterA)
-        assertNull(AnswerReview.candidateAfter(afterA, "B", draft, lastToolFailed = true, failureNoted = true))
+        // The failed call cleared A (ChatViewModel.executeToolCalls), so B starts from null.
+        assertEquals("A", AnswerReview.candidateAfter(null, "A", draft, failureNoted = false))
+        assertNull(AnswerReview.candidateAfter(null, "B", draft, failureNoted = true))
     }
 
     @Test
     fun givenProseAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
         val prose = "The build failed: the SDK is missing."
-        assertNull(AnswerReview.candidateAfter("A", "B", prose, lastToolFailed = true, failureNoted = false))
+        assertNull(AnswerReview.candidateAfter(null, "B", prose, failureNoted = false))
     }
 
     @Test
     fun givenProseWithoutAFailure_whenTheRunGoesOn_thenTheEarlierCodeReplyStaysUnderReview() {
         val prose = "That should do it."
-        assertEquals("A", AnswerReview.candidateAfter("A", "B", prose, lastToolFailed = false, failureNoted = false))
+        assertEquals("A", AnswerReview.candidateAfter("A", "B", prose, failureNoted = false))
     }
 
     @Test
     fun givenALaterReviewedCodeReply_whenTheRunGoesOn_thenItReplacesTheEarlierOne() {
-        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = false, failureNoted = false))
+        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, failureNoted = false))
     }
 }
