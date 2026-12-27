@@ -1,0 +1,196 @@
+package org.appdevforall.androidlint
+
+import org.appdevforall.codeonthego.plugins.services.ArchiveFormat
+import org.appdevforall.codeonthego.plugins.services.ExtractResult
+import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
+
+/** One file of lint's libraries: its [path] in a Maven repository, and its [size] in the archive. */
+data class LintFile(
+    val path: String,
+    val size: Long,
+) {
+    companion object {
+        /** Reads the `lint-libraries.txt` asset: one "<size> <path>" line per file. */
+        fun parse(index: String): List<LintFile> =
+            index.lines().filter { it.isNotBlank() }.map { line ->
+                LintFile(path = line.substringAfter(' '), size = line.substringBefore(' ').toLong())
+            }
+    }
+}
+
+enum class LintState {
+    /** The IDE's setup has not finished, so there is no offline library folder yet. */
+    NO_REPOSITORY,
+
+    /** The IDE's Android Gradle Plugin needs another version of lint than this plugin has. */
+    WRONG_VERSION,
+    NOT_INSTALLED,
+    INSTALLED,
+
+    /** Lint is there, but this plugin did not add it: the IDE includes it. */
+    INCLUDED,
+}
+
+class NotEnoughSpaceException(
+    val neededBytes: Long,
+) : IOException("$neededBytes bytes needed")
+
+/**
+ * Adds lint's libraries to the IDE's offline Maven repository, and removes them.
+ *
+ * [record] lists the files this plugin added, so that [remove] never deletes one that the IDE came
+ * with. Its first line says whether that install finished.
+ */
+class LintInstaller(
+    private val repository: File,
+    private val record: File,
+    private val tmp: File,
+    private val files: List<LintFile>,
+    private val archiveService: IdeArchiveService,
+    private val fileService: IdeFileService,
+) {
+    // Gradle looks for a library's POM first. Written last and deleted first, a POM never stands
+    // beside a missing jar, which would fail an online build instead of downloading the library.
+    private val jarsFirst = files.sortedBy { it.path.endsWith(".pom") }
+
+    /** The IDE always ships lint-model, in the version of lint that its Android Gradle Plugin uses. */
+    private val lintVersion = files.first { "/lint-gradle/" in it.path }.path.split('/').let { it[it.size - 2] }
+
+    @Synchronized
+    fun state(): LintState {
+        val shippedVersions = File(repository, LINT_MODEL).list().orEmpty()
+        val (finished, added) = readRecord()
+        return when {
+            shippedVersions.isEmpty() -> LintState.NO_REPOSITORY
+            lintVersion !in shippedVersions -> LintState.WRONG_VERSION
+            files.any { !File(repository, it.path).isFile } -> LintState.NOT_INSTALLED
+            added.isEmpty() -> LintState.INCLUDED
+            finished -> LintState.INSTALLED
+            else -> LintState.NOT_INSTALLED
+        }
+    }
+
+    /**
+     * Installs from [archive], the `lint-libraries.zip.xz` asset. Interrupting the thread stops it.
+     * After any failure, no file that this plugin added is left behind.
+     *
+     * @throws SecurityException if this version of the IDE does not let a plugin write to its
+     *   offline Maven repository.
+     */
+    @Synchronized
+    fun install(
+        archive: InputStream,
+        onLibrary: (done: Int, total: Int) -> Unit,
+    ) {
+        // Changes nothing, but fails now rather than after minutes of unpacking.
+        fileService.delete(File(repository, PERMISSION_PROBE))
+        val unpacked = files.sumOf { it.size }
+        val needed = unpacked + unpacked / 2
+        if (repository.usableSpace < needed) throw NotEnoughSpaceException(needed)
+
+        val alreadyAdded = readRecord().second
+        val toAdd = jarsFirst.filter { it.path in alreadyAdded || !File(repository, it.path).exists() }
+        val zip = File(tmp, "android-lint.zip")
+        try {
+            writeRecord(finished = false, toAdd)
+            archiveService.extract(archive, ArchiveFormat.XZ, zip).let { if (it is ExtractResult.Failure) throw it.error }
+            ZipFile(zip).use { libraries ->
+                toAdd.forEachIndexed { index, file ->
+                    if (Thread.interrupted()) throw InterruptedException()
+                    onLibrary(index, toAdd.size)
+                    add(libraries, file)
+                }
+            }
+            writeRecord(finished = true, toAdd)
+        } catch (e: Throwable) {
+            remove()
+            throw e
+        } finally {
+            fileService.delete(zip)
+        }
+    }
+
+    /** Removes the files that this plugin added. Does nothing if there are none. */
+    @Synchronized
+    fun remove() {
+        val added = readRecord().second
+        val left = added.sortedBy { !it.endsWith(".pom") }.filterNot { fileService.delete(File(repository, it)) }
+        if (left.isNotEmpty()) throw IOException("could not delete ${left.first()}")
+        // Leaves no empty folders, but none that holds anything else is deleted.
+        added.mapNotNull { File(repository, it).parentFile }.distinct().forEach { version ->
+            generateSequence(version) { it.parentFile }
+                .takeWhile { it != repository && it.list()?.isEmpty() == true }
+                .forEach { fileService.delete(it) }
+        }
+        record.delete()
+    }
+
+    private fun add(
+        libraries: ZipFile,
+        file: LintFile,
+    ) {
+        val entry = libraries.getEntry(file.path) ?: throw IOException("${file.path} is not in the plugin")
+        val target = File(repository, file.path)
+        if (!file.path.endsWith(".jar")) {
+            libraries.getInputStream(entry).use { write(target, it) }
+            return
+        }
+        val jar = File(tmp, "android-lint.jar")
+        try {
+            libraries.getInputStream(entry).use { compress(it, jar) }
+            jar.inputStream().use { write(target, it) }
+        } finally {
+            jar.delete()
+        }
+    }
+
+    /** The plugin carries jars without compression, so that xz packs them better. */
+    private fun compress(
+        storedJar: InputStream,
+        jar: File,
+    ) {
+        ZipOutputStream(jar.outputStream().buffered()).use { output ->
+            ZipInputStream(storedJar.buffered()).use { input ->
+                generateSequence { input.nextEntry }.forEach { entry ->
+                    if (Thread.interrupted()) throw InterruptedException()
+                    output.putNextEntry(ZipEntry(entry.name).apply { time = entry.time })
+                    input.copyTo(output)
+                    output.closeEntry()
+                }
+            }
+        }
+    }
+
+    private fun write(
+        target: File,
+        content: InputStream,
+    ) {
+        if (fileService.writeStream(target, content) < 0) throw IOException("could not write ${target.name}")
+    }
+
+    private fun readRecord(): Pair<Boolean, Set<String>> {
+        val lines = if (record.isFile) record.readLines() else return false to emptySet()
+        return (lines.firstOrNull() == FINISHED) to lines.drop(1).toSet()
+    }
+
+    private fun writeRecord(
+        finished: Boolean,
+        added: List<LintFile>,
+    ) {
+        record.writeText((listOf(if (finished) FINISHED else "installing") + added.map { it.path }).joinToString("\n"))
+    }
+
+    private companion object {
+        const val LINT_MODEL = "com/android/tools/lint/lint-model"
+        const val PERMISSION_PROBE = ".android-lint-plugin-probe"
+        const val FINISHED = "installed"
+    }
+}

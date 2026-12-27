@@ -1,0 +1,177 @@
+package org.appdevforall.androidlint
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.PluginSettingsEntry
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.SettingsExtension
+import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import java.io.File
+import java.io.IOException
+
+/** What the Preferences screen shows. */
+sealed interface LintStatus {
+    data object Checking : LintStatus
+
+    data object Unpacking : LintStatus
+
+    data class Adding(
+        val done: Int,
+        val total: Int,
+    ) : LintStatus
+
+    data object Removing : LintStatus
+
+    /** Nothing runs. [failure] is why the last install or removal did not work, if it did not. */
+    data class Ready(
+        val state: LintState,
+        val failure: Throwable? = null,
+    ) : LintStatus
+
+    /** The plugin could not start. */
+    data class Broken(
+        val failure: Throwable,
+    ) : LintStatus
+}
+
+class AndroidLintPlugin :
+    IPlugin,
+    SettingsExtension,
+    DocumentationExtension {
+    private lateinit var context: PluginContext
+    private var scope: CoroutineScope? = null
+    private var job: Job? = null
+    private var installer: LintInstaller? = null
+
+    private val mutableStatus = MutableStateFlow<LintStatus>(LintStatus.Checking)
+    val status: StateFlow<LintStatus> = mutableStatus.asStateFlow()
+
+    override fun initialize(context: PluginContext): Boolean {
+        this.context = context
+        instance = this
+        return true
+    }
+
+    @Synchronized
+    override fun activate(): Boolean {
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        refresh()
+        return true
+    }
+
+    /**
+     * Also runs when the user disables or uninstalls the plugin. The libraries go with it: nothing
+     * else in the IDE could remove them.
+     */
+    @Synchronized
+    override fun deactivate(): Boolean {
+        // Interrupts an install, which then undoes itself; remove() waits for that.
+        scope?.cancel()
+        scope = null
+        runCatching { installer().remove() }
+            .onFailure { context.logger.error("Android Lint: cannot remove the lint libraries", it) }
+        return true
+    }
+
+    override fun dispose() {
+        if (instance === this) instance = null
+    }
+
+    /** Looks at the library folder again: an app update can empty it. */
+    fun refresh() = run(LintStatus.Checking) { }
+
+    fun install() =
+        run(LintStatus.Unpacking) { installer ->
+            asset(ARCHIVE).use { archive ->
+                installer.install(archive) { done, total -> mutableStatus.value = LintStatus.Adding(done, total) }
+            }
+        }
+
+    fun remove() = run(LintStatus.Removing) { it.remove() }
+
+    // One at a time: a tap while something runs does nothing.
+    @Synchronized
+    private fun run(
+        busy: LintStatus,
+        work: (LintInstaller) -> Unit,
+    ) {
+        val scope = scope ?: return
+        if (job?.isActive == true) return
+        mutableStatus.value = busy
+        job = scope.launch {
+            val result =
+                try {
+                    val installer = installer()
+                    val failure = runInterruptible { runCatching { work(installer) }.exceptionOrNull() }
+                    if (failure != null) context.logger.error("Android Lint: ${failure.message}", failure)
+                    LintStatus.Ready(installer.state(), failure)
+                } catch (e: IOException) {
+                    context.logger.error("Android Lint: cannot start", e)
+                    LintStatus.Broken(e)
+                }
+            // Not after deactivate(), which cancels this and removes the libraries.
+            ensureActive()
+            mutableStatus.value = result
+        }
+    }
+
+    @Synchronized
+    private fun installer(): LintInstaller =
+        installer ?: LintInstaller(
+            repository = File(context.getAppFilesDir(), "home/maven/localMvnRepository"),
+            record = File(context.getPluginDataDir().apply { mkdirs() }, "added-libraries.txt"),
+            tmp = service(IdeEnvironmentService::class.java).getTmpDirectory(),
+            files = LintFile.parse(asset(INDEX).use { it.readBytes().decodeToString() }),
+            archiveService = service(IdeArchiveService::class.java),
+            fileService = service(IdeFileService::class.java),
+        ).also { installer = it }
+
+    private fun asset(name: String) = context.resources.openPluginAsset(name) ?: throw IOException("$name is missing from the plugin")
+
+    private fun <T> service(type: Class<T>): T = context.services.get(type) ?: throw IOException("${type.simpleName} is not available")
+
+    // SettingsExtension
+
+    override fun getSettingsEntries(): List<PluginSettingsEntry> =
+        listOf(
+            PluginSettingsEntry(
+                id = "android_lint",
+                title = "Android Lint",
+                summary = "Check your code for common mistakes without a connection",
+                fragmentClassName = LintSettingsFragment::class.java.name,
+            ),
+        )
+
+    // DocumentationExtension
+
+    override fun getTooltipCategory(): String = LintHelp.CATEGORY
+
+    override fun getTooltipEntries(): List<PluginTooltipEntry> = LintHelp.entries()
+
+    override fun getTier3DocsAssetPath(): String = "docs"
+
+    companion object {
+        const val PLUGIN_ID = "org.appdevforall.androidlint"
+        private const val ARCHIVE = "lint-libraries.zip.xz"
+        private const val INDEX = "lint-libraries.txt"
+
+        @Volatile
+        private var instance: AndroidLintPlugin? = null
+
+        fun getInstance(): AndroidLintPlugin? = instance
+    }
+}

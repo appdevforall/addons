@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android Lint</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #000000;
+    --accent: #0f766e;
+    --accent-light: #e6f5f3;
+    --border: #d0d7de;
+    --code-bg: #f4f6f8;
+    --table-stripe: #f8fafb;
+    --shadow: rgba(0,0,0,0.06);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    line-height: 1.6;
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 1.2rem; margin-bottom: 2rem; }
+  header h1 { font-size: 2rem; color: var(--accent); }
+  header p.subtitle { color: #555; margin-top: 0.3rem; }
+  header .meta { font-size: 0.85rem; color: #777; margin-top: 0.5rem; }
+  nav { background: var(--accent-light); border: 1px solid var(--border); border-radius: 6px; padding: 1rem 1.5rem; margin-bottom: 2.5rem; }
+  nav h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-bottom: 0.5rem; }
+  nav ol { padding-left: 1.3rem; }
+  nav li { margin: 0.25rem 0; }
+  nav a { color: var(--accent); text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  section { margin-bottom: 2.5rem; }
+  h2 { font-size: 1.4rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; margin-bottom: 1rem; }
+  h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; }
+  p, li { margin-bottom: 0.5rem; }
+  ul, ol { padding-left: 1.4rem; }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    background: var(--code-bg);
+    padding: 0.15em 0.35em;
+    border-radius: 3px;
+    font-size: 0.9em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 0.8rem 0 1rem;
+  }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0.8rem 0 1rem; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.55rem 0.8rem; border: 1px solid var(--border); }
+  th { background: var(--accent-light); font-weight: 600; }
+  tr:nth-child(even) td { background: var(--table-stripe); }
+  .diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 0.8rem 0 1rem;
+  }
+  .callout {
+    background: var(--accent-light);
+    border-left: 4px solid var(--accent);
+    padding: 0.8rem 1rem;
+    border-radius: 0 6px 6px 0;
+    margin: 1rem 0;
+  }
+  .file-tree { list-style: none; padding-left: 0; font-family: monospace; font-size: 0.9rem; }
+  .file-tree ul { list-style: none; padding-left: 1.5rem; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.85rem; color: #777; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Android Lint</h1>
+  <p class="subtitle">Check your app for common mistakes, without an internet connection.</p>
+</header>
+
+<section>
+  <h2>Executive overview</h2>
+  <p>Android lint reads your app's code and resources and reports common mistakes, such as a call that
+  fails on older phones or a missing translation. Code on the Go does not include lint, to keep the
+  app small. With a connection, builds download it. Without one, they skip it.</p>
+  <p>This plugin adds lint to your phone, so builds can run it without a connection.</p>
+</section>
+
+<section>
+  <h2>Core functionality</h2>
+  <ul>
+    <li>Shows whether lint is installed.</li>
+    <li><b>Install lint</b> adds it. No connection is needed.</li>
+    <li><b>Remove lint</b> deletes it and frees the space. Turning the plugin off, or uninstalling it,
+    does the same.</li>
+    <li>Offers to install lint again if an update of Code on the Go removed it.</li>
+    <li>Tells you if the plugin does not match your version of Code on the Go.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Usage</h2>
+  <ol>
+    <li>Install the plugin in the Plugin Manager.</li>
+    <li>Open Preferences, then <b>Android Lint</b>, and tap <b>Install lint</b>.</li>
+    <li>Run <code>lintDebug</code> in your project. The report is in <code>app/build/reports/</code>.
+    The <code>check</code> and <code>build</code> tasks run lint too.</li>
+  </ol>
+  <p>Installing needs about 450 MB of free storage. Afterwards, lint uses about 110 MB.</p>
+  <p>You need a version of Code on the Go that lets plugins add offline libraries. On an older one,
+  <b>Install lint</b> tells you to update.</p>
+</section>
+
+<section>
+  <h2>Key benefits</h2>
+  <ul>
+    <li>Finds mistakes before your users do, with no connection.</li>
+    <li>Only people who want lint use storage for it.</li>
+    <li>Changes nothing in your projects.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Technical architecture</h2>
+  <p>The plugin carries lint 32.3.1, the version that Android Gradle Plugin 9.3.1 uses, and the
+  libraries that only lint needs. It adds them to the folder of libraries that Code on the Go's builds
+  use offline, and keeps a list of the files it added. Removing lint deletes only those files.</p>
+  <p>A project that uses another version of the Android Gradle Plugin still needs a connection for
+  lint. Lint, and the libraries added with it, are used under the Apache License 2.0.</p>
+</section>
+
+</body>
+</html>
