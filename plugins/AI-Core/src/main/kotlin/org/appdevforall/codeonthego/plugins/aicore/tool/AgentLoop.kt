@@ -90,7 +90,7 @@ class AgentLoop(
      *
      * @property text the reply tool extraction reads.
      * @property historyText the ASSISTANT turn to store; the same text unless the caller says
-     *   otherwise.
+     *   otherwise. A native terminal call that ends the run adds its answer after it.
      * @property nativeCalls the calls the backend reported natively, in its order; their ids carry
      *   each result back as a [ChatMessage.toolResult], so the backend can send the provider a real
      *   call and result pair.
@@ -392,11 +392,27 @@ class AgentLoop(
                 askForRequiredTool(turn, requiredTool!!, history, events)
                 continue
             }
-            val terminal = terminalTool?.let { tt -> calls.firstOrNull { isTerminalToolName(it.name, tt) } }
+            val terminalIndex = terminalTool?.let { tt -> calls.indexOfFirst { isTerminalToolName(it.name, tt) } } ?: -1
+            val terminal = calls.getOrNull(terminalIndex)
+            // A native terminal call's answer is in its arguments, not in any turn: without it the next
+            // prompt follows the last tool result, and the model does not know what it answered
+            // (ADFA-7340). A text-mode reply's turn already holds the call, answer and all.
+            val recordAnswer: () -> Unit = {
+                val answer = terminal?.let { respondMessageOf(it.args) }.orEmpty()
+                if (answer.isNotBlank() && nativeOf[terminalIndex] != null) {
+                    val prose = reply.historyText
+                    if (prose.isBlank()) {
+                        history.add(ChatMessage(Role.ASSISTANT, answer))
+                    } else {
+                        history[proseIndex] = ChatMessage(Role.ASSISTANT, prose + "\n\n" + answer)
+                    }
+                }
+            }
             if (terminal != null && realCalls.isEmpty()) {
                 if (unapplied.warn(turn, history, events)) continue
                 // Told once and answered again: the user's change is still not made.
                 if (unapplied.outstanding) return unapplied.stop(turn, StopReason.ABANDONED, events)
+                recordAnswer()
                 events.onFinalAnswer(turn, respondMessageOf(terminal.args).orEmpty())
                 return Result(turn, StopReason.COMPLETED)
             }
@@ -418,6 +434,7 @@ class AgentLoop(
                     if (unapplied.outstanding) return unapplied.stop(turn, StopReason.ABANDONED, events)
                     // The turn that repeats also answered: that is the answer, so nothing is asked.
                     if (terminal != null) {
+                        recordAnswer()
                         events.onFinalAnswer(turn, respondMessageOf(terminal.args).orEmpty())
                         return Result(turn, StopReason.COMPLETED)
                     }

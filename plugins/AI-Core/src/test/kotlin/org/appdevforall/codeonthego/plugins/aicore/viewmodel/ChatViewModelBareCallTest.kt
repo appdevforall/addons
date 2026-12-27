@@ -131,6 +131,33 @@ class ChatViewModelBareCallTest {
     }
 
     @Test
+    fun givenARunAnsweredByANativeRespondWithNoProse_whenAFollowUpIsSent_thenItsHistoryEndsOnTheAnswer() {
+        // The phone's shape (ADFA-7340): the follow-up's history ended on the last tool result, so the model did
+        // not know what it had answered.
+        val viewModel = newViewModel(nativeAnswer = true)
+        send(viewModel, "read a.kt")
+
+        send(viewModel, "and b.kt?")
+
+        val followUp = sentHistories[2]
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.TOOL, Role.ASSISTANT), followUp.map { it.role })
+        assertEquals("done", followUp.last().content)
+        assertEquals("and b.kt?", sentPrompts[2])
+    }
+
+    @Test
+    fun givenARunAnsweredByANativeRespondWithNoProse_whenTheChatIsRestored_thenTheFollowUpStillSeesTheAnswer() {
+        send(newViewModel(nativeAnswer = true), "read a.kt")
+
+        // A new ViewModel on the same storage rebuilds the history from the saved bubbles.
+        send(newViewModel(nativeAnswer = true), "and b.kt?")
+
+        val followUp = sentHistories[2]
+        assertEquals(Role.ASSISTANT, followUp.last().role)
+        assertEquals("done", followUp.last().content)
+    }
+
+    @Test
     fun givenStaleEvidenceLeftBehind_whenANewRunStarts_thenItIsClearedBeforeTheFirstTurn() {
         // finishActivity clears the evidence on every exit that ran a tool, so no real run leaves any behind;
         // seeding it is the only way to see the start-of-run clear on its own.
@@ -161,7 +188,7 @@ class ChatViewModelBareCallTest {
      * A ViewModel whose backend answers each run's first turn with a native call that wrote no prose, and
      * its second with the terminal tool. The tool does not exist, so the call fails; that is still a result.
      */
-    private fun newViewModel(firstWritten: String = ""): ChatViewModel {
+    private fun newViewModel(firstWritten: String = "", nativeAnswer: Boolean = false): ChatViewModel {
         val backend = mockk<LlmInferenceService.ContextWindowReportingBackend>(relaxed = true)
         every { backend.id } returns "claude"
         every { backend.name } returns "claude"
@@ -180,6 +207,11 @@ class ChatViewModelBareCallTest {
             if (generated.getAndIncrement() == 0) {
                 callback.onToolCall(LlmInferenceService.ToolCallRequest("id1", "no_such_tool", mapOf("path" to "a.kt")))
                 callback.onComplete(LlmInferenceService.LlmResponse.success(firstWritten, 4, 10))
+            } else if (nativeAnswer) {
+                callback.onToolCall(LlmInferenceService.ToolCallRequest("id2", "respond", mapOf("message" to "done")))
+                // A restored chat keeps only a finished bubble, one with a duration.
+                Thread.sleep(2)
+                callback.onComplete(LlmInferenceService.LlmResponse.success("", 4, 10))
             } else {
                 callback.onComplete(LlmInferenceService.LlmResponse.success(RESPOND_REPLY, 4, 10))
             }

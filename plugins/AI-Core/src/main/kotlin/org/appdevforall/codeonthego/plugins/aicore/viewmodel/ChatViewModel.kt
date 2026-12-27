@@ -45,7 +45,9 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.ToolCallExtractor
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolExecutionTracker
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolOutputBudget
+import org.appdevforall.codeonthego.plugins.aicore.tool.isTerminalToolName
 import org.appdevforall.codeonthego.plugins.aicore.tool.pathsIn
+import org.appdevforall.codeonthego.plugins.aicore.tool.respondMessageOf
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.PathGuard
@@ -1828,6 +1830,11 @@ class ChatViewModel(
                     // The transcript keeps what the model wrote, never the envelopes below; the calls
                     // themselves go along so each result can carry its call's id back.
                     val reply = AgentLoop.ModelReply(text = text, historyText = written, nativeCalls = calls)
+                    // The turn AgentLoop keeps for a reply that answers through a native respond alone: its prose, then
+                    // the answer. Saved with the bubble, so a restored chat and the answer review see that turn too.
+                    val answer = calls.takeIf { c -> c.isNotEmpty() && c.all { isTerminalToolName(it.name, RESPOND_TOOL) } }
+                        ?.firstNotNullOfOrNull { respondMessageOf(it.args.orEmpty()) }
+                    val turnText = listOf(written, answer.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
                     if (isStale()) {
                         // Already cancelled; the awaiting loop was unblocked by job cancel.
                         deferred.complete(reply)
@@ -1876,7 +1883,7 @@ class ChatViewModel(
                     proseTurnShowedAnswer = toolCalls.isEmpty() &&
                         AgentReplyRenderer.showsAnswer(displayText, str(R.string.agent_no_response))
                     if (AnswerReview.holdsCode(displayText)) {
-                        runCodeReply = CodeReply(agentMessageId, displayText, reply.historyText, turns.size)
+                        runCodeReply = CodeReply(agentMessageId, displayText, turnText, turns.size)
                     }
                     // An unreadable call usually parses on a second try, so its bubble carries Retry.
                     val unparsed = toolCalls.isEmpty() && ToolCallExtractor.diagnoseUnparsedReply(text) != null
@@ -1889,7 +1896,7 @@ class ChatViewModel(
                             status = if (unparsed) MessageStatus.ERROR else MessageStatus.COMPLETED,
                             durationMs = durationMs,
                             // Only when it differs, so a turn is not stored twice over.
-                            historyText = reply.historyText.takeIf { it != displayText }
+                            historyText = turnText.takeIf { it != displayText }
                         )
                         _messages.value = _messages.value.map { if (it.id == agentMessageId) finalMsg else it }
                         syncMessageToSession(finalMsg)

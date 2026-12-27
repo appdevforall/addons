@@ -159,6 +159,56 @@ class AgentLoopNativeResultsTest {
         assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), history.map { it.role })
     }
 
+    @Test
+    fun aNativeTerminalCallsAnswerIsKeptAsTheLastAssistantTurn() = runTest {
+        // The phone's shape: two paired calls, then respond with no prose. Without the answer, the next prompt
+        // follows a tool result and the model does not know what it told the user.
+        val history =
+            run(
+                native(request("toolu_1", "read_sql_template", "notes")),
+                native(request("toolu_2", "search_project", "notes")),
+                native(answerRequest),
+            )
+
+        assertEquals(
+            listOf(Role.USER, Role.ASSISTANT, Role.TOOL, Role.ASSISTANT, Role.TOOL, Role.ASSISTANT),
+            history.map { it.role },
+        )
+        assertEquals("Here it is.", history.last().content)
+    }
+
+    @Test
+    fun aNativeTerminalCallsAnswerFollowsTheProseOfItsReplyInOneTurn() = runTest {
+        val reply = native(answerRequest, ownText = "Found it.").copy(historyText = "Found it.")
+
+        val history = run(native(request("toolu_1", "read_file", "a.kt")), reply)
+
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.TOOL, Role.ASSISTANT), history.map { it.role })
+        assertEquals("Found it.\n\nHere it is.", history.last().content)
+    }
+
+    @Test
+    fun aNativeAnswerSentWithARepeatedCallIsKeptToo() = runTest {
+        val history =
+            run(
+                native(request("toolu_1", "read_file", "a.kt")),
+                native(request("toolu_2", "read_file", "a.kt"), answerRequest),
+            )
+
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.TOOL, Role.ASSISTANT), history.map { it.role })
+        assertEquals("Here it is.", history.last().content)
+    }
+
+    @Test
+    fun aTextModeTerminalCallKeepsItsOwnTextAsItsTurn() = runTest {
+        val respond = ToolCallExtractor.renderEnvelope("respond", mapOf("message" to "Here it is."))
+
+        val history = run(AgentLoop.ModelReply(envelope("read_file", "a.kt")), AgentLoop.ModelReply(respond))
+
+        assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.USER, Role.ASSISTANT), history.map { it.role })
+        assertEquals(respond, history.last().content)
+    }
+
     private companion object {
         const val REPEATED = "you repeated it, answer now"
     }
