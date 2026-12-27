@@ -59,4 +59,36 @@ class SuggestionProviderTest {
             SuggestionProvider.sanitizeCompletion("foo()\n\n```kotlin\nbar()\n```"),
         )
     }
+
+    @Test
+    fun aSentenceLeadInBeforeAFencedBlockIsDropped() {
+        assertFencedCodeWins("Sure, here's the completion.")
+    }
+
+    @Test
+    fun anExclamationLeadInBeforeAFencedBlockIsDropped() {
+        assertFencedCodeWins("Here you go!")
+    }
+
+    @Test
+    fun aOneWordColonLeadInBeforeAFencedBlockIsDropped() {
+        assertFencedCodeWins("Completion:")
+    }
+
+    @Test
+    fun aParenthesisedColonLeadInBeforeAFencedBlockIsDropped() {
+        assertFencedCodeWins("Here is the completion (Kotlin):")
+    }
+
+    @Test
+    fun anAssignmentBeforeAFencedBlockWinsOverTheBlock() {
+        assertEquals(
+            "val x = 1",
+            SuggestionProvider.sanitizeCompletion("val x = 1\n```kotlin\nbar()\n```"),
+        )
+    }
+
+    private fun assertFencedCodeWins(leadIn: String) {
+        assertEquals("foo()", SuggestionProvider.sanitizeCompletion("$leadIn\n```kotlin\nfoo()\n```"))
+    }
 }

@@ -124,6 +124,8 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
 
         private const val FENCE = "```"
 
+        private const val CODE_PUNCTUATION = "(){}[];=<>"
+
         private val COMPLETION_SYSTEM_PROMPT =
             "You are an inline code completion engine inside a code editor. " +
                 "Reply with the raw code that continues the snippet at the cursor and " +
@@ -145,7 +147,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
          * sometimes a lead-in line, then the code - so taking the reply's first line verbatim
          * yields a "suggestion" of literally the opening fence plus its language info. Strip
          * the chat scaffolding first, then take the first line of what remains. A fenced block
-         * is used only when no usable code line comes before it; otherwise that earlier line wins.
+         * is used only when no line before it looks like code; otherwise that earlier line wins.
          *
          * @param raw the backend's response text
          * @return a single line of code, or empty when the reply held no usable completion
@@ -154,7 +156,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
             var lines = raw.trim().lines()
 
             val fenceStart = lines.indexOfFirst { it.trimStart().startsWith(FENCE) }
-            if (fenceStart >= 0 && lines.take(fenceStart).none(::isUsable)) {
+            if (fenceStart >= 0 && lines.take(fenceStart).none(::looksLikeCode)) {
                 val opener = stripLanguageInfo(
                     lines[fenceStart].trim().removeSurrounding(FENCE).removePrefix(FENCE).trim()
                 )
@@ -189,6 +191,20 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
         }
 
         /**
+         * Whether a line before a fence is code that should win over the fenced block. Prose
+         * lead-ins ("Sure, here's the completion.", "Here is the completion (Kotlin):") must not.
+         *
+         * @param line a raw reply line
+         * @return true when the line is usable, holds code punctuation and is not a colon lead-in
+         */
+        private fun looksLikeCode(line: String): Boolean {
+            // ponytail: punctuation heuristic; a bare `return x` before a fence loses to the
+            // block, and prose holding `(` or `=` that does not end in ':' still wins.
+            val trimmed = line.trim()
+            return isUsable(trimmed) && trimmed.any { it in CODE_PUNCTUATION } && !trimmed.endsWith(":")
+        }
+
+        /**
          * Drops a fenced block's language info from its opening line, so `java foo(x)` (the
          * remains of ` ```java foo(x)``` `) yields just the code.
          *
@@ -214,7 +230,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
          */
         private fun isPreamble(line: String): Boolean =
             line.endsWith(":") &&
-                line.none { it in "(){}[];=<>" } &&
+                line.none { it in CODE_PUNCTUATION } &&
                 line.count { it == ' ' } >= 2
     }
 }
