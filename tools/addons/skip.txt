@@ -11,3 +11,4 @@
 # catalog. Every name below is here by decision, with its own reason; none of
 # them is a leftover. Read the reason before removing a line.
 !pebble-custom-function-template-installer  builds against its own libs/ copies of the shared jars (refreshed for ADFA-174), not ../../libs; no addon.json, so never in the gallery
+SQLite-Explorer  needs the debugger result format of ADFA-7297 (CodeOnTheGo#2319), in no release yet; remove when a release has it, raising plugin.min_ide_version to that release

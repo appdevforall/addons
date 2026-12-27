@@ -1,0 +1,12 @@
+// Code on the Go adds its on-device Maven repository to this block, so the plugins resolve offline.
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:${{KOTLIN_VERSION}}'
+        classpath 'com.android.tools.build:gradle:${{AGP_VERSION}}'
+    }
+}
