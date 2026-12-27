@@ -27,8 +27,14 @@ class AnswerReviewTest {
     @Test
     fun givenCodeAfterAFailedTool_whenChecked_thenItIsNotReviewed() {
         // ADFA-7318: the bubble opens with the failure note, which a corrected draft could drop.
-        assertTrue(AnswerReview.reviews(draft, lastToolFailed = false))
-        assertFalse(AnswerReview.reviews("*The last action failed.*\n\n$draft", lastToolFailed = true))
+        assertTrue(AnswerReview.reviews(draft, failureNoted = false))
+        assertFalse(AnswerReview.reviews("*The last action failed.*\n\n$draft", failureNoted = true))
+    }
+
+    @Test
+    fun givenProseWithCodeAfterAFailedTool_whenTheRunGoesOn_thenItIsStillReviewed() {
+        // A prose bubble carries no failure note (AgentReplyRenderer.render), so nothing to protect.
+        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = true, failureNoted = false))
     }
 
     @Test
@@ -85,23 +91,25 @@ class AnswerReviewTest {
     fun givenCodeAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
         // CodeRabbit on #183: answer A holds code, a tool call fails, answer B holds code too. B is
         // not reviewed, and A must not be either: its corrected draft would replace A's bubble.
-        val afterA = AnswerReview.candidateAfter(null, "A", draft, lastToolFailed = false)
+        val afterA = AnswerReview.candidateAfter(null, "A", draft, lastToolFailed = false, failureNoted = false)
         assertEquals("A", afterA)
-        assertNull(AnswerReview.candidateAfter(afterA, "B", draft, lastToolFailed = true))
+        assertNull(AnswerReview.candidateAfter(afterA, "B", draft, lastToolFailed = true, failureNoted = true))
     }
 
     @Test
     fun givenProseAfterAFailedTool_whenTheRunGoesOn_thenTheEarlierCodeReplyIsNotReviewed() {
-        assertNull(AnswerReview.candidateAfter("A", "B", "The build failed: the SDK is missing.", lastToolFailed = true))
+        val prose = "The build failed: the SDK is missing."
+        assertNull(AnswerReview.candidateAfter("A", "B", prose, lastToolFailed = true, failureNoted = false))
     }
 
     @Test
     fun givenProseWithoutAFailure_whenTheRunGoesOn_thenTheEarlierCodeReplyStaysUnderReview() {
-        assertEquals("A", AnswerReview.candidateAfter("A", "B", "That should do it.", lastToolFailed = false))
+        val prose = "That should do it."
+        assertEquals("A", AnswerReview.candidateAfter("A", "B", prose, lastToolFailed = false, failureNoted = false))
     }
 
     @Test
     fun givenALaterReviewedCodeReply_whenTheRunGoesOn_thenItReplacesTheEarlierOne() {
-        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = false))
+        assertEquals("B", AnswerReview.candidateAfter("A", "B", draft, lastToolFailed = false, failureNoted = false))
     }
 }

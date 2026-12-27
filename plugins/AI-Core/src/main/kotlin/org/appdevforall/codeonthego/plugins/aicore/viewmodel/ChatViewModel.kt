@@ -1863,6 +1863,7 @@ class ChatViewModel(
                         CodeReply(agentMessageId, displayText, reply.historyText),
                         displayText,
                         lastToolFailed,
+                        AgentReplyRenderer.addsFailureNote(toolCalls, RESPOND_TOOL, lastToolFailed),
                     )
                     // An unreadable call usually parses on a second try, so its bubble carries Retry.
                     val unparsed = toolCalls.isEmpty() && ToolCallExtractor.diagnoseUnparsedReply(text) != null

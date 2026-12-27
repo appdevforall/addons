@@ -58,6 +58,14 @@ object AgentReplyRenderer {
     }
 
     /**
+     * Whether [render] opens this turn's bubble with the failure note: a `respond` answer after a
+     * failed tool call. Prose is shown as written.
+     * @return true when the bubble carries the note.
+     */
+    fun addsFailureNote(toolCalls: List<ToolCall>, terminalTool: String, lastToolFailed: Boolean): Boolean =
+        lastToolFailed && toolCalls.any { isTerminalToolName(it.name, terminalTool) }
+
+    /**
      * Renders one model turn. Only reached for a turn [isSilentTurn] kept.
      * @param rawText the model's raw reply.
      * @param toolCalls the calls parsed out of it.
@@ -86,7 +94,7 @@ object AgentReplyRenderer {
             respondMessageOf(it.args) ?: ToolCallExtractor.proseOutsideToolCalls(rawText)
         }
         return when {
-            respondCall != null && lastToolFailed -> {
+            addsFailureNote(toolCalls, terminalTool, lastToolFailed) -> {
                 val note = "*$actionFailedText*"
                 answer?.let { "$note\n\n$it" } ?: note
             }
