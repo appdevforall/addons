@@ -88,6 +88,25 @@ class SuggestionProviderTest {
         )
     }
 
+    @Test
+    fun aFenceOpenerWithAnyLanguageTagYieldsTheFencedCode() {
+        // The IDE's own language ids (EditorProviderImpl.languageIdForFile), plus an unknown tag.
+        for (tag in listOf("yaml", "markdown", "html", "css", "properties", "shell", "toml", "frobnicate")) {
+            assertEquals(tag, "key: value", SuggestionProvider.sanitizeCompletion("```$tag\nkey: value\n```"))
+        }
+    }
+
+    @Test
+    fun aFourBacktickFenceKeepsItsCode() {
+        assertEquals("foo()", SuggestionProvider.sanitizeCompletion("````kotlin\nfoo()\n````"))
+    }
+
+    @Test
+    fun aOneLineFencedBlockKeepsItsCode() {
+        assertEquals("foo(x)", SuggestionProvider.sanitizeCompletion("```kotlin foo(x)```"))
+        assertEquals("foo(x)", SuggestionProvider.sanitizeCompletion("```foo(x)```"))
+    }
+
     private fun assertFencedCodeWins(leadIn: String) {
         assertEquals("foo()", SuggestionProvider.sanitizeCompletion("$leadIn\n```kotlin\nfoo()\n```"))
     }

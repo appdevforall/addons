@@ -157,9 +157,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
 
             val fenceStart = lines.indexOfFirst { it.trimStart().startsWith(FENCE) }
             if (fenceStart >= 0 && lines.take(fenceStart).none(::looksLikeCode)) {
-                val opener = stripLanguageInfo(
-                    lines[fenceStart].trim().removeSurrounding(FENCE).removePrefix(FENCE).trim()
-                )
+                val opener = fenceOpenerCode(lines[fenceStart])
                 val body = lines.drop(fenceStart + 1)
                 val fenceEnd = body.indexOfFirst { it.trimStart().startsWith(FENCE) }
                 val inner = if (fenceEnd >= 0) body.take(fenceEnd) else body
@@ -205,8 +203,21 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
         }
 
         /**
-         * Drops a fenced block's language info from its opening line, so `java foo(x)` (the
-         * remains of ` ```java foo(x)``` `) yields just the code.
+         * The code on a fence's opening line. A line that does not also close the fence holds
+         * only the info string (CommonMark), whatever language it names, so it yields nothing.
+         * Only the one-line ` ```java foo(x)``` ` form carries code.
+         *
+         * @param line the raw opening fence line
+         * @return the code on the line, empty when it held none
+         */
+        private fun fenceOpenerCode(line: String): String {
+            val rest = line.trim().trimStart('`')
+            return if (rest.endsWith(FENCE)) stripLanguageInfo(rest.trimEnd('`').trim()) else ""
+        }
+
+        /**
+         * Drops a one-line fenced block's language info, so `java foo(x)` (the remains of
+         * ` ```java foo(x)``` `) yields just the code.
          *
          * @param fenceLine the opening fence line with its fence markers already removed
          * @return the line without a leading language tag, empty when that was all it held
