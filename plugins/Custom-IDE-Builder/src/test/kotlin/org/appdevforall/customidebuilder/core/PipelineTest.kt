@@ -112,6 +112,22 @@ class PipelineTest {
     }
 
     @Test
+    fun aHostThatCannotInstallABundleIsRefusedAndNothingIsWritten() {
+        val unsigned = tmp.newFile("old-unsigned.apk")
+        TestSupport.syntheticApk(unsigned, without = setOf("assets/bundled-addons.tsv"))
+        val host = tmp.newFile("old.apk")
+        Signing.sign(unsigned, host, TestSupport.signingKey("H"), minSdk)
+        val work = tmp.newFolder("w")
+        try {
+            Pipeline.run(BuildInput(host, emptyList(), addons(), TestSupport.signingKey("U"), minSdk, work, "x.apk"))
+            throw AssertionError("accepted")
+        } catch (e: BuildException) {
+            assertEquals(ApkRewriter.NO_BUNDLE_SUPPORT, e.message)
+        }
+        assertEquals(emptyList<String>(), work.list()!!.toList())
+    }
+
+    @Test
     fun aMissingHostIsRefused() {
         try {
             Pipeline.run(BuildInput(File(tmp.root, "nope.apk"), emptyList(), emptyList(), TestSupport.signingKey("U"), minSdk, tmp.newFolder("w"), "x.apk"))

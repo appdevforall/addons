@@ -35,7 +35,9 @@
             android:name="plugin.author"
             android:value="App Dev for All" />
 
-        <!-- 26.51: the first release with the renamed plugin API; the range is what the review rubric (6.1) asks for. -->
+        <!-- 26.51: the first release with the renamed plugin API; the range is what the review rubric (6.1) asks for.
+             Code on the Go does not enforce it, and 26.51 cannot install bundled add-ons: Build checks the
+             host APK for assets/bundled-addons.tsv instead (ApkRewriter.NO_BUNDLE_SUPPORT). -->
         <meta-data
             android:name="plugin.min_ide_version"
             android:value="26.51" />

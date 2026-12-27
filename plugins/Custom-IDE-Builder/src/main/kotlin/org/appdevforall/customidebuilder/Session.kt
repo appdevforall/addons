@@ -410,13 +410,13 @@ object Session {
         }
     }
 
-    /** Fetches the catalog from the website and leaves the entries that fit [hostVersionName] in [offer]. */
-    fun fetchOffer(hostVersionName: String?) {
+    /** Fetches the catalog from the website and leaves the entries that fit [hostVersionCode] in [offer]. */
+    fun fetchOffer(hostVersionCode: Long?) {
         launch("Reading the add-on list") { gen ->
             try {
                 val text = withContext(Dispatchers.IO) { AddonDownloader(HttpFetcher()).fetchCatalog(checkCancelled = cancellationCheck()) }
                 val parsed = Catalog.parse(text)
-                offer = Catalog.offer(parsed.addons, hostVersionName)
+                offer = Catalog.offer(parsed.addons, hostVersionCode)
                 report(if (parsed.skipped > 0) "${parsed.skipped} catalog entries were left out because their download could not be verified." else "", gen)
             } catch (e: java.io.IOException) {
                 report("The add-on list could not be downloaded: ${e.message}", gen)

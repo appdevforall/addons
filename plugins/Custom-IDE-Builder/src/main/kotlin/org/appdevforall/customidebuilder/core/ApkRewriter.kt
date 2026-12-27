@@ -24,6 +24,16 @@ object ApkRewriter {
     const val RESOURCE_TABLE = "resources.arsc"
     private const val MANIFEST = "AndroidManifest.xml"
 
+    /**
+     * Every release build of a Code on the Go that installs bundled add-ons carries the index, empty
+     * when it bundles nothing (StageBundledAddons). A host without it (26.51 and earlier, or any debug
+     * build) would ignore the bundle, so its copy would install nothing.
+     */
+    const val NO_BUNDLE_SUPPORT =
+        "This Code on the Go cannot install bundled add-ons: its APK has no $INDEX_APK_ENTRY. " +
+            "A copy of it would start without them. Update Code on the Go to a release build that " +
+            "installs bundled add-ons, then build again."
+
     /** Entries that belong to the build being replaced: its add-ons, their index and its v1 signature. */
     fun isDropped(name: String): Boolean {
         if (isBundledAddon(name)) return true
@@ -66,6 +76,7 @@ object ApkRewriter {
         checkCancelled: () -> Unit = {},
         onProgress: (Double) -> Unit = {},
     ): RewriteReport {
+        RawZipFile(source).use { zip -> if (zip.entries.none { it.name == INDEX_APK_ENTRY }) throw BuildException(NO_BUNDLE_SUPPORT) }
         val clash = addons.groupBy { it.apkEntryName }.filterValues { it.size > 1 }.keys
         if (clash.isNotEmpty()) throw ZipFormatException("two add-ons would be written to ${clash.first()}")
 

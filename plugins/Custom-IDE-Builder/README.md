@@ -15,6 +15,10 @@ scripts/build-plugins.sh Custom-IDE-Builder   # from the repository root: the .c
 ```
 
 Needs a Code on the Go that includes ADFA-7313, which no release has yet; the build is refused on one without it (see [Contact details](#contact-details)). The manifest declares `plugin.min_ide_version` 26.51 and `plugin.max_ide_version` 99 until ADFA-7313 ships.
+It also builds only from a host whose APK has `assets/bundled-addons.tsv`: every release build of a Code on
+the Go that installs bundled add-ons writes one, empty when it bundles nothing. 26.51 and debug builds have
+none, so Build refuses them rather than make a copy that would start without its add-ons. Code on the Go
+does not enforce `min_ide_version`, so these checks are the gate.
 
 | File | Does |
 |---|---|
@@ -26,7 +30,7 @@ Needs a Code on the Go that includes ADFA-7313, which no release has yet; the bu
 | `Staging.kt` | Names the copy of a picked file (`<n>/addon.cgp`, never the provider's name) and checks a path is inside the staging folder before any write or delete |
 | `Keystores.kt` | Detects PKCS12 or BKS, rejects JKS, and PKCS12 this Android cannot read, with the `keytool` conversion, loads a key |
 | `Signing.kt` | apksig: signs v1, v2 and v3, then verifies |
-| `Catalog.kt`, `Download.kt` | The v2 catalog, `minAppVersion` filtering, verified downloads from `addons.appdevforall.org` only |
+| `Catalog.kt`, `Download.kt` | The v2 catalog, `minAppVersion` filtering against the release read from the app's versionCode (its versionName holds none), verified downloads from `addons.appdevforall.org` only |
 | `Pipeline.kt` | Rewrite, sign, verify, check alignment |
 | `Branding.kt` | Edits the host's `resources.arsc` with ARSCLib: `app_name` and the other strings that name the app, and the files the icon and logo resources resolve to |
 | `IconRaster.kt` | Densities and icon sizes, nearest-density choice, the white status-bar silhouette |
