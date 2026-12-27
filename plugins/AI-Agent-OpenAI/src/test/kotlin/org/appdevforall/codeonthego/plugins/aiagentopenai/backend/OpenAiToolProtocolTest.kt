@@ -186,14 +186,54 @@ class OpenAiToolProtocolTest {
     }
 
     @Test
-    fun givenACallWithNoId_whenAccumulated_thenItIsIdentifiedByName() {
+    fun givenTwoCallsToOneToolWithNoId_whenAccumulated_thenEachGetsItsOwnIdAndTheTurnIsNotKept() {
+        // The name alone made both calls share one id, so their results could not be told apart.
         val accumulator = OpenAiToolProtocol.CallAccumulator()
 
         accumulator.accept(
-            deltas("""{"tool_calls":[{"index":0,"function":{"name":"respond","arguments":"{\"message\":\"done\"}"}}]}""")
+            deltas(
+                """{"tool_calls":[{"index":0,"function":{"name":"respond","arguments":"{}"}},""" +
+                    """{"index":1,"function":{"name":"respond","arguments":"{}"}}]}"""
+            )
+        )
+        val requests = accumulator.requests()
+
+        assertTrue(requests[0].callId != requests[1].callId)
+        // A tool_call_id could not name a call the server sent without an id.
+        assertEquals(null, accumulator.savedTurn("", requests))
+    }
+
+    @Test
+    fun givenStreamedCallsWithIds_whenKept_thenTheArgumentsAreTheStringAsStreamed() {
+        val accumulator = OpenAiToolProtocol.CallAccumulator()
+        accumulator.accept(deltas("""{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"read_file","arguments":"{\"path\":"}}]}"""))
+        accumulator.accept(deltas("""{"tool_calls":[{"index":0,"function":{"arguments":" \"a.kt\"}"}}]}"""))
+        accumulator.accept(deltas("""{"tool_calls":[{"index":1,"id":"call_2","function":{"name":"gradle_sync"}}]}"""))
+
+        val saved = accumulator.savedTurn("Reading.", accumulator.requests())!!
+
+        assertEquals("Reading.", saved.text)
+        assertEquals(
+            listOf(
+                CallLedger.SavedCall("call_1", "read_file", "{\"path\": \"a.kt\"}"),
+                CallLedger.SavedCall("call_2", "gradle_sync", "{}"),
+            ),
+            saved.calls,
+        )
+    }
+
+    @Test
+    fun givenADroppedCall_whenKept_thenNothingIsKept() {
+        // Sending back only some of the turn's calls would leave the model answering a turn it never made.
+        val accumulator = OpenAiToolProtocol.CallAccumulator()
+        accumulator.accept(
+            deltas(
+                """{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"read_file","arguments":"{}"}},""" +
+                    """{"index":1,"id":"call_2","function":{"name":"read_file","arguments":"{\"pa"}}]}"""
+            )
         )
 
-        assertEquals("respond", accumulator.requests()[0].callId)
+        assertEquals(null, accumulator.savedTurn("", accumulator.requests()))
     }
 
     @Test
