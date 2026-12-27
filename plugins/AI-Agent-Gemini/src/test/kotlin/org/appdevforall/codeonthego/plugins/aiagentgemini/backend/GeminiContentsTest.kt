@@ -52,6 +52,20 @@ class GeminiContentsTest {
     }
 
     @Test
+    fun givenARunThatAnsweredThroughRespond_whenAFollowUpIsBuilt_thenTheAnswerIsTheModelTurnBeforeIt() {
+        // AI Core keeps a native respond's answer as the last ASSISTANT turn (ADFA-7340).
+        val history = paired + ChatMessage(Role.ASSISTANT, "Both read.")
+
+        val built = GeminiContents.build(history, "now c", ledger::turn)
+
+        assertEquals(
+            "user:text model:text+signature,functionCall+signature,functionCall user:functionResponse,functionResponse model:text user:text",
+            GeminiContents.shape(built.contents),
+        )
+        assertEquals("Both read.", built.contents.getJSONObject(3).getJSONArray("parts").getJSONObject(0).getString("text"))
+    }
+
+    @Test
     fun givenUserTextAfterPairedResults_whenBuilt_thenItIsATextPartAfterTheResponses() {
         val built = GeminiContents.build(paired, "thanks", ledger::turn)
 

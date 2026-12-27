@@ -197,6 +197,33 @@ class ClaudeRequestBuilderTest {
     }
 
     @Test
+    fun givenARunThatAnsweredThroughRespond_whenAFollowUpIsMapped_thenTheAnswerIsTheAssistantTurnBeforeIt() {
+        // The phone's shape (ADFA-7340): two paired calls, then respond with no prose. AI Core keeps the
+        // answer as the last ASSISTANT turn, so the follow-up is its own user turn, not merged into the results.
+        val first = JSONArray("""[{"type":"thinking","thinking":"t","signature":"s1"},""" +
+            """{"type":"tool_use","id":"toolu_a","name":"read_sql_template","input":{}}]""")
+        val second = JSONArray("""[{"type":"tool_use","id":"toolu_b","name":"search_project","input":{}}]""")
+        val ledger = CallLedger().apply { record(first); record(second) }
+        val history = listOf(
+            ChatMessage(Role.USER, "Show the SQL"),
+            ChatMessage(Role.ASSISTANT, "Calling read_sql_template."),
+            ChatMessage.toolResult("toolu_a", "read_sql_template", "{\"templates\":[]}"),
+            ChatMessage(Role.ASSISTANT, "Calling search_project."),
+            ChatMessage.toolResult("toolu_b", "search_project", "no matches"),
+            ChatMessage(Role.ASSISTANT, "There is no such template."),
+        )
+
+        val conversation = ClaudeRequestBuilder.conversation(history, "Now count the notes", null, ledger::content)
+
+        assertEquals(2, conversation.nativeHits)
+        assertEquals(
+            "user:text assistant:tool_use user:tool_result assistant:tool_use user:tool_result assistant:text user:text",
+            ClaudeRequestBuilder.shape(conversation.messages),
+        )
+        assertEquals("There is no such template.", conversation.messages.getJSONObject(5).getString("content"))
+    }
+
+    @Test
     fun givenBlankTurns_whenMapped_thenTheyAreDropped() {
         // The API rejects an empty text content block outright.
         val history = listOf(

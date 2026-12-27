@@ -45,6 +45,15 @@ class OpenAiPairedMessagesTest {
     }
 
     @Test
+    fun givenARunThatAnsweredThroughRespond_whenAFollowUpIsBuilt_thenTheAnswerIsTheAssistantMessageBeforeIt() {
+        // AI Core keeps a native respond's answer as the last ASSISTANT turn (ADFA-7340).
+        val built = OpenAiRequestBuilder.paired(history + ChatMessage(Role.ASSISTANT, "Read it."), "now b", null, ledger::turn)
+
+        assertEquals("user assistant+tool_calls tool tool assistant user", OpenAiRequestBuilder.shape(built.messages))
+        assertEquals("Read it.", built.messages.getJSONObject(4).getString("content"))
+    }
+
+    @Test
     fun givenUserTextAfterPairedResults_whenBuilt_thenItFollowsTheToolMessages() {
         val built = OpenAiRequestBuilder.paired(history, "thanks", null, ledger::turn)
 
