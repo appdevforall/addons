@@ -55,42 +55,104 @@ internal object ClaudeRequestBuilder {
      *
      * @property system the system prompt plus any SYSTEM turns from the history, or null
      * @property messages the turns, opening on `user` and alternating
+     * @property nativeHits groups of tool results sent as `tool_use`/`tool_result` pairs
+     * @property nativeMisses groups of tool results the ledger could not pair, sent as user text
      */
-    data class Conversation(val system: String?, val messages: JSONArray)
+    data class Conversation(
+        val system: String?,
+        val messages: JSONArray,
+        val nativeHits: Int = 0,
+        val nativeMisses: Int = 0,
+    )
+
+    /** One `messages[]` entry while it is assembled. */
+    private class Turn(val role: String) {
+        val text = StringBuilder()
+
+        /** Native blocks: an assistant's saved message, or a user turn's `tool_result` blocks. */
+        var blocks: JSONArray? = null
+
+        fun addText(piece: String) {
+            if (text.isNotEmpty()) text.append("\n\n")
+            text.append(piece)
+        }
+
+        /**
+         * The turn's `content`: a string for a text turn, so the text path is sent as before; else
+         * its blocks, then any text as a text block after them, which is where the API wants it.
+         */
+        fun content(dropThinking: Boolean): Any {
+            val native = blocks ?: return text.toString()
+            val out = JSONArray()
+            for (i in 0 until native.length()) {
+                val block = native.getJSONObject(i)
+                if (dropThinking && block.optString("type") in THINKING_TYPES) continue
+                out.put(block)
+            }
+            if (text.isNotBlank()) out.put(JSONObject().put("type", "text").put("text", text.toString()))
+            return out
+        }
+    }
+
+    private val THINKING_TYPES = setOf("thinking", "redacted_thinking")
 
     /**
      * Maps the conversation onto the Messages API's shape.
      *
-     * The caller hands tool results back as ordinary text — a USER turn wrapping each result, or
-     * a TOOL turn — and never the assistant `tool_use` block they answer, so they are sent as user
-     * text rather than as `tool_result` blocks, which the API rejects without a matching call.
-     * That leaves runs of same-role turns, which are merged into one; blank turns are dropped,
-     * since the API refuses an empty text block. SYSTEM turns join the top-level system prompt:
-     * the API has no system role inside `messages[]` that every model accepts.
+     * A run of TOOL turns whose every id [ledger] holds, all from one saved message that made exactly
+     * those calls, goes as a real pair: that message, thinking and signatures as received, takes the
+     * place of the ASSISTANT turn before the results (AI Core's text of the call), and a user turn
+     * opens with one `tool_result` per call, any user text after them. Any other run of results goes
+     * as user text, as before: the API rejects a `tool_result` without its `tool_use`. Thinking is
+     * sent only for the turn in progress, the calls after the last plain user turn: earlier turns'
+     * thinking may be left out, and their prefix (the system prompt, which carries the time) changes
+     * between runs, which a model with preserved thinking refuses.
+     *
+     * Runs of same-role turns are merged into one; blank turns are dropped, since the API refuses an
+     * empty text block. SYSTEM turns join the top-level system prompt: the API has no system role
+     * inside `messages[]` that every model accepts.
      *
      * @param history the conversation so far, oldest first
-     * @param prompt the current user turn, appended last
+     * @param prompt the current user turn, appended last; blank adds none
      * @param systemPrompt the system prompt, or null to send none
+     * @param ledger the saved message that made a call, by `tool_use` id; null sends every result
+     *   as text, as a request that declares no tools must
      */
     fun conversation(
         history: List<ChatMessage>,
         prompt: String,
         systemPrompt: String?,
+        ledger: ((String) -> JSONArray?)? = null,
     ): Conversation {
         val system = StringBuilder(systemPrompt?.trim().orEmpty())
-        val turns = mutableListOf<Pair<String, StringBuilder>>()
+        val turns = mutableListOf<Turn>()
+        var hits = 0
+        var misses = 0
 
         fun append(role: String, text: String) {
             if (text.isBlank()) return
             val last = turns.lastOrNull()
-            if (last != null && last.first == role) {
-                last.second.append("\n\n").append(text)
-            } else {
-                turns += role to StringBuilder(text)
-            }
+            if (last != null && last.role == role) last.addText(text) else turns += Turn(role).apply { addText(text) }
         }
 
-        for (entry in history) {
+        var i = 0
+        while (i < history.size) {
+            val entry = history[i]
+            if (entry.role == ChatMessage.Role.TOOL) {
+                var end = i
+                while (end < history.size && history[end].role == ChatMessage.Role.TOOL) end++
+                val group = history.subList(i, end)
+                val saved = ledger?.let { savedCall(group, it) }
+                if (saved != null) {
+                    hits++
+                    pair(turns, saved, group)
+                } else {
+                    if (ledger != null) misses++
+                    group.forEach { append(ROLE_USER, it.content) }
+                }
+                i = end
+                continue
+            }
             when (entry.role) {
                 ChatMessage.Role.USER, ChatMessage.Role.TOOL -> append(ROLE_USER, entry.content)
                 ChatMessage.Role.ASSISTANT -> append(ROLE_ASSISTANT, entry.content)
@@ -99,23 +161,71 @@ internal object ClaudeRequestBuilder {
                     system.append(entry.content.trim())
                 }
             }
+            i++
         }
         append(ROLE_USER, prompt)
 
-        if (turns.firstOrNull()?.first == ROLE_ASSISTANT) {
-            turns.add(0, ROLE_USER to StringBuilder(LEADING_USER_TURN))
+        if (turns.firstOrNull()?.role == ROLE_ASSISTANT) {
+            turns.add(0, Turn(ROLE_USER).apply { addText(LEADING_USER_TURN) })
         }
         // A conversation must end on the user: current models reject an assistant prefill. Only
         // a blank prompt after an assistant turn reaches this, and that is a caller asking for
         // nothing, so the request fails here with the reason rather than as an opaque 400.
-        require(turns.lastOrNull()?.first == ROLE_USER) { "nothing to send: the last turn is not the user's" }
+        require(turns.lastOrNull()?.role == ROLE_USER) { "nothing to send: the last turn is not the user's" }
 
+        val lastPlainUser = turns.indexOfLast { it.role == ROLE_USER && it.blocks == null }
         val messages = JSONArray()
-        for ((role, text) in turns) {
-            messages.put(JSONObject().put("role", role).put("content", text.toString()))
+        turns.forEachIndexed { index, turn ->
+            messages.put(JSONObject().put("role", turn.role).put("content", turn.content(dropThinking = index < lastPlainUser)))
         }
-        return Conversation(system.toString().takeIf { it.isNotBlank() }, messages)
+        return Conversation(system.toString().takeIf { it.isNotBlank() }, messages, hits, misses)
     }
+
+    /**
+     * The saved message [group] answers, or null unless one message made exactly the group's calls:
+     * a provider refuses a call without a result, and a result without its call.
+     */
+    private fun savedCall(group: List<ChatMessage>, ledger: (String) -> JSONArray?): JSONArray? {
+        val ids = group.map { it.toolCallId ?: return null }
+        if (ids.toSet().size != ids.size) return null
+        val saved = ledger(ids.first()) ?: return null
+        if (ids.any { ledger(it) !== saved }) return null
+        val called = (0 until saved.length()).map { saved.getJSONObject(it) }
+            .filter { it.optString("type") == "tool_use" }
+            .map { it.optString("id") }
+        return saved.takeIf { called.toSet() == ids.toSet() }
+    }
+
+    /** Puts [saved] in place of the ASSISTANT turn before [group], then a turn of its results. */
+    private fun pair(turns: MutableList<Turn>, saved: JSONArray, group: List<ChatMessage>) {
+        val last = turns.lastOrNull()
+        val assistant = if (last?.role == ROLE_ASSISTANT) last else Turn(ROLE_ASSISTANT).also { turns += it }
+        assistant.text.setLength(0)
+        assistant.blocks = saved
+        val results = JSONArray()
+        for (result in group) {
+            val block = JSONObject().put("type", "tool_result").put("tool_use_id", result.toolCallId)
+            if (result.content.isNotEmpty()) block.put("content", result.content)
+            results.put(block)
+        }
+        turns += Turn(ROLE_USER).apply { blocks = results }
+    }
+
+    /**
+     * The shape of [messages] for a log line: each turn's role and its blocks' types, never their
+     * content, e.g. `user:text assistant:thinking,tool_use user:tool_result`.
+     */
+    fun shape(messages: JSONArray): String =
+        (0 until messages.length()).joinToString(" ") { index ->
+            val message = messages.getJSONObject(index)
+            val content = message.opt("content")
+            val types = if (content is JSONArray) {
+                (0 until content.length()).joinToString(",") { content.getJSONObject(it).optString("type") }
+            } else {
+                "text"
+            }
+            "${message.optString("role")}:$types"
+        }
 
     /**
      * Builds the request body for [conversation].
