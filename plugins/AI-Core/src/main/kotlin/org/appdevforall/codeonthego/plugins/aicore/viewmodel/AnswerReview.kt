@@ -2,6 +2,7 @@ package org.appdevforall.codeonthego.plugins.aicore.viewmodel
 
 import org.appdevforall.codeonthego.plugins.ai.prompt.PromptTemplateEngine
 import org.appdevforall.codeonthego.plugins.aicore.prompt.PromptVariables
+import org.appdevforall.codeonthego.plugins.aicore.prompt.SessionContext
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.AgentPromptConfig
 
 /**
@@ -35,26 +36,39 @@ internal object AnswerReview {
 
     /**
      * @param config the loaded prompt config.
-     * @param currentTime the device's date and time, as the prompt words it.
+     * @param session the device's date and time, and whether the user wrote instructions of their
+     *   own, which the corrected answer must keep to as the draft did; [prompt] carries their text.
      * @return the request's system prompt.
      */
-    fun systemPrompt(config: AgentPromptConfig, currentTime: String): String =
+    fun systemPrompt(config: AgentPromptConfig, session: SessionContext): String =
         PromptTemplateEngine.render(
             config.answerReview.instruction,
-            mapOf(PromptVariables.CURRENT_TIME to currentTime, PromptVariables.END_MARKER to END_MARKER),
+            mapOf(
+                PromptVariables.CURRENT_TIME to session.currentTime,
+                PromptVariables.CUSTOM_INSTRUCTIONS to session.customInstructions,
+                PromptVariables.END_MARKER to END_MARKER,
+            ),
         )
 
     /**
      * @param config the loaded prompt config.
      * @param request what the user asked.
+     * @param customInstructions what the user wrote in AI Settings for every chat; empty for none.
      * @param evidence what the run's tools returned, one call per entry; empty when none ran.
      * @param draft the answer to check.
      * @return the request's user turn, each part inserted verbatim.
      */
-    fun prompt(config: AgentPromptConfig, request: String, evidence: String, draft: String): String {
+    fun prompt(
+        config: AgentPromptConfig,
+        request: String,
+        customInstructions: String,
+        evidence: String,
+        draft: String,
+    ): String {
         val values = mapOf(
             PromptVariables.ANSWER_REVIEW_NO_EVIDENCE to config.answerReview.noEvidence,
             PromptVariables.REQUEST to request.trim(),
+            PromptVariables.CUSTOM_INSTRUCTIONS to customInstructions,
             PromptVariables.EVIDENCE to evidence.trim().take(EVIDENCE_CHARS),
             PromptVariables.HAS_EVIDENCE to evidence.isNotBlank(),
             PromptVariables.DRAFT to draft.trim(),
@@ -86,10 +100,12 @@ internal object AnswerReview {
      * @return one message per distinct failure; empty when every render succeeds.
      */
     fun problems(config: AgentPromptConfig): List<String> {
+        val session = SessionContext("Monday, 1 January 2029, 09:00 (UTC, UTC+00:00)")
         val renders: List<() -> String> = listOf(
-            { systemPrompt(config, "Monday, 1 January 2029, 09:00 (UTC, UTC+00:00)") },
-            { prompt(config, "q", "evidence", "draft") },
-            { prompt(config, "q", "", "draft") },
+            { systemPrompt(config, session) },
+            { systemPrompt(config, session.copy(customInstructions = "Reply in plain text.")) },
+            { prompt(config, "q", "", "evidence", "draft") },
+            { prompt(config, "q", "Reply in plain text.", "", "draft") },
         )
         return renders.mapNotNull { check ->
             try {

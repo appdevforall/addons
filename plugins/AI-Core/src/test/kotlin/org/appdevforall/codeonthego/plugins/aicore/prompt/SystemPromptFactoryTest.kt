@@ -148,7 +148,44 @@ class SystemPromptFactoryTest {
         assertTrue(prompt.contains("- File the user is viewing: app/Main.kt"))
     }
 
+    @Test
+    fun givenCustomInstructions_whenABackendHasItsOwnPrompt_thenTheyEndThePrompt() {
+        val session = SESSION.copy(customInstructions = INSTRUCTIONS)
+
+        val prompt = runBlocking { factory(FakeBackend("I am Gemini."), session = session).create(tools) }
+
+        assertTrue(prompt.endsWith("$INSTRUCTIONS_LEAD_IN\n$INSTRUCTIONS"))
+    }
+
+    @Test
+    fun givenCustomInstructions_whenTheDefaultPromptIsUsed_thenTheyEndThePrompt() {
+        val session = SESSION.copy(customInstructions = INSTRUCTIONS)
+
+        val prompt = runBlocking { factory(FakeBackend(null), session = session).create(tools) }
+
+        assertTrue(prompt.endsWith("$INSTRUCTIONS_LEAD_IN\n$INSTRUCTIONS"))
+    }
+
+    @Test
+    fun givenCustomInstructionsHoldingTemplateTags_whenCreating_thenTheyAreSentVerbatim() {
+        val typed = "Never write {{TOOLS}} or {{#RULES}}."
+        val session = SESSION.copy(customInstructions = typed)
+
+        val prompt = runBlocking { factory(FakeBackend(null), session = session).create(tools) }
+
+        assertTrue(prompt.endsWith("\n$typed"))
+    }
+
+    @Test
+    fun givenNoCustomInstructions_whenCreating_thenNoInstructionsAreAnnounced() {
+        val prompt = runBlocking { factory(FakeBackend(null)).create(tools) }
+
+        assertFalse(prompt.contains(INSTRUCTIONS_LEAD_IN))
+    }
+
     private companion object {
+        const val INSTRUCTIONS = "Explain things simply.\nReply in Spanish."
+        val INSTRUCTIONS_LEAD_IN = shippedConfig.session.customInstructions.template
         val SESSION = SessionContext("Monday, 1 January 2029, 09:00 (UTC, UTC+00:00)")
         const val SYNTAX = """<tool_call>{"tool":"TOOL_NAME","args":{"arg":"value"}}</tool_call>"""
     }

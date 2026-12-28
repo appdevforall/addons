@@ -2,7 +2,9 @@
 # pass writing a long answer broke rules its prompt stated (ADFA-6223), so a second pass holds the
 # draft against them. The request, the evidence and the draft are the user turn, arranged by
 # layout.yml's answer_review. CURRENT_TIME is the device's date; END_MARKER is the line that
-# proves the reply was not cut off, which the code checks for.
+# proves the reply was not cut off, which the code checks for. CUSTOM_INSTRUCTIONS is what the user
+# wrote in AI Settings, empty for none; the review rewrites the answer, so it keeps to them too. The
+# text itself is in the user turn, like the rest of what the review is handed verbatim.
 
 answer_review:
   instruction: >-
@@ -21,7 +23,9 @@ answer_review:
     does, or the prose says why not. Every version, deprecation, release and date appears in the
     evidence, or is marked as unverified; a fact is credited to a search or a link only when the
     evidence holds it. Every change the draft makes to the user's code is stated with its reason,
-    and the findings come before anything the code does well. Keep everything that is already
+    and the findings come before anything the code does well.{{#CUSTOM_INSTRUCTIONS}} The corrected
+    answer also follows the user's standing instructions, given as INSTRUCTIONS, except where one
+    conflicts with a check above.{{/CUSTOM_INSTRUCTIONS}} Keep everything that is already
     right, in the draft's language and structure, and say nothing about this check. Reply with the
     complete corrected answer and nothing else, then a line holding only {{END_MARKER}}.
   # EVIDENCE is empty when no tool ran; this stands in for it.

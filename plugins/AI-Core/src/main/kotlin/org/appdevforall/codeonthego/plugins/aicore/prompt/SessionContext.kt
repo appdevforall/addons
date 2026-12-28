@@ -14,11 +14,14 @@ import java.util.Locale
  * @property canFetchUrl whether this run offers fetch_url; true unless the caller knows better, since
  *   the full tool list always carries it. A compact list leaves it out, and a prompt that told the
  *   model to call it would name a tool its grammar forbids (ADFA-6757).
+ * @property customInstructions what the user wrote in AI Settings for every chat, trimmed; empty for none.
+ *   Sent verbatim, never rendered as a template.
  */
 data class SessionContext(
     val currentTime: String,
     val canSearchWeb: Boolean = false,
     val canFetchUrl: Boolean = true,
+    val customInstructions: String = "",
 ) {
 
     companion object {

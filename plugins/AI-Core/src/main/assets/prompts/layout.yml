@@ -29,7 +29,8 @@ layout:
     {{/TOOL_CALL_SYNTAX}}
 
     {{LAYOUT_IDE_CONTEXT}}
-  # Also appended to a backend's own prompt, so the session lines reach every backend.
+  # Also appended to a backend's own prompt, so the session lines and the user's own instructions
+  # reach every backend. The instructions come last, after everything they may not override.
   ide_context: |
     {{SESSION_CURRENT_TIME}}
     {{#CAN_SEARCH_WEB}}
@@ -63,6 +64,11 @@ layout:
     {{/HAS_MODULES}}
     {{IDE_CONTEXT_CLOSING}}
     {{/HAS_IDE_CONTEXT}}
+    {{#CUSTOM_INSTRUCTIONS}}
+
+    {{SESSION_CUSTOM_INSTRUCTIONS}}
+    {{CUSTOM_INSTRUCTIONS}}
+    {{/CUSTOM_INSTRUCTIONS}}
 
   # The turn after each tool batch. TOOL_RESPONSES is the results in <tool_response> envelopes,
   # which stay in code: chat models are trained on the tag, and ToolCallExtractor spots a model
@@ -88,11 +94,17 @@ layout:
 
     Title:
 
-  # The user turn of the answer review. REQUEST is what the user asked, EVIDENCE what the run's
-  # tools returned (each call and its result), DRAFT the answer to check; all inserted verbatim.
+  # The user turn of the answer review. REQUEST is what the user asked, CUSTOM_INSTRUCTIONS what they
+  # wrote in AI Settings (empty for none), EVIDENCE what the run's tools returned (each call and its
+  # result), DRAFT the answer to check; all inserted verbatim.
   answer_review: |-
     REQUEST:
     {{REQUEST}}
+    {{#CUSTOM_INSTRUCTIONS}}
+
+    INSTRUCTIONS:
+    {{CUSTOM_INSTRUCTIONS}}
+    {{/CUSTOM_INSTRUCTIONS}}
 
     EVIDENCE:
     {{#HAS_EVIDENCE}}

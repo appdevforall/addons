@@ -13,8 +13,9 @@ import org.appdevforall.codeonthego.plugins.services.LlmInferenceService
 object AiBackend {
 
     /**
-     * This plugin's SharedPreferences file holding the backend selection. Keeps the name the
-     * absorbed plugin used, so an upgraded device still finds the choice it stored.
+     * This plugin's SharedPreferences file holding the Agent's settings: the backend selection and
+     * the custom instructions. Keeps the name the absorbed plugin used, so an upgraded device still
+     * finds the choice it stored.
      */
     const val PREFERENCE_FILE = "AgentSettings"
 

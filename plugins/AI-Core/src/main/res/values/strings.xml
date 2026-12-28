@@ -189,7 +189,7 @@
 
     <!-- Preferences row (Preferences → Configuration → Agent) -->
     <string name="pref_agent_title">Agent</string>
-    <string name="pref_agent_summary">AI backend, model and API key</string>
+    <string name="pref_agent_summary">AI backend, model, API key and custom instructions</string>
     <string name="msg_settings_unavailable">Couldn\'t open Agent settings. Open them from Preferences → Configuration → Agent.</string>
     <string name="msg_full_screen_unavailable">Couldn\'t open the chat full screen.</string>
     <!-- Matches the MCP plugin's own Preferences row, which opens the same screen -->
@@ -201,6 +201,8 @@
     <string name="cd_settings_back">Close settings</string>
     <string name="label_ai_backend">AI Backend</string>
     <string name="summary_web_search">The Agent can search the web and read pages you link. Searches use your API key and may be billed by your provider.</string>
+    <string name="label_custom_instructions">Custom instructions</string>
+    <string name="helper_custom_instructions">The Agent follows these in every chat, whichever backend you use. For example: explain things simply, or answer in Spanish.</string>
 
     <string name="settings_backend">Backend</string>
     <string name="settings_model">Model</string>

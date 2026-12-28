@@ -174,15 +174,15 @@ into one document:
 | `agent.yml` | `schema_version`, `identity`, `include` | The version (`2`; another is refused rather than misread), who the agent is and what it will answer, and the files below. |
 | `rules.yml` | `rules` | Priority groups, highest first; each has a `heading` (`CRITICAL`, `IMPORTANT`, `MANDATORY`, `OPTIONAL`) and its `items`. **Adding a rule is adding an item.** |
 | `tools.yml` | `tools`, `tool_call_format` | What introduces the tool list, and how to write a call as text (sent only under the text protocol). The list itself is the tools the run offers (`PromptToolCatalog`). |
-| `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states the device's date and time on every prompt, and that the web tools are there. |
+| `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states the device's date and time on every prompt, that the web tools are there, and introduces the user's custom instructions. |
 | `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), and the `required_tool` turn sent once when a run that had to search first answers without searching. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
 | `context_files.yml` | `context_files` | The heading over the files the user attached to a message, and the notice inside one cut to the size limit. |
 | `chat_title.yml` | `chat_title` | The system prompt of the one-off request that names a chat from its first message, before the agent replies. |
 | `web_search.yml` | `web_search` | The system prompt of the one-off request the `web_search` tool makes through the active backend. It may use `CURRENT_TIME`, so "latest" is read as of the device's date. |
-| `answer_review.yml` | `answer_review` | The system prompt of the second pass over an answer holding code, and what stands in for the evidence when no tool ran. `layout.answer_review` arranges its user turn from `REQUEST`, `EVIDENCE`, `HAS_EVIDENCE` and `DRAFT`; the instruction may use `CURRENT_TIME` and must end on `END_MARKER`, the line the code checks to know the reply was not cut off. |
+| `answer_review.yml` | `answer_review` | The system prompt of the second pass over an answer holding code, and what stands in for the evidence when no tool ran. `layout.answer_review` arranges its user turn from `REQUEST`, `CUSTOM_INSTRUCTIONS`, `EVIDENCE`, `HAS_EVIDENCE` and `DRAFT`; the instruction may use `CURRENT_TIME` and `CUSTOM_INSTRUCTIONS` and must end on `END_MARKER`, the line the code checks to know the reply was not cut off. |
 | `compaction.yml` | `compaction` | The system prompt and closing request of the one-off call that summarizes a chat grown past 80% of its context budget (the window its backend reports), or retried after a context overflow; the on-device backend cuts the history instead, and the heading of the turn that then stands in for it. No template values. |
 | `tool_descriptions.yml` | `terminal_tool`, `built_in_tools` | What each of ai-core's own tools is for and what each argument means, keyed by tool name, plus the tool the agent answers with. The model reads it in the tool list and native definitions; the approval dialog shows the same description. |
-| `layout.yml` | `layout.system_prompt`, `layout.ide_context`, `layout.tool_results`, `layout.context_files`, `layout.chat_title` | Where each text goes. The IDE CONTEXT layout is also appended to a backend's own prompt; `tool_results` is the user turn after each tool batch; `context_files` frames the attached files appended to the user's message; `chat_title` is the first message the title request sends. |
+| `layout.yml` | `layout.system_prompt`, `layout.ide_context`, `layout.tool_results`, `layout.context_files`, `layout.chat_title` | Where each text goes. The IDE CONTEXT layout is also appended to a backend's own prompt, and ends with the user's custom instructions, so every backend gets them after everything they may not override; `tool_results` is the user turn after each tool batch; `context_files` frames the attached files appended to the user's message; `chat_title` is the first message the title request sends. |
 
 **Connecting a new file** is two edits, and no code: create it, then add it to
 `include`. Which file holds a key is up to the files: a top-level key may move to
@@ -230,6 +230,7 @@ Every text is named by its YAML path in upper case, whichever file holds it: `id
 | `TOOL_CALL_SYNTAX` | the tool-call envelope; **null under native tool calling** |
 | `EXAMPLE_FILE_PATH` | a real open file, for examples |
 | `CURRENT_TIME` | the device's date, time and time zone, e.g. `Friday, 25 September 2026, 14:03 (America/Mexico_City, UTC-06:00)` |
+| `CUSTOM_INSTRUCTIONS` | what the user wrote under **Custom instructions** in AI Settings, trimmed and inserted verbatim; empty for none |
 | `HAS_IDE_CONTEXT` | whether anything is open or any module is known |
 | `CURRENT_FILE` | the focused file, or null |
 | `OTHER_FILES` | the other open tabs, comma separated; empty when none |
@@ -268,6 +269,18 @@ logs any failure, and checks `tool_descriptions.yml` against the built-in tools;
 `ContextFilesPromptTest`, `ChatTitleTest` and `ToolDescriptionsTest` fail on one in the shipped files. Two changes need
 code: a new key needs `AgentPromptConfig` and its parser, and a new name needs
 `PromptVariables`.
+
+## Custom instructions
+
+The Agent settings screen has a **Custom instructions** box below the backend pane: text the user
+would otherwise type into every request ("explain things simply"). It is stored as typed under
+`custom_instructions` in the `AgentSettings` preferences file (`CustomInstructionsStore`), saved when
+the screen pauses, and read afresh for every run, trimmed. Every chat's system prompt carries it last,
+after the IDE CONTEXT block, under `session.custom_instructions`, which tells the model the rules
+and the tool format still win; the answer review carries it too, since the review rewrites the
+answer the user reads. The one-off title, web search and compaction requests do not. The box holds
+1,500 characters (`custom_instructions_max_length`): a small on-device context pays for them on
+every message.
 
 ## Key classes
 
