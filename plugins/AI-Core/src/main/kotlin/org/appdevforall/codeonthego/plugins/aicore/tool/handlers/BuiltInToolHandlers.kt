@@ -4,7 +4,6 @@ import org.appdevforall.codeonthego.plugins.PluginContext
 import org.appdevforall.codeonthego.plugins.aicore.models.ToolResult
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolOutputBudget
-import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FindToolsHandler
 import org.appdevforall.codeonthego.plugins.services.LogSource
 
 /**
@@ -57,8 +56,6 @@ object BuiltInToolHandlers {
         // Web tools
         WebSearchHandler(webSearch),
         FetchUrlHandler(),
-        // Looks up contributed tools; AgentTools offers it only in the compact set, over the real list
-        FindToolsHandler(),
     )
 
     // A string, not a class literal: hosts before ADFA-6267 lack the class, and the literal would throw.

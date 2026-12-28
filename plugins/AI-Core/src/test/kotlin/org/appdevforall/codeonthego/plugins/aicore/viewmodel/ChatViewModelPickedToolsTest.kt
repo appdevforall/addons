@@ -6,6 +6,8 @@ import org.appdevforall.codeonthego.plugins.aicore.backends.AiBackend
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.SHIPPED_ROOT
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.sharedPromptConfig
+import org.appdevforall.codeonthego.plugins.aicore.tool.ApprovalResult
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ContributedToolResult
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FakeToolSource
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.contributedTool
@@ -21,6 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -41,11 +45,11 @@ private const val WAIT_MS = 5_000L
 private const val PROVIDER = "com.example.mcp"
 
 /**
- * One whole run on a small on-device model with more contributed tools than its prompt can list: it
- * looks a tool up, and only then may it call it.
+ * A run on a small on-device model: the contributed tools each message brings with it, and the turn
+ * that may only answer.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ChatViewModelToolLookupTest {
+class ChatViewModelPickedToolsTest {
 
     private lateinit var context: Context
     private lateinit var sharedPreferences: SharedPreferences
@@ -61,6 +65,9 @@ class ChatViewModelToolLookupTest {
 
     /** The config each model turn was sent with, in order. */
     private val configs = CopyOnWriteArrayList<LlmInferenceService.LlmConfig>()
+
+    /** The conversation each model turn was sent, in order. */
+    private val turns = CopyOnWriteArrayList<List<String>>()
 
     @Before
     fun setUp() {
@@ -96,49 +103,77 @@ class ChatViewModelToolLookupTest {
     }
 
     @Test
-    fun givenALookup_whenTheRunGoesOn_thenTheNextTurnMayCallWhatItFoundUnderTheSamePrompt() {
-        val replies = ArrayDeque(
-            listOf(
-                """<tool_call>{"tool":"find_tools","args":{"query":"extra_7"}}</tool_call>""",
-                """<tool_call>{"tool":"respond","args":{"message":"done"}}</tool_call>""",
-            )
-        )
-        val tools = (1..20).map { contributedTool(PROVIDER, "extra_$it") }
-        ToolSourceStore.shared.register(FakeToolSource(PROVIDER, "Example", tools))
+    fun givenManyTools_whenAMessageIsSent_thenItBringsTheToolsItNeedsUnderTheSamePrompt() {
+        registerTools(20)
+        val replies = ArrayDeque(listOf(respond("done"), respond("done again")))
         val viewModel = newViewModelOnDevice { replies.removeFirst() }
 
-        awaitCondition { viewModel.sendMessage("use extra 7") }
-        awaitCondition { configs.size == 2 && viewModel.canChangePrompts.value }
+        send(viewModel, "use extra 7", turnsSoFar = 1)
+        send(viewModel, "now use extra 12", turnsSoFar = 2)
 
-        val (first, second) = configs.map { it.extraParams["grammar"].toString() }
-        assertTrue(first.contains("find_tools"))
-        assertFalse("not found yet, so not callable yet", first.contains("extra_7"))
-        assertTrue("found, so callable", second.contains("extra_7"))
-        // The backend reuses its work on an unchanged prompt; a tool list edited mid-run would undo that.
+        val request = turns[0].last()
+        assertTrue(request, request.startsWith("use extra 7\n\n"))
+        assertTrue(request, request.lines().any { it.startsWith("- extra_7: ") })
+        assertTrue(grammarOf(0).contains("extra_7"))
+        assertFalse("not described yet, so not callable yet", grammarOf(0).contains("extra_12"))
+        assertTrue(grammarOf(1).contains("extra_12"))
+        assertTrue("still described in the chat, so still callable", grammarOf(1).contains("extra_7"))
+        // The backend reuses its work on an unchanged prompt; a tool list changed there would undo that.
         assertEquals(configs[0].systemPrompt, configs[1].systemPrompt)
     }
 
     @Test
-    fun givenAnEarlierLookup_whenTheUserSendsAnotherMessage_thenWhatItFoundIsStillCallable() {
-        val replies = ArrayDeque(
-            listOf(
-                """<tool_call>{"tool":"find_tools","args":{"query":"extra_7"}}</tool_call>""",
-                """<tool_call>{"tool":"respond","args":{"message":"done"}}</tool_call>""",
-                """<tool_call>{"tool":"respond","args":{"message":"done again"}}</tool_call>""",
-            )
-        )
-        val tools = (1..20).map { contributedTool(PROVIDER, "extra_$it") }
-        ToolSourceStore.shared.register(FakeToolSource(PROVIDER, "Example", tools))
+    fun givenFewTools_whenAMessageIsSent_thenNothingIsAddedToIt() {
+        registerTools(4)
+        val viewModel = newViewModelOnDevice { respond("done") }
+
+        send(viewModel, "use extra 3", turnsSoFar = 1)
+
+        assertEquals("use extra 3", turns[0].last())
+    }
+
+    @Test
+    fun givenACallRepeatedAfterItWorked_whenTheModelIsAskedToAnswer_thenItMayOnlyAnswer() {
+        // What the phone test saw: the result was there, and the model made the same call again.
+        registerTools(4, readOnly = true)
+        val call = """<tool_call>{"tool":"extra_3","args":{}}</tool_call>"""
+        val replies = ArrayDeque(listOf(call, call, respond("37 units"), respond("hello")))
         val viewModel = newViewModelOnDevice { replies.removeFirst() }
+        approveEverything(viewModel)
 
-        awaitCondition { viewModel.sendMessage("use extra 7") }
-        awaitCondition { configs.size == 2 && viewModel.canChangePrompts.value }
-        awaitCondition { viewModel.sendMessage("and once more") }
-        awaitCondition { configs.size == 3 && viewModel.canChangePrompts.value }
+        send(viewModel, "use extra 3", turnsSoFar = 3)
+        send(viewModel, "thanks", turnsSoFar = 4)
 
-        val grammar = configs[2].extraParams["grammar"].toString()
-        assertTrue(grammar.contains("extra_7"))
-        assertFalse("never looked up", grammar.contains("extra_8"))
+        assertTrue(grammarOf(1).contains("extra_3"))
+        assertFalse("the call is no longer possible", grammarOf(2).contains("extra_3"))
+        assertFalse(grammarOf(2).contains("read_file"))
+        assertTrue(grammarOf(2).contains("respond"))
+        assertTrue("only for that turn", grammarOf(3).contains("extra_3"))
+    }
+
+    private fun registerTools(count: Int, readOnly: Boolean = false) {
+        val tools = (1..count).map { contributedTool(PROVIDER, "extra_$it", readOnly = readOnly) }
+        val source = FakeToolSource(PROVIDER, "Example", tools)
+        source.immediateOutcome = ContributedToolResult(success = true, output = "37 units")
+        ToolSourceStore.shared.register(source)
+    }
+
+    private fun respond(message: String) = """<tool_call>{"tool":"respond","args":{"message":"$message"}}</tool_call>"""
+
+    private fun grammarOf(turn: Int) = configs[turn].extraParams["grammar"].toString()
+
+    /** Answers every approval dialog of [viewModel] until the test ends. */
+    private fun approveEverything(viewModel: ChatViewModel) {
+        configScope.launch {
+            viewModel.approvalManager.currentApprovalRequest.filterNotNull().collect {
+                viewModel.approvalManager.submitApproval(ApprovalResult.APPROVED_ONCE)
+            }
+        }
+    }
+
+    private fun send(viewModel: ChatViewModel, message: String, turnsSoFar: Int) {
+        awaitCondition { viewModel.sendMessage(message) }
+        awaitCondition { configs.size == turnsSoFar && viewModel.canChangePrompts.value }
     }
 
     /** A ViewModel on the local backend, with its own short prompt and a phone-sized window. */
@@ -155,6 +190,9 @@ class ChatViewModelToolLookupTest {
         every { service.generateCompletion(any(), any()) } returns
             CompletableFuture.completedFuture(LlmInferenceService.LlmResponse.failure("no titles"))
         every { service.generateStreamingWithTools(any(), any(), any(), any(), any()) } answers {
+            // The turn goes first: a test waits for the config.
+            @Suppress("UNCHECKED_CAST")
+            turns += (args[1] as List<LlmInferenceService.ChatMessage>).map { it.content } + args[0].toString()
             configs += args.filterIsInstance<LlmInferenceService.LlmConfig>().single()
             arg<LlmInferenceService.ToolStreamCallback>(4)
                 .onComplete(LlmInferenceService.LlmResponse.success(reply(), 4, 10))

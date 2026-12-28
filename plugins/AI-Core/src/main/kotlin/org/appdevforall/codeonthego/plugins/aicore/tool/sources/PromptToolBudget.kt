@@ -62,8 +62,8 @@ object PromptToolBudget {
      * Contributed tools described when the built-ins are [COMPACT_BUILT_INS], in place of
      * [MAX_CONTRIBUTED_TOOLS]. Twelve contributed descriptions at [MAX_DESCRIPTION_CHARS] each can run
      * to more text than the whole compact built-in list, so without this a user with several tool
-     * sources would read the saving back as prompt. With more than this many, none is described and
-     * the model looks them up through [FindToolsHandler] instead.
+     * sources would read the saving back as prompt. With more than this many, each message
+     * describes the ones [ToolPicker] chooses for it, and the system prompt none.
      */
     const val COMPACT_MAX_CONTRIBUTED_TOOLS = 4
 
@@ -117,9 +117,8 @@ object PromptToolBudget {
      * @param handlers the registered handlers, built-in and contributed.
      * @param builtIns the built-in tool names to keep, or null for every one.
      * @param maxContributed how many contributed tools to admit; [MAX_CONTRIBUTED_TOOLS] unless the
-     *   caller is offering [COMPACT_BUILT_INS], when it is [COMPACT_MAX_CONTRIBUTED_TOOLS].
-     *   [FindToolsHandler], when present, is offered whatever [builtIns] says, and then no
-     *   contributed tool is described or counted as dropped: the model can look every one up.
+     *   caller is offering [COMPACT_BUILT_INS], when it is [COMPACT_MAX_CONTRIBUTED_TOOLS], or 0
+     *   when there are more and [ToolPicker] chooses among them for each message.
      * @return the definitions to send plus what the budget cost.
      */
     fun apply(
@@ -131,11 +130,10 @@ object PromptToolBudget {
         val dropped = mutableListOf<String>()
         var admitted = 0
         var truncated = 0
-        val lookedUp = handlers.any { it is FindToolsHandler }
 
         for (handler in handlers) {
             if (handler !is ContributedToolHandler) {
-                if (builtIns != null && handler.toolName !in builtIns && handler !is FindToolsHandler) continue
+                if (builtIns != null && handler.toolName !in builtIns) continue
                 definitions += LlmInferenceService.ToolDefinition(
                     handler.toolName,
                     handler.description,
@@ -144,7 +142,6 @@ object PromptToolBudget {
                 continue
             }
 
-            if (lookedUp) continue
             if (admitted >= maxContributed) {
                 dropped += handler.toolName
                 continue
@@ -172,7 +169,7 @@ object PromptToolBudget {
 
     /**
      * Words one contributed tool for the model, the same whether the prompt lists it or
-     * [FindToolsHandler] answers with it.
+     * a message does; see [ToolPicker.lines].
      *
      * @param handler the tool.
      * @return its text.

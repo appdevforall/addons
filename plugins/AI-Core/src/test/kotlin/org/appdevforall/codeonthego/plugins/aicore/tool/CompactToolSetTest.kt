@@ -5,12 +5,10 @@ import org.appdevforall.codeonthego.plugins.aicore.prompt.PromptToolCatalog
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.shippedConfig
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FakeToolSource
-import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FindToolsHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.PromptToolBudget
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.contributedTool
 import io.mockk.mockk
-import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -132,57 +130,47 @@ class CompactToolSetTest {
 
     @Test
     fun givenAsManyContributedToolsAsFit_whenTheCompactSetIsChosen_thenTheyAreDescribedDirectly() {
-        // A lookup costs a whole turn, so it is not asked for when the tools fit in the prompt.
         val tools = compactWith(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
 
         assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, contributedOffered(tools))
-        assertFalse(FindToolsHandler.TOOL_NAME in namesIn(tools))
-        assertFalse(grammarAllows(tools, FindToolsHandler.TOOL_NAME))
+        assertFalse(tools.picksPerRequest)
+        assertTrue("nothing is described twice", tools.pickFor("use extra_1").isEmpty())
     }
 
     @Test
-    fun givenMoreContributedToolsThanFit_whenTheCompactSetIsChosen_thenOneLookupToolStandsInForAll() {
+    fun givenMoreContributedToolsThanFit_whenTheCompactSetIsChosen_thenEachMessageBringsItsOwn() {
         val tools = compactWith(90)
 
-        assertEquals(0, contributedOffered(tools))
-        assertTrue(FindToolsHandler.TOOL_NAME in namesIn(tools))
-        assertTrue(grammarAllows(tools, FindToolsHandler.TOOL_NAME))
+        assertEquals("the system prompt stays the same for every message", 0, contributedOffered(tools))
         assertFalse("not described yet, so not callable yet", grammarAllows(tools, "extra_7"))
-        assertEquals("every tool can still be reached", emptyList<String>(), tools.promptTools.droppedTools)
+        val picked = tools.pickFor("use extra 7").map { it.toolName }
+        assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, picked.size)
+        assertEquals("extra_7", picked.first())
     }
 
     @Test
-    fun givenALookup_whenTheNextTurnsGrammarIsBuilt_thenItAllowsWhatWasFoundAndItsArguments() = runBlocking {
+    fun givenPickedTools_whenTheGrammarIsWidened_thenItAllowsThemAndTheirArguments() {
         val tools = compactWith(20, mapOf("properties" to mapOf("repoName" to mapOf("type" to "string"))))
-        val call = ToolCall(FindToolsHandler.TOOL_NAME, mapOf("query" to "extra_7"))
 
-        val results = tools.executor.execute(listOf(call))
-        val grammar = tools.grammarAllowing(FindToolsHandler.foundBy(listOf(call), results))
+        val grammar = tools.grammarAllowing(setOf("extra_7"))
 
         assertTrue(grammar.contains("\\\"extra_7\\\""))
+        assertFalse(grammar.contains("extra_8"))
         assertTrue(grammar.contains("[a-z_]+ | \"repoName\""))
         assertTrue("the built-ins stay callable", grammar.contains("\\\"read_file\\\""))
         assertTrue(grammar.contains("\\\"respond\\\""))
-        assertFalse("the run's first turn is unchanged", grammarAllows(tools, "extra_7"))
     }
 
     @Test
-    fun givenManyTools_whenThePromptIsWorded_thenTheLookupNamesTheServerAndCostsLessThanFourTools() {
-        val definition = PromptToolCatalog.definitions(compactWith(90), "respond", shippedConfig)
-            .single { it.name == FindToolsHandler.TOOL_NAME }
-
-        assertTrue(definition.description, definition.description.contains("Many (90): extra 1, extra 2"))
-        assertTrue(
-            "${definition.description.length} characters",
-            definition.description.length <
-                PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS * PromptToolBudget.MAX_DESCRIPTION_CHARS,
-        )
+    fun givenAnySet_whenOnlyAnAnswerIsAllowed_thenTheGrammarHoldsNoOtherTool() {
+        assertTrue(compact.answerGrammar.contains("tool ::= \"\\\"respond\\\"\"\n"))
     }
 
     @Test
-    fun givenAFullToolSet_whenItIsBuilt_thenTheLookupToolIsNotOffered() {
-        assertFalse(FindToolsHandler.TOOL_NAME in namesIn(full))
-        assertFalse(grammarAllows(full, FindToolsHandler.TOOL_NAME))
+    fun givenAFullToolSet_whenItIsBuilt_thenNothingIsPickedPerMessage() {
+        assertFalse(full.isCompact)
+        assertTrue(compact.isCompact)
+        assertTrue(full.pickFor("read a file").isEmpty())
     }
 
     private companion object {

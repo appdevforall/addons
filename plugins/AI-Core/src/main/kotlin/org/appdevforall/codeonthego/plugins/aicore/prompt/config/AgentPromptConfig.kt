@@ -117,6 +117,8 @@ data class AgentPromptConfig(
      *   succeeded, asking the run to answer instead.
      * @property requiredTool the turn after a reply that answered before calling the tool the run
      *   had to call first, such as a web search before a code review.
+     * @property requestTools the contributed tools chosen for one message, appended to it for a small
+     *   on-device model with more of them connected than its system prompt describes.
      */
     data class AgentLoopText(
         val failed: PromptText,
@@ -128,6 +130,7 @@ data class AgentPromptConfig(
         val unappliedWrite: PromptText,
         val repeatedAfterSuccess: PromptText,
         val requiredTool: PromptText,
+        val requestTools: PromptText,
     )
 
     /**

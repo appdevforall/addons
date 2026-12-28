@@ -40,6 +40,15 @@ class ToolResultsPrompt(
     /** The turn sent after a reply that answered before calling [tool], which the run had to call first. */
     suspend fun requiredTool(tool: String): String = renderRequiredTool(config.config(), terminalTool, tool)
 
+    /**
+     * The contributed tools chosen for one message, as the block appended to it.
+     *
+     * @param tools their lines; see `ToolPicker.lines`.
+     * @return the block, or empty when [tools] is.
+     */
+    suspend fun requestTools(tools: String): String =
+        if (tools.isEmpty()) "" else "\n\n" + renderRequestTools(config.config(), terminalTool, tools)
+
     companion object {
         /**
          * A search report's or fetched page's cap: the default budget cut a report before its Sources
@@ -140,6 +149,20 @@ class ToolResultsPrompt(
             )
 
         /**
+         * Renders the tools chosen for one message.
+         *
+         * @param config the loaded prompt config.
+         * @param terminalTool the name of the tool that ends a run by answering the user.
+         * @param tools the tools' lines, inserted verbatim.
+         * @return the text to append to the message.
+         */
+        fun renderRequestTools(config: AgentPromptConfig, terminalTool: String, tools: String): String =
+            PromptTemplateEngine.render(
+                config.agentLoop.requestTools,
+                mapOf(PromptVariables.TERMINAL_TOOL to terminalTool, PromptVariables.TOOL_LINES to tools),
+            )
+
+        /**
          * Renders every turn this class words, reaching each text and section, to catch a name typo.
          *
          * @param config the loaded prompt config.
@@ -151,7 +174,8 @@ class ToolResultsPrompt(
             } + { renderUnfinished(config, CHECK_TERMINAL_TOOL) } +
                 { renderUnappliedWrite(config, CHECK_TERMINAL_TOOL) } +
                 { renderRepeatedAfterSuccess(config, CHECK_TERMINAL_TOOL) } +
-                { renderRequiredTool(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) }
+                { renderRequiredTool(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) } +
+                { renderRequestTools(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) }
             return renders.mapNotNull { check ->
                 try {
                     check()

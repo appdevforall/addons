@@ -1,8 +1,8 @@
 package org.appdevforall.codeonthego.plugins.aicore.tool
 
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ContributedToolHandler
-import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FindToolsHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.PromptToolBudget
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolPicker
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 
 /**
@@ -35,23 +35,48 @@ class AgentTools private constructor(
     val contributedHandlers: List<ContributedToolHandler> =
         router.getAllHandlers().filterIsInstance<ContributedToolHandler>()
 
-    val grammar: String = grammarAllowing(emptySet())
+    /** Whether this is the set a small on-device model is offered. */
+    val isCompact: Boolean = compactVariant == null
 
     /**
-     * [grammar], widened to the tools a run has looked up through [FindToolsHandler].
-     *
-     * Per turn rather than per run: the prompt never described these, so allowing them all from the
-     * start would let the model call a tool whose arguments it has not seen, and never allowing them
-     * would make a lookup useless.
-     *
-     * @param found the names the run's lookups answered with.
-     * @return the grammar for the next turn.
+     * Whether [promptTools] leaves out every contributed tool because there are more than a compact
+     * prompt describes, so each message brings the ones [pickFor] chooses.
      */
-    fun grammarAllowing(found: Set<String>): String {
-        val lookedUp = contributedHandlers.filter { it.toolName in found }
-        val schemas = promptTools.definitions.map { it.parametersSchema.orEmpty() } + lookedUp.map { it.parametersSchema }
+    val picksPerRequest: Boolean =
+        isCompact && contributedHandlers.size > PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
+
+    val grammar: String = grammarAllowing(emptySet())
+
+    /** Allows only an answer to the user, for a run that keeps repeating a call that worked. */
+    val answerGrammar: String = ToolCallGrammar.build(listOf(terminalTool))
+
+    /**
+     * The contributed tools to describe beside one message; empty unless [picksPerRequest].
+     *
+     * Beside the message, not in the system prompt: the local backend reuses its work on the unchanged
+     * start of the prompt, so a tool list that changed there would make it read nearly everything again.
+     *
+     * @param request the user's own words.
+     * @return the tools, best first.
+     */
+    fun pickFor(request: String): List<ContributedToolHandler> =
+        if (picksPerRequest) {
+            ToolPicker.pick(request, contributedHandlers, PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
+        } else {
+            emptyList()
+        }
+
+    /**
+     * [grammar], widened to contributed tools the chat's messages describe.
+     *
+     * @param described their names; see [pickFor].
+     * @return the grammar for the run.
+     */
+    fun grammarAllowing(described: Set<String>): String {
+        val added = contributedHandlers.filter { it.toolName in described }
+        val schemas = promptTools.definitions.map { it.parametersSchema.orEmpty() } + added.map { it.parametersSchema }
         return ToolCallGrammar.build(
-            toolNames = promptTools.definitions.map { it.name } + lookedUp.map { it.toolName } + terminalTool,
+            toolNames = promptTools.definitions.map { it.name } + added.map { it.toolName } + terminalTool,
             argumentNames = schemas.flatMap { (it["properties"] as? Map<*, *>)?.keys.orEmpty() }.filterIsInstance<String>(),
         )
     }
@@ -91,7 +116,6 @@ class AgentTools private constructor(
          * @param approvalManager the approval gate the executor consults.
          * @param toolExecutionTracker optional per-tool timing sink.
          * @param terminalTool the tool the model answers with; reserved but not routed.
-         * @param toolOutputBudget the per-result cap a tool lookup has to fit.
          * @return the new snapshot.
          */
         fun build(
@@ -100,48 +124,42 @@ class AgentTools private constructor(
             approvalManager: ToolApprovalManager,
             toolExecutionTracker: ToolExecutionTracker? = null,
             terminalTool: String,
-            toolOutputBudget: ToolOutputBudget = ToolOutputBudget.DEFAULT,
         ): AgentTools {
             val reserved = builtInHandlers.mapTo(mutableSetOf()) { it.toolName }
             reserved += terminalTool
 
-            // Reserved above but not offered: a set that describes its contributed tools has nothing to
-            // look up, and one that does not gets a handler over the real list, in assemble.
-            val handlers = builtInHandlers.filterNot { it is FindToolsHandler } + store.handlers(reserved)
-            return assemble(handlers, toolOutputBudget, approvalManager, toolExecutionTracker, terminalTool, builtIns = null)
+            val handlers = builtInHandlers + store.handlers(reserved)
+            return assemble(handlers, approvalManager, toolExecutionTracker, terminalTool, builtIns = null)
         }
 
         /**
          * Builds one snapshot from a fixed handler list.
          *
-         * A compact snapshot with more contributed tools than it may describe offers
-         * [FindToolsHandler] over them instead.
+         * A compact snapshot with more contributed tools than it may describe describes none; see
+         * [picksPerRequest].
          *
-         * @param allHandlers every handler, built-in and contributed, as already collected.
+         * @param handlers every handler, built-in and contributed, as already collected.
          * @param builtIns the built-in names to offer, or null for all; see [PromptToolBudget.apply].
-         * @return the snapshot; a full one carries its compact variant, built from the same [allHandlers].
+         * @return the snapshot; a full one carries its compact variant, built from the same [handlers].
          */
         private fun assemble(
-            allHandlers: List<ToolHandler>,
-            toolOutputBudget: ToolOutputBudget,
+            handlers: List<ToolHandler>,
             approvalManager: ToolApprovalManager,
             toolExecutionTracker: ToolExecutionTracker?,
             terminalTool: String,
             builtIns: Set<String>?,
         ): AgentTools {
-            val contributed = allHandlers.filterIsInstance<ContributedToolHandler>()
-            val looksUp = builtIns != null && contributed.size > PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
-            val handlers = if (looksUp) allHandlers + FindToolsHandler(contributed, toolOutputBudget) else allHandlers
+            val contributed = handlers.count { it is ContributedToolHandler }
             // The grammar is built from the budgeted list, not from every handler: a name the
             // token mask permits but the prompt never mentioned is a name the model cannot use,
             // and one the prompt mentions but the mask forbids is a tool it cannot call.
             val promptTools = PromptToolBudget.apply(
                 handlers,
                 builtIns,
-                maxContributed = if (builtIns == null) {
-                    PromptToolBudget.MAX_CONTRIBUTED_TOOLS
-                } else {
-                    PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
+                maxContributed = when {
+                    builtIns == null -> PromptToolBudget.MAX_CONTRIBUTED_TOOLS
+                    contributed > PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS -> 0
+                    else -> PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
                 },
             )
             val admitted = promptTools.definitions.mapTo(mutableSetOf()) { it.name }
@@ -150,7 +168,7 @@ class AgentTools private constructor(
             val compactVariant = if (builtIns == null) {
                 lazy {
                     assemble(
-                        allHandlers, toolOutputBudget, approvalManager, toolExecutionTracker, terminalTool,
+                        handlers, approvalManager, toolExecutionTracker, terminalTool,
                         builtIns = PromptToolBudget.COMPACT_BUILT_INS,
                     )
                 }

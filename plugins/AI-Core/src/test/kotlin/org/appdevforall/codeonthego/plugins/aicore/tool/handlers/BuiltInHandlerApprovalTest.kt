@@ -46,8 +46,6 @@ class BuiltInHandlerApprovalTest {
             "list_gradle_tasks",
             // Its query goes to the provider already holding the conversation; no new party sees it.
             "web_search",
-            // Searches the names and descriptions of tools already listed; calling one still asks.
-            "find_tools",
             "read_app_logs",
             "read_ide_logs",
             // Output of a command the user already approved; the host reads only the agent's sessions.

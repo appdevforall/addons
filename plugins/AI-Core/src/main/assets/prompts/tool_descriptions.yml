@@ -158,17 +158,6 @@ built_in_tools:
       for a URL the user gives or one a web search found.
     arguments:
       url: The full http or https URL to fetch.
-  find_tools:
-    # Offered only to a small on-device model with more tools connected than its prompt can list;
-    # the servers and their tools' names follow this text. That model reads only this description,
-    # so it has to name the arguments.
-    description: >-
-      Find more tools, from the connected servers below. When a request needs one, call this first
-      with "query" (a few words for what the tool should do) and, if you know it, "server"; then call
-      a tool it returns.
-    arguments:
-      query: A few words for what the tool should do, e.g. "create issue".
-      server: The server to look in, by its name below. Omit to search every server.
   read_app_logs:
     description: Read the App Logs of the user's running app, from the newest crash or error
     arguments:

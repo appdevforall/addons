@@ -20,6 +20,7 @@ internal class AgentRunReporter(
     private val notices: Notices,
     private val onAskedToFinish: () -> Unit = {},
     private val onStepStarted: (RunStep) -> Unit = {},
+    private val onAskedToAnswer: () -> Unit = {},
 ) : AgentLoop.Events {
 
     /**
@@ -90,6 +91,7 @@ internal class AgentRunReporter(
 
     override suspend fun onRepeatAfterSuccessRetry(turn: Int) {
         AgentTrace.stage("LOOP", "turn=$turn asked-to-answer=repeat-after-success")
+        onAskedToAnswer()
     }
 
     // No notice: AgentReplyRenderer already puts this same advice in the turn's own bubble.

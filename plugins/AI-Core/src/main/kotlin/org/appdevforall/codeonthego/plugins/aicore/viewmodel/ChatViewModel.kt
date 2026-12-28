@@ -47,7 +47,7 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolOutputBudget
 import org.appdevforall.codeonthego.plugins.aicore.tool.pathsIn
 import org.appdevforall.codeonthego.plugins.aicore.tool.withExtraParam
-import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FindToolsHandler
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolPicker
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.PathGuard
@@ -527,7 +527,6 @@ class ChatViewModel(
         approvalManager = approvalManager,
         toolExecutionTracker = toolExecutionTracker,
         terminalTool = RESPOND_TOOL,
-        toolOutputBudget = toolOutputBudget,
     ).also(::logPromptBudget)
 
     /**
@@ -1153,10 +1152,12 @@ class ChatViewModel(
                 )
                 // Said per run, since the compact set is chosen per run: a tool left out is not a tool the
                 // user can see is missing, and the rebuild-time log above only covers the full snapshot.
-                if (tools !== agentTools && tools.promptTools.droppedTools.isNotEmpty()) {
+                val pickedTools = tools.pickFor(userMessage)
+                if (tools.picksPerRequest) {
                     AgentTrace.stage(
                         "TOOLS",
-                        "compact set left out contributed tool(s): ${tools.promptTools.droppedTools.joinToString(", ")}",
+                        "picked ${pickedTools.joinToString(", ") { it.toolName }} " +
+                            "of ${tools.contributedHandlers.size} contributed tools",
                     )
                 }
 
@@ -1189,6 +1190,7 @@ class ChatViewModel(
                             compaction.maxAttachmentChars(currentBackendId),
                         )
                     )
+                    append(toolResultsPrompt.requestTools(ToolPicker.lines(pickedTools)))
                 }
                 val history = fitHistory(
                     llmService, config, toolDefinitions, messageWithContext, userChatMessage.id, epoch, forceCompaction,
@@ -1206,10 +1208,15 @@ class ChatViewModel(
                 }
                 requiredTool?.let { AgentTrace.stage("VERIFY", "required=$it on the first turn") }
                 var firstTurn = true
-                // What lookups have found, which the grammar allows from the next turn on; starts with
-                // what earlier messages' lookups left in the chat.
-                val foundTools = FindToolsHandler
-                    .describedIn(history.map { it.content }, tools.contributedHandlers).toMutableSet()
+                // The system prompt describes no picked tool, so the grammar is widened to the ones this
+                // message and the earlier ones still in the chat describe.
+                val runConfig = if (!tools.picksPerRequest) config else {
+                    val userTurns = history.filter { it.role == LlmInferenceService.ChatMessage.Role.USER }
+                    val described = ToolPicker.describedIn(userTurns.map { it.content }, tools.contributedHandlers)
+                    config.withExtraParam(EXTRA_PARAM_GRAMMAR, tools.grammarAllowing(described))
+                }
+                // Set while the next turn may only answer; see onAskedToAnswer below.
+                var answerOnly = false
                 // The step the loop announced last, for the status line.
                 var runStep: RunStep? = null
                 // Whether the run's turns are dropped; only a Stop, so a failure keeps the tool calls that ran.
@@ -1230,20 +1237,17 @@ class ChatViewModel(
                             withContext(Dispatchers.Main) {
                                 setState(AgentState.Processing(str(R.string.msg_generating), runStep))
                             }
-                            val runConfig = if (foundTools.isEmpty()) config else {
-                                config.withExtraParam(EXTRA_PARAM_GRAMMAR, tools.grammarAllowing(foundTools))
+                            val turnConfig = when {
+                                answerOnly -> runConfig.withExtraParam(EXTRA_PARAM_GRAMMAR, tools.answerGrammar)
+                                requiredTool != null && firstTurn -> VerificationPolicy.requiring(runConfig, requiredTool)
+                                else -> runConfig
                             }
-                            val turnConfig = requiredTool?.takeIf { firstTurn }
-                                ?.let { VerificationPolicy.requiring(runConfig, it) } ?: runConfig
                             firstTurn = false
+                            answerOnly = false
                             runModelTurn(llmService, turns, turnConfig, toolDefinitions, epoch)
                         },
                         executeTools = { calls ->
-                            executeToolCalls(tools, calls, runStep).also { results ->
-                                val found = FindToolsHandler.foundBy(calls, results)
-                                if (found.isNotEmpty()) AgentTrace.stage("TOOLS", "looked up: ${found.joinToString(", ")}")
-                                foundTools += found
-                            }
+                            executeToolCalls(tools, calls, runStep)
                         },
                         // Read through the handler, so a path spelled `path` or left to a default
                         // still names the file a re-read of it should count as new again.
@@ -1273,6 +1277,9 @@ class ChatViewModel(
                             notices = runNotices,
                             onAskedToFinish = { askedToFinishAfterProse = proseTurnShowedAnswer },
                             onStepStarted = { runStep = it },
+                            // Asked in words alone, a small model holding its result made the same call a
+                            // third time and the user got no answer (ADFA-7874). A larger one may go on.
+                            onAskedToAnswer = { answerOnly = tools.isCompact },
                         ),
                     )
                     rollBack = false

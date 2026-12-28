@@ -24,16 +24,15 @@ object ReadOnlyTrust {
      *
      * The fifth, `read_sql_template` (ADFA-7302), is this plugin's own, not the server's: it renders a
      * template of the project through Code on the Go and returns the SQL without running it, so it reads
-     * only. Listed last, so in compact mode the four below keep their places and it is the one dropped.
+     * only. Listed last, so in compact mode the four below come first unless the message's words match it better.
      *
      * Why only these: AI-Core describes at most 12 contributed tools per message
      * (`PromptToolBudget.MAX_CONTRIBUTED_TOOLS`) and only 4 in compact mode
-     * (`COMPACT_MAX_CONTRIBUTED_TOOLS`), counting them in order and dropping the rest. Every app
+     * (`COMPACT_MAX_CONTRIBUTED_TOOLS`): the first ones in order, or in compact mode the ones that best
+     * match the message, with ties in order. Every app
      * gets its own entry, so with all 13 of the server's read-only tools on, two apps alone would use
-     * the whole normal budget. With five each, two apps use 10 of 12 and in compact mode the first
-     * app's first four fill the budget. A hand-added server's tools are listed before any app's, so
-     * one with ten or more switched-on tools leaves room for only two of an app's five (none in
-     * compact mode).
+     * the whole normal budget. With five each, two apps use 10 of 12. A hand-added server's tools are listed before any app's, so
+     * one with ten or more switched-on tools leaves room for only two of an app's five.
      *
      * Phase 2 adds the SQLite debugger entry to AI-Agent-MCP's settings, so a user can switch the
      * others on.

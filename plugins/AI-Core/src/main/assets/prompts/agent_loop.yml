@@ -54,6 +54,11 @@ agent_loop:
     since. Being sure of an API is not a reason to skip the check. Call "{{TOOL}}" now, one query
     per library or API, asking whether it is deprecated and what replaces it; then answer again
     from what the results say, correcting anything in your reply they contradict.
+  # Appended to the user's message for a small on-device model with more contributed tools connected
+  # than its system prompt describes; TOOL_LINES is the ones ai-core picked for that message.
+  request_tools: |-
+    More tools you can call for this request. If one fits, call it by its exact name:
+    {{TOOL_LINES}}
 
 # What the agent is told when the user does not approve a tool call. TOOL is the tool's name.
 approval:

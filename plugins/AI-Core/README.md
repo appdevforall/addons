@@ -107,19 +107,23 @@ Four rules the store applies, each of which was a bug before it was a rule:
   advertise ninety tools; the cap lives here because every backend renders the
   tool list itself, including backends written elsewhere. Drops are logged once
   per rebuild.
-- **A small on-device model looks tools up instead.** Its compact prompt describes
-  up to 4 contributed tools. With more than that it describes none, and offers
-  `find_tools` (`FindToolsHandler`) with one short entry per server. The model
-  searches by words or server, gets at most 5 tools back with their argument names,
-  and calls one on its next turn. The search reads the lists already cached at
-  startup, so it never uses the network. The answer is a tool result, not a change
-  to the system prompt, because the local backend reuses its work on an unchanged
-  prompt. The grammar is rebuilt for each turn after a lookup
-  (`AgentTools.grammarAllowing`), so a tool is callable once it has been described
-  and not before. What was found stays callable for as long as the
-  lookup's answer is in the chat, and has to be looked up again once compaction or a
-  restart drops it. The server entries spell tool names as words (`list pulls`),
-  because a name the grammar forbids steers the model into a similar built-in.
+- **A small on-device model gets the tools each message needs.** Its compact prompt
+  describes up to 4 contributed tools. With more than that the system prompt
+  describes none, and `ToolPicker` appends the 4 that best match the user's words to
+  their message (`agent_loop.request_tools`). Tools that match nothing fill the
+  places left over in their contributed order, so a request that matches none gets
+  the first 4. Matching compares words, so a vague request, or one in another
+  language than the tools' descriptions, can miss. It reads the lists already cached
+  at startup, never the network. The tools go beside the message, not into the system
+  prompt, because the local backend reuses its work on an unchanged start of the
+  prompt. The grammar (`AgentTools.grammarAllowing`) allows the tools described by
+  this message and by earlier ones still in the chat. The model is not asked to search
+  for tools itself: a 1.5B model did so for 4 of 10 requests (ADFA-7874).
+- **A small model that repeats a call has to answer.** When it re-issues the call that
+  just succeeded, it is asked to answer, and in the compact set that turn's grammar
+  allows only `respond` (`AgentTools.answerGrammar`). Asked in words alone, a 1.5B
+  model made the same call again and the user got no answer. A request that needed
+  another tool after the repeat ends there. Other backends are only asked.
 - **The grammar can spell every argument name, and typed values are restored.** It
   allows `[a-z_]+` plus each other name the offered tools declare, such as
   `repoName`. It writes every value as a string, so `ContributedArgs` turns `"5"`
@@ -193,7 +197,7 @@ into one document:
 | `rules.yml` | `rules` | Priority groups, highest first; each has a `heading` (`CRITICAL`, `IMPORTANT`, `MANDATORY`, `OPTIONAL`) and its `items`. **Adding a rule is adding an item.** |
 | `tools.yml` | `tools`, `tool_call_format` | What introduces the tool list, and how to write a call as text (sent only under the text protocol). The list itself is the tools the run offers (`PromptToolCatalog`). |
 | `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states the device's date and time on every prompt, and that the web tools are there. |
-| `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), and the `required_tool` turn sent once when a run that had to search first answers without searching. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
+| `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), the `required_tool` turn sent once when a run that had to search first answers without searching, and `request_tools`, the contributed tools picked for one message, appended to it for a small on-device model. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
 | `context_files.yml` | `context_files` | The heading over the files the user attached to a message, and the notice inside one cut to the size limit. |
 | `chat_title.yml` | `chat_title` | The system prompt of the one-off request that names a chat from its first message, before the agent replies. |
 | `web_search.yml` | `web_search` | The system prompt of the one-off request the `web_search` tool makes through the active backend. It may use `CURRENT_TIME`, so "latest" is read as of the device's date. |
@@ -258,6 +262,7 @@ Every text is named by its YAML path in upper case, whichever file holds it: `id
 | `MESSAGE` | in `agent_loop.failed`: what the failed tool reported |
 | `KEPT`, `COUNT` | in `agent_loop.truncated`: the part kept, and how many characters were cut |
 | `TOOL` | in `approval`: the tool the user did not approve; in `agent_loop.required_tool`: the tool the run had to call first |
+| `TOOL_LINES` | in `agent_loop.request_tools`: the tools picked for the message, one line each |
 | `INSTRUCTION` | in `approval.corrected_with_instruction`: what the user typed, verbatim |
 | `MINUTES` | in `approval.timed_out`: how long the dialog waited |
 | `USER_TEXT` | in `layout.chat_title`: the chat's first message, cut to its start, verbatim |

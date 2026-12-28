@@ -77,6 +77,7 @@ object AgentPromptConfigParser : PromptConfigParser<AgentPromptConfig> {
                         unappliedWrite = text("unapplied_write"),
                         repeatedAfterSuccess = text("repeated_after_success"),
                         requiredTool = text("required_tool"),
+                        requestTools = text("request_tools"),
                     )
                 },
                 approval = obj("approval").read {
