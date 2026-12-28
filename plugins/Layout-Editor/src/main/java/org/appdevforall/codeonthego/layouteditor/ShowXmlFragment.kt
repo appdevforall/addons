@@ -9,7 +9,7 @@ import android.view.ViewGroup
 import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.Fragment
 import com.blankj.utilcode.util.ClipboardUtils
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry

@@ -7,7 +7,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.layouteditor.databinding.ActivityPreviewLayoutBinding
 import org.appdevforall.codeonthego.layouteditor.tools.XmlLayoutParser
 import java.io.File

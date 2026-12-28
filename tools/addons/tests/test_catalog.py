@@ -5,7 +5,7 @@ import pytest
 
 from addons import catalog
 
-PREDICATE = "com.itsaky.androidide.plugins.build"
+PREDICATE = "org.appdevforall.codeonthego.plugins.build"
 
 
 REPO = Path(__file__).parents[3]

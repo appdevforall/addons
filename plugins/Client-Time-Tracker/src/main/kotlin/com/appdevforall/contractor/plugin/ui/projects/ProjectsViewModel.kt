@@ -10,7 +10,7 @@ import com.appdevforall.contractor.plugin.tracker.SessionTracker
 import com.appdevforall.contractor.plugin.ui.common.ContractorSharedViewModel
 import com.appdevforall.contractor.plugin.ui.common.BaseViewModel
 import com.appdevforall.contractor.plugin.ui.common.viewModelFactory
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 

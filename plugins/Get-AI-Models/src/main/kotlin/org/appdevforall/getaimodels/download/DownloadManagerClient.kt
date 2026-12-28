@@ -4,7 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
-import com.itsaky.androidide.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.PluginLogger
 import org.appdevforall.getaimodels.catalog.CatalogEntry
 import java.io.File
 

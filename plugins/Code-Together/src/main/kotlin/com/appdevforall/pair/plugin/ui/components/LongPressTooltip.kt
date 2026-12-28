@@ -12,7 +12,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import com.appdevforall.pair.plugin.PairServiceLocator
 import com.appdevforall.pair.plugin.PairTooltips
-import com.itsaky.androidide.plugins.services.IdeTooltipService
+import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 
 fun Modifier.longPressTooltip(tag: String): Modifier = composed {
     val view = LocalView.current

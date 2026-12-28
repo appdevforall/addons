@@ -1,15 +1,15 @@
 package org.appdevforall.shareyourapps
 
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.MenuItem
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.NavigationItem
-import com.itsaky.androidide.plugins.extensions.TabItem
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
-import com.itsaky.androidide.plugins.services.IdeTooltipService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.MenuItem
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.NavigationItem
+import org.appdevforall.codeonthego.plugins.extensions.TabItem
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 import java.io.File
 
 class ShareYourAppsPlugin : IPlugin, UIExtension, DocumentationExtension {

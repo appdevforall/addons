@@ -20,7 +20,7 @@ implement `EmbeddingBackend` and `Vector-Search` needs `ai-agent-openai` or
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. This plugin uses the shared wrapper at the repo root:
 
 ```bash
@@ -160,7 +160,7 @@ needs `ClaudePromptConfig` and its parser; a new name needs `ClaudePromptVariabl
 
 The engine and the YAML plumbing (`PromptTemplateEngine`, `PromptConfigLoader`,
 `PromptConfigStore`, `PromptConfigObject`, ...) are the IDE's, in `plugin-api.jar`'s
-`com.itsaky.androidide.plugins.ai.prompt`, shared with ai-core and the other backends.
+`org.appdevforall.codeonthego.plugins.ai.prompt`, shared with ai-core and the other backends.
 Only `ClaudePromptConfig`, its mapping in `ClaudePromptConfigParser`, and `sharedPromptConfig` are this plugin's own.
 
 ## Key classes

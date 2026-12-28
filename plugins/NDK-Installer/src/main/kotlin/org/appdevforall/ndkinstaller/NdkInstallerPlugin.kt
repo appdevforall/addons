@@ -1,13 +1,13 @@
 package org.appdevforall.ndkinstaller
 
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.ArchiveFormat
-import com.itsaky.androidide.plugins.services.ExtractResult
-import com.itsaky.androidide.plugins.services.IdeArchiveService
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeTemplateService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.services.ArchiveFormat
+import org.appdevforall.codeonthego.plugins.services.ExtractResult
+import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeTemplateService
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

@@ -20,8 +20,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.vectordrawable.graphics.drawable.VectorDrawableCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.itsaky.androidide.eventbus.events.file.FileRenameEvent
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.eventbus.events.file.FileRenameEvent
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorPlugin
 import org.appdevforall.codeonthego.layouteditor.showPluginToast
 import kotlinx.coroutines.Dispatchers

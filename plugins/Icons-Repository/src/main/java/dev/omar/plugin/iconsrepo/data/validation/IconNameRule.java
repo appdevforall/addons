@@ -15,13 +15,15 @@ public class IconNameRule implements ValidationRule {
      */
     private static final String PATTERN = "^[a-z](?!.*__)[a-z0-9_]*(?<!_)$";
 
-    // Common reserved keywords (Java/Kotlin)
+    // Every Java keyword and literal: R.drawable.<name> must compile, so aapt rejects these.
     private static final Set<String> RESERVED_KEYWORDS = new HashSet<>(Arrays.asList(
-            "class", "interface", "enum", "void", "int", "float", "double",
-            "long", "short", "boolean", "char", "if", "else", "switch",
-            "case", "default", "for", "while", "do", "try", "catch",
-            "finally", "return", "new", "public", "private", "protected",
-            "static", "final", "null", "true", "false", "package", "import"
+            "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char",
+            "class", "const", "continue", "default", "do", "double", "else", "enum",
+            "extends", "final", "finally", "float", "for", "goto", "if", "implements",
+            "import", "instanceof", "int", "interface", "long", "native", "new", "package",
+            "private", "protected", "public", "return", "short", "static", "strictfp",
+            "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try",
+            "void", "volatile", "while", "true", "false", "null"
     ));
 
     @Override
@@ -31,7 +33,7 @@ public class IconNameRule implements ValidationRule {
         input = input.trim();
 
         // Length check (optional but practical)
-        if (input.length() == 0 || input.length() > 100) return false;
+        if (input.isEmpty() || input.length() > 100) return false;
 
         // Pattern check
         if (!input.matches(PATTERN)) return false;

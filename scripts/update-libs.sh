@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Rebuilds plugin-api.jar and gradle-plugin.jar from the CodeOnTheGo repo
+# Rebuilds the five libs/ jars (plugin-api, gradle-plugin, common,
+# eventbus-events, idetooltips) from the CodeOnTheGo repo
 # and refreshes this repo's libs/ folder. It builds no addon: to refresh the
 # jars and then build plugins against them, run scripts/build-plugins.sh with
 # --ref or --local, which calls this script first. Templates never need it.
@@ -41,7 +42,7 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         -h|--help)
-            sed -n '2,11p' "$0"
+            sed -n '2,12p' "$0"
             exit 0
             ;;
         *)
@@ -78,12 +79,16 @@ if [ ! -x "$CODEONTHEGO_PATH/gradlew" ]; then
     exit 1
 fi
 
-echo "Building plugin-api jar in $CODEONTHEGO_PATH..."
-(cd "$CODEONTHEGO_PATH" && ./gradlew --console=plain :plugin-api:createPluginApiJar)
+# common, eventbus-events and idetooltips are Android library modules with a
+# v7/v8 flavor split. Plugins compile against their classes only, which are the
+# same in both flavors; the v8 classes.jar is the one copied below.
+echo "Building plugin-api, common, eventbus-events and idetooltips in $CODEONTHEGO_PATH..."
+(cd "$CODEONTHEGO_PATH" && ./gradlew --console=plain :plugin-api:createPluginApiJar \
+    :common:assembleV8Release :eventbus-events:assembleV8Release :idetooltips:assembleV8Release)
 
 # plugin-builder lives in its own self-contained Gradle build under plugin-api/plugin-builder/.
 # Despite the file ultimately landing in libs/ as gradle-plugin.jar, it is the plugin-builder
-# module's output — the Gradle plugin (id: com.itsaky.androidide.plugins.build) that each
+# module's output — the Gradle plugin (id: org.appdevforall.codeonthego.plugins.build) that each
 # example plugin applies. The CodeOnTheGo gradle-plugin/ module is unrelated.
 echo "Building plugin-builder jar in $CODEONTHEGO_PATH/plugin-api/plugin-builder..."
 "$CODEONTHEGO_PATH/gradlew" -p "$CODEONTHEGO_PATH/plugin-api/plugin-builder" --console=plain jar
@@ -104,25 +109,21 @@ mkdir -p "$LIBS_DIR"
 cp "$PLUGIN_API_SRC"     "$LIBS_DIR/plugin-api.jar"
 cp "$PLUGIN_BUILDER_SRC" "$LIBS_DIR/gradle-plugin.jar"
 
-# libs/ holds five jars but this script rebuilds only two of them. The other
-# three (common, eventbus-events, idetooltips) are NOT produced by the two
-# Gradle tasks above, and their true source in CodeOnTheGo is not known here.
-# Do not guess: a name search finds composite-builds/build-logic/common.jar,
-# which is a different 21 KB artifact, and copying it over the IDE's 355 KB
-# common.jar would break every plugin that uses it. Report the gap instead,
-# so stale jars are visible rather than silent. These jars now ship inside
-# every source tarball, so the drift matters.
 for jar in common eventbus-events idetooltips; do
-    if [ -f "$LIBS_DIR/${jar}.jar" ]; then
-        echo "NOT REFRESHED: libs/${jar}.jar (last changed $(date -r "$LIBS_DIR/${jar}.jar" '+%Y-%m-%d'))" >&2
+    src="$CODEONTHEGO_PATH/$jar/build/intermediates/aar_main_jar/v8Release/syncV8ReleaseLibJars/classes.jar"
+    if [ ! -f "$src" ]; then
+        echo "Error: expected $jar classes.jar not found: $src" >&2
+        exit 1
     fi
+    cp "$src" "$LIBS_DIR/${jar}.jar"
 done
 
 CODEONTHEGO_SHA="$(git -C "$CODEONTHEGO_PATH" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 echo ""
 echo "Updated libs/ from CodeOnTheGo@$CODEONTHEGO_SHA"
-printf "  %-20s %s\n" "plugin-api.jar"    "$(du -h "$LIBS_DIR/plugin-api.jar" | cut -f1)"
-printf "  %-20s %s\n" "gradle-plugin.jar" "$(du -h "$LIBS_DIR/gradle-plugin.jar" | cut -f1)"
+for jar in plugin-api gradle-plugin common eventbus-events idetooltips; do
+    printf "  %-20s %s\n" "${jar}.jar" "$(du -h "$LIBS_DIR/${jar}.jar" | cut -f1)"
+done
 
 # The plugin builder records this in each .cgp's assets/cgp-build.properties as
 # libs_revision. It cannot resolve the value itself -- the CodeOnTheGo checkout is

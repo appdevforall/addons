@@ -9,8 +9,8 @@ import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.text.TextUtils
 import android.widget.Toast
-import com.itsaky.androidide.eventbus.events.editor.ReportCaughtExceptionEvent
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.eventbus.events.editor.ReportCaughtExceptionEvent
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.layouteditor.LayoutEditorPlugin
 import org.appdevforall.codeonthego.layouteditor.showPluginToast
 import org.greenrobot.eventbus.EventBus

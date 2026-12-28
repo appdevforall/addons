@@ -34,7 +34,7 @@ is entirely optional — with none installed the agent has exactly its own tools
 
 ## Building
 
-Prerequisites: Android SDK (API 33+), JDK 17. Create `local.properties` with
+Prerequisites: Android SDK (API 33+), JDK 21. Create `local.properties` with
 `sdk.dir=...`. No NDK, submodule or CMake — those moved to `ai-agent-local`
 with the native code. This plugin uses the shared wrapper at the repo root:
 
@@ -272,7 +272,7 @@ code: a new key needs `AgentPromptConfig` and its parser, and a new name needs
 ## Key classes
 
 Every source file sits in a package named for its layer; nothing is loose at the
-root of `com/itsaky/androidide/plugins/aicore/`.
+root of `org/appdevforall/codeonthego/plugins/aicore/`.
 
 - `plugin/AiCorePlugin.kt` — plugin entry point; publishes the router, contributes
   the Agent tab and settings screen, and adopts a pre-merge install's data

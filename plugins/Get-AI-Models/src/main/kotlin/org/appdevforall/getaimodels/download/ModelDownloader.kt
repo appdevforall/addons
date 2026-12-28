@@ -2,7 +2,7 @@ package org.appdevforall.getaimodels.download
 
 import android.app.DownloadManager
 import android.content.Context
-import com.itsaky.androidide.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.PluginLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope

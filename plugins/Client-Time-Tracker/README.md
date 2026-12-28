@@ -26,5 +26,5 @@ Beyond the usual two shared jars, this plugin needs a **third**:
 
 - `../libs/plugin-api.jar` — the plugin API surface (compile-only).
 - `../libs/gradle-plugin.jar` — the `.cgp` packaging Gradle plugin.
-- `../libs/eventbus-events.jar` — the IDE's event classes (`com.itsaky.androidide.eventbus.events.*`). These are **not** part of `plugin-api.jar`; any plugin that subscribes to host events over EventBus needs them at compile time. Provided by the IDE at runtime.
+- `../libs/eventbus-events.jar` — the IDE's event classes (`org.appdevforall.codeonthego.eventbus.events.*`). These are **not** part of `plugin-api.jar`; any plugin that subscribes to host events over EventBus needs them at compile time. Provided by the IDE at runtime.
 

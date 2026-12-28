@@ -1,9 +1,9 @@
 package com.example.pcfinstaller
 
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.IdeFileService
-import com.itsaky.androidide.plugins.services.IdeTemplateService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.services.IdeFileService
+import org.appdevforall.codeonthego.plugins.services.IdeTemplateService
 
 import android.content.res.AssetManager
 import android.util.Log

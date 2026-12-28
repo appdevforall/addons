@@ -1,7 +1,7 @@
 package org.appdevforall.composepreview.data.source
 
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import org.appdevforall.composepreview.ComposePreviewPlugin
 import org.slf4j.LoggerFactory
 import java.io.File

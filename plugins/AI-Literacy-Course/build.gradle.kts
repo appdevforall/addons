@@ -11,7 +11,7 @@ import java.util.zip.ZipOutputStream
 
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {
@@ -26,8 +26,8 @@ android {
         applicationId = "org.appdevforall.ailiteracycourse"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
     }
 
     buildTypes {

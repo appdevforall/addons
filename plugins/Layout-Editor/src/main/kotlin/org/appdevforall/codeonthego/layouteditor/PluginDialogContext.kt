@@ -5,7 +5,7 @@ import android.content.ContextWrapper
 import android.content.res.AssetManager
 import android.content.res.Resources
 import android.view.LayoutInflater
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 
 fun pluginDialogContext(fallback: Context): Context {
     val activity = PluginFragmentHelper.getCurrentActivityContext(LayoutEditorPlugin.PLUGIN_ID)

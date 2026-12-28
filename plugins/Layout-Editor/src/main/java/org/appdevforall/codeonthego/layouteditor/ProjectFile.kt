@@ -7,7 +7,7 @@ import android.os.Parcelable.Creator
 import org.appdevforall.codeonthego.layouteditor.managers.PreferencesManager
 import org.appdevforall.codeonthego.layouteditor.utils.Constants
 import org.appdevforall.codeonthego.layouteditor.utils.FileUtil
-import com.itsaky.androidide.utils.formatDate
+import org.appdevforall.codeonthego.utils.formatDate
 import org.jetbrains.annotations.Contract
 import java.io.File
 import java.nio.file.Files

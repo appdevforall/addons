@@ -15,7 +15,7 @@
         <!-- Plugin metadata -->
         <meta-data
             android:name="plugin.id"
-            android:value="com.itsaky.androidide.plugins.aiagentopenai" />
+            android:value="org.appdevforall.codeonthego.plugins.aiagentopenai" />
 
         <meta-data
             android:name="plugin.name"
@@ -48,7 +48,7 @@
              EmbeddingModelSelectable (ADFA-6303). Do not lower it. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.42" />
+            android:value="26.51" />
 
         <meta-data
             android:name="plugin.max_ide_version"
@@ -62,7 +62,7 @@
 
         <meta-data
             android:name="plugin.main_class"
-            android:value="com.itsaky.androidide.plugins.aiagentopenai.plugin.OpenAiPlugin" />
+            android:value="org.appdevforall.codeonthego.plugins.aiagentopenai.plugin.OpenAiPlugin" />
 
         <meta-data
             android:name="plugin.icon_day"

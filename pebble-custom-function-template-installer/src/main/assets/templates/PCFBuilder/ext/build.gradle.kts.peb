@@ -79,7 +79,7 @@ tasks.register("buildExtensionsJar") {
         val androidSdkDir = android.sdkDirectory.absolutePath
         val buildToolsVersion = android.buildToolsVersion
         val d8Executable = File("$androidSdkDir/build-tools/$buildToolsVersion/d8")
-	val bashExecutable = File("/data/data/com.itsaky.androidide/files/usr/bin/bash")
+	val bashExecutable = File("/data/data/org.appdevforall.codeonthego/files/usr/bin/bash")
 	
         exec {
             commandLine(

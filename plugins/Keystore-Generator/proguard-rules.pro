@@ -25,5 +25,5 @@
 -dontwarn org.bouncycastle.**
 
 # Keep AndroidIDE plugin API classes
--keep class com.itsaky.androidide.plugins.** { *; }
--dontwarn com.itsaky.androidide.plugins.**
+-keep class org.appdevforall.codeonthego.plugins.** { *; }
+-dontwarn org.appdevforall.codeonthego.plugins.**

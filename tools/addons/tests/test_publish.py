@@ -104,7 +104,7 @@ def _repo(tmp_path, names):
     for n in names:
         d = tmp_path / "plugins" / n
         (d / "src" / "main" / "assets").mkdir(parents=True)
-        (d / "build.gradle.kts").write_text("com.itsaky.androidide.plugins.build")
+        (d / "build.gradle.kts").write_text("org.appdevforall.codeonthego.plugins.build")
     return tmp_path
 
 
@@ -136,7 +136,7 @@ def test_publish_emits_every_expected_key(tmp_path, monkeypatch):
 
     addon = tmp_path / "plugins" / "Demo-Addon"
     (addon / "src" / "main" / "assets").mkdir(parents=True)
-    (addon / "build.gradle.kts").write_text("com.itsaky.androidide.plugins.build")
+    (addon / "build.gradle.kts").write_text("org.appdevforall.codeonthego.plugins.build")
     for icon in ("icon_day.png", "icon_night.png"):
         (addon / "src" / "main" / "assets" / icon).write_bytes(b"png")
     (addon / "demo-addon.html").write_text(

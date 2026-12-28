@@ -15,10 +15,10 @@ metadata:
 
 Triggered by requests like "review this CotG plugin", "does this plugin build", or any plugin project that shows these markers:
 
-- `build.gradle.kts` applies `com.itsaky.androidide.plugins.build`
+- `build.gradle.kts` applies `org.appdevforall.codeonthego.plugins.build`
 - `libs/plugin-api.jar` and/or `libs/gradle-plugin.jar` present
 - `src/main/AndroidManifest.xml` uses `plugin.*` meta-data keys (`plugin.id`, `plugin.main_class`, `plugin.permissions`, etc.)
-- Main class implements `com.itsaky.androidide.plugins.IPlugin`
+- Main class implements `org.appdevforall.codeonthego.plugins.IPlugin`
 
 If none match, stop and tell the user this doesn't look like a CoGo plugin.
 
@@ -28,7 +28,7 @@ Run the four phases in order. Each phase produces a section of the final report.
 
 ### Phase 1 — Verify `assemblePlugin` builds
 
-The submission artifact is a `.cgp` file produced by the `assemblePlugin` Gradle task (added by the IDE's `com.itsaky.androidide.plugins.build` plugin; `assemblePluginDebug` exists for debug variant).
+The submission artifact is a `.cgp` file produced by the `assemblePlugin` Gradle task (added by the IDE's `org.appdevforall.codeonthego.plugins.build` plugin; `assemblePluginDebug` exists for debug variant).
 
 1. Ensure `local.properties` exists with `sdk.dir=<path>`. Resolve from `$ANDROID_HOME`, `$ANDROID_SDK_ROOT`, `~/Library/Android/sdk` (macOS), or `~/Android/Sdk` (Linux). Create if missing.
 2. `chmod +x gradlew` if needed, then run `./gradlew assemblePlugin`. Allow up to 10 minutes for first-time SDK component downloads.
@@ -94,7 +94,7 @@ Search the source tree:
 #### 6.5 No reflection into IDE internals
 - `grep -rE 'java\.lang\.reflect|Class\.forName|getDeclaredField|getDeclaredMethod|getDeclaredConstructor|setAccessible' src --include='*.java' --include='*.kt'`
 - Zero hits = Pass.
-- Reflection limited to the plugin's own classes is acceptable — fail only when the target is `com.itsaky.androidide.*` or other IDE-internal types.
+- Reflection limited to the plugin's own classes is acceptable — fail only when the target is `org.appdevforall.codeonthego.*` or other IDE-internal types.
 
 #### 6.6 Must have a html documentation file
 - Must have the following sections: executive overview, core functionality, technical architecture, usage, key benefits

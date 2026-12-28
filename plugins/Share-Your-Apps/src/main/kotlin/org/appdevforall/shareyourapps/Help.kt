@@ -1,6 +1,6 @@
 package org.appdevforall.shareyourapps
 
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 
 /**
  * Tooltips for Manage Catalog. CodeOnTheGo stores these under the category
@@ -125,5 +125,5 @@ object Help {
 
     /** Each entry's tier-3 button, to its section of the plugin's offline pages (HelpPages). */
     private fun e(tag: String, summary: String, detail: String) = PluginTooltipEntry(tag, summary, detail,
-        listOfNotNull(HelpPages.buttons[tag]?.let { (label, uri) -> com.itsaky.androidide.plugins.extensions.PluginTooltipButton(label, uri, 0, false) }))
+        listOfNotNull(HelpPages.buttons[tag]?.let { (label, uri) -> org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton(label, uri, 0, false) }))
 }

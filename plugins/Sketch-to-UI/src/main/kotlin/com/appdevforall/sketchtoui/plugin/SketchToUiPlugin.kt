@@ -3,16 +3,16 @@ package com.appdevforall.sketchtoui.plugin
 import android.content.Context
 import android.widget.Toast
 import com.appdevforall.sketchtoui.plugin.fragments.SketchToUiFragment
-import com.itsaky.androidide.plugins.IPlugin
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.extensions.DocumentationExtension
-import com.itsaky.androidide.plugins.extensions.MenuItem
-import com.itsaky.androidide.plugins.extensions.NavigationItem
-import com.itsaky.androidide.plugins.extensions.PluginTooltipEntry
-import com.itsaky.androidide.plugins.extensions.ToolbarAction
-import com.itsaky.androidide.plugins.extensions.UIExtension
-import com.itsaky.androidide.plugins.services.IdeEditorService
-import com.itsaky.androidide.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.plugins.IPlugin
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.MenuItem
+import org.appdevforall.codeonthego.plugins.extensions.NavigationItem
+import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
+import org.appdevforall.codeonthego.plugins.extensions.ToolbarAction
+import org.appdevforall.codeonthego.plugins.extensions.UIExtension
+import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeUIService
 import java.io.File
 
 class SketchToUiPlugin : IPlugin, UIExtension, DocumentationExtension {

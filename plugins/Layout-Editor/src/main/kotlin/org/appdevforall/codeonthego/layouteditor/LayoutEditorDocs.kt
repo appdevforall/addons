@@ -1,8 +1,8 @@
 package org.appdevforall.codeonthego.layouteditor
 
 import android.view.View
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
-import com.itsaky.androidide.plugins.services.IdeTooltipService
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 
 object LayoutEditorDocs {
 

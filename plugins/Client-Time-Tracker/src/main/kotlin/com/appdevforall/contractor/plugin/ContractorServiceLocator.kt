@@ -12,8 +12,8 @@ import com.appdevforall.contractor.plugin.data.repository.SessionRepository
 import com.appdevforall.contractor.plugin.domain.usecase.GenerateInvoiceUseCase
 import com.appdevforall.contractor.plugin.domain.usecase.InvoiceNumberGenerator
 import com.appdevforall.contractor.plugin.tracker.SessionTracker
-import com.itsaky.androidide.plugins.PluginContext
-import com.itsaky.androidide.plugins.services.IdeEnvironmentService
+import org.appdevforall.codeonthego.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
 import java.io.File
 
 object ContractorServiceLocator {

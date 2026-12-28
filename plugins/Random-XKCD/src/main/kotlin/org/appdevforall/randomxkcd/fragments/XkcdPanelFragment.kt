@@ -24,7 +24,7 @@ import org.appdevforall.randomxkcd.R
 import org.appdevforall.randomxkcd.XkcdRandomPlugin
 import org.appdevforall.randomxkcd.net.XkcdApiClient
 import org.appdevforall.randomxkcd.net.XkcdComic
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive

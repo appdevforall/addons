@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import com.appdevforall.pair.plugin.util.PairLog
-import com.itsaky.androidide.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.PluginLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update

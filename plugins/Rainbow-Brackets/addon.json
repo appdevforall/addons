@@ -1,5 +1,5 @@
 {
-  "summary": "Colours brackets by depth so pairs are easy to see.",
+  "summary": "Colors brackets by depth so pairs are easy to see.",
   "description": "Gives each level of parentheses, brackets, and braces its own colour, so you can see which opening bracket matches which closing one.",
   "tags": [
     "editor",

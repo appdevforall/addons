@@ -24,7 +24,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.itsaky.androidide.plugins.base.PluginFragmentHelper
+import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import kotlinx.coroutines.launch
 import org.appdevforall.codeonthego.layouteditor.adapters.PagerAdapter
 import org.appdevforall.codeonthego.layouteditor.databinding.ActivityResourceManagerBinding

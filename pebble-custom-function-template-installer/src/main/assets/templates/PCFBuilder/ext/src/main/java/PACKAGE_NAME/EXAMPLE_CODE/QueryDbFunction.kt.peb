@@ -17,7 +17,7 @@ class QueryDbFunction : Function {
   ): Any? {
     val studentId: String? = context.getVariable("STUDENT_ID").toString()
     val result: String
-    val dbPath = "/data/data/com.itsaky.androidide/databases/documentation.db"
+    val dbPath = "/data/data/org.appdevforall.codeonthego/databases/documentation.db"
     val query =
         """
 SELECT s.firstName || ' ' || s.lastName || ', ' ||

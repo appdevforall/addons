@@ -1,6 +1,6 @@
 package org.appdevforall.getaimodels.download
 
-import com.itsaky.androidide.plugins.PluginLogger
+import org.appdevforall.codeonthego.plugins.PluginLogger
 import kotlinx.coroutines.runBlocking
 import org.appdevforall.getaimodels.catalog.CatalogEntry
 import org.junit.Assert.assertEquals

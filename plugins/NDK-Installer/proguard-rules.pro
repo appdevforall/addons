@@ -1,2 +1,2 @@
 -keep class org.appdevforall.ndkinstaller.** { *; }
--keep class com.itsaky.androidide.plugins.** { *; }
+-keep class org.appdevforall.codeonthego.plugins.** { *; }

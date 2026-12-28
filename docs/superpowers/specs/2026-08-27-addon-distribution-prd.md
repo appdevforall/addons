@@ -262,7 +262,7 @@ Verified against Cloudflare documentation on 2026-08-27. These bound any design 
 
 > Superseded by ADFA-6167: five of those six moved to `plugins/AI-Agent-Gemini`, `plugins/AI-Agent-Local`, `plugins/AI-Agent-MCP`, `plugins/AI-Agent-OpenAI` and `plugins/AI-Core` and took the MixedCase directory names. Only `ai-literacy-course` is still frozen at the root. All six remain out of the gallery — see `tools/addons/skip.txt`.
 
-**Held out of the build (2):** `pebble-custom-function-template-installer` is excluded permanently — never ships, no real name or description. `cotg-ndk` is held **temporarily** pending Q1 (§8.3). Both are skipped by the build and neither appears in the catalog.
+**Held out of the build (1):** `pebble-custom-function-template-installer` is excluded permanently — never ships, no real name or description. It is skipped by the build and does not appear in the catalog. (`cotg-ndk` was held pending Q1 until ADFA-6498 released it as `CotGX-NDK`; see §8.3.)
 
 ### 8.1 Names
 
@@ -274,7 +274,7 @@ Verified against Cloudflare documentation on 2026-08-27. These bound any design 
 | `client-time-tracker` | `Client-Time-Tracker` | Client Time Tracker | `client-time-tracker` |
 | `code-suggestions-plugin` | `Code-Suggestions` | Code Suggestions | `code-suggestions` |
 | `compose-preview` | `Jetpack-Compose-Preview` | Jetpack Compose Preview | `jetpack-compose-preview` |
-| `cotg-ndk` | *held — see §8.3* | — | — |
+| `cotg-ndk` | `CotGX-NDK` | CotGX NDK | `cotgx-ndk` |
 | `flutter-template` | `Flutter-Templates` | Flutter Templates | `flutter-templates` |
 | `get-ai-models` | `Get-AI-Models` | Get AI Models | `get-ai-models` |
 | `icons-repository` | `Icons-Repository` | Icons Repository | `icons-repository` |
@@ -302,12 +302,12 @@ Verified against Cloudflare documentation on 2026-08-27. These bound any design 
 
 ### 8.3 The two NDK addons
 
-They are different products with a shared purpose. One ships now; one is held.
+They are different products with a shared purpose. Both ship.
 
 | Addon | Origin | Disposition |
 |---|---|---|
 | `ndk-installer-plugin` | First-party. Introduced 2026-04-23 by Joel Menchavez. | Ours and first. Becomes `NDK-Installer`, follows the naming standard. Ships. |
-| `cotg-ndk` | **Community — Aman Khan** (`github.com/aman-khan-786/cotgx-ndk`). | **Held out of the build** pending Q1. Not renamed, not relocated, not published, not in the catalog. |
+| `cotg-ndk` | **Community — Aman Khan** (`github.com/aman-khan-786/cotgx-ndk`). | Released by ADFA-6498 once Q1 was answered: moved to `plugins/CotGX-NDK`, credited to Aman Khan, published. |
 
 **Provenance.** Aman Khan built and released a custom NDK engine for the Code on the Go community, announced in the project's Telegram discussion group. App Dev For All could not accept an outside pull request at the time, so a staff engineer implemented it on his behalf. The work is his; the commit authorship is an artifact of that process and must not be mistaken for origin.
 
@@ -368,7 +368,7 @@ Provisioning that must happen outside the repository before this can ship: bucke
 
 | ID | Question |
 |---|---|
-| **Q1** | **Blocks releasing the hold on `cotg-ndk` (§8.3).** Aman Khan's project is **`cotgx-ndk`** ("COTGX"); our directory dropped the X. Under R38 we preserve his naming — should the addon be **CotGX NDK** rather than **CotG NDK**? Also: how does he want to be credited, and does he want a contact address published? His plugin id is frozen either way. Answering this is a conversation with him, not a decision we make for him. |
+| **Q1** | ~~Blocks releasing the hold on `cotg-ndk` (§8.3).~~ **Resolved (ADFA-6498):** **CotGX NDK**, credited to Aman Khan, linking to his `cotgx-ndk` repository; no contact address. Original question: Aman Khan's project is **`cotgx-ndk`** ("COTGX"); our directory dropped the X. Under R38 we preserve his naming — should the addon be **CotGX NDK** rather than **CotG NDK**? Also: how does he want to be credited, and does he want a contact address published? His plugin id is frozen either way. Answering this is a conversation with him, not a decision we make for him. |
 | **Q2** | ~~Should the catalog carry a version per addon?~~ **Resolved:** yes. Read from the built artifact's manifest, displayed to users, and used by the app to answer "is mine current". |
 | **Q3** | ~~Do outside pull requests change what R36–R38 must support?~~ **Resolved:** accepting outside contributions is **out of scope**. R36–R38 stand — they govern how credit is given, not how a contribution arrives. |
 | **Q4** | ~~Do templates, snippets, and code actions belong in this repository?~~ **Resolved:** yes, all four addon types live here. `plugins/`, `templates/`, and `code-actions/` already exist as placeholders; `snippets/` is blocked until the Favorite Snippets addon vacates that name. |

@@ -1,6 +1,6 @@
 package com.appdevforall.pair.plugin.domain
 
-import com.itsaky.androidide.plugins.services.IdeProjectService
+import org.appdevforall.codeonthego.plugins.services.IdeProjectService
 import java.io.File
 
 class PathMapper(private val projectService: IdeProjectService?) {

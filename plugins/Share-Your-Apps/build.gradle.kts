@@ -4,7 +4,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("com.itsaky.androidide.plugins.build")
+    id("org.appdevforall.codeonthego.plugins.build")
 }
 
 pluginBuilder {
@@ -13,7 +13,7 @@ pluginBuilder {
 
 // Release signing: the same key and details as Share Your Apps Server's, from release.properties in Code On The Go's
 // private folder, which is never in the project. Without it, a release build still works, but isn't signed.
-val keystorePropsFile = File("/data/data/com.itsaky.androidide/files/home/keys/release.properties")
+val keystorePropsFile = File("/data/data/org.appdevforall.codeonthego/files/home/keys/release.properties")
 val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
 }
@@ -27,8 +27,8 @@ android {
         applicationId = "org.appdevforall.shareyourapps"
         minSdk = 28 
         targetSdk = 36 
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "2.0.0"
         // When this build was made, for the Share Your Apps tab's footer. Release builds use
         // --no-configuration-cache, so theirs is exact; a cached debug build may show an older time.
         buildConfigField("long", "BUILD_TIME", "${System.currentTimeMillis()}L")

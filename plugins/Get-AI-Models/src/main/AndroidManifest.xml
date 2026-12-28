@@ -35,14 +35,14 @@
             android:name="plugin.author"
             android:value="App Dev For All" />
 
-        <!-- Supported IDE range: current stable release plus the preceding one. -->
+        <!-- Supported IDE range: 26.51 and every later 2026 release. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.29" />
+            android:value="26.51" />
 
         <meta-data
             android:name="plugin.max_ide_version"
-            android:value="26.31" />
+            android:value="26.99" />
 
         <!--
             Declare ONLY the permissions the plugin actually exercises (see PluginPermission in
