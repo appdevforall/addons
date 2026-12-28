@@ -30,7 +30,7 @@ enum class LintState {
     /** The IDE's setup has not finished, so there is no offline library folder yet. */
     NO_REPOSITORY,
 
-    /** The IDE's Android Gradle Plugin needs another version of lint than this plugin has. */
+    /** The offline libraries need another version of lint than this plugin has. */
     WRONG_VERSION,
     NOT_INSTALLED,
     INSTALLED,
@@ -125,7 +125,9 @@ class LintInstaller(
     /** Undoes an install, or finishes a removal, that was cut off or failed. Leaves complete lint alone. */
     @Synchronized
     fun recover() {
-        if (readRecord().first) deleteTemporaryFiles() else remove()
+        val (finished, added) = readRecord()
+        // Also looks at the files: remove() may not have had the room to mark the record.
+        if (finished && added.all { File(repository, it).isFile }) deleteTemporaryFiles() else remove()
     }
 
     /** Removes the files that this plugin added. Does nothing if there are none. */

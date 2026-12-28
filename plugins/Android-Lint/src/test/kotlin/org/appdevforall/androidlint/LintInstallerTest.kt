@@ -160,6 +160,20 @@ class LintInstallerTest {
     }
 
     @Test
+    fun `the next start finishes a removal that failed when there was no room to write`() {
+        val before = tree()
+        installer().install(archive()) { _, _ -> }
+        service.failOn = ".android-lint-plugin.new"
+        service.keeps = "groovy-3.0.jar"
+        assertThrows(IOException::class.java) { installer().remove() }
+
+        service.keeps = null
+        installer().recover()
+
+        assertEquals(before, tree())
+    }
+
+    @Test
     fun `lint can be removed when there is no room to write`() {
         val before = tree()
         installer().install(archive()) { _, _ -> }
