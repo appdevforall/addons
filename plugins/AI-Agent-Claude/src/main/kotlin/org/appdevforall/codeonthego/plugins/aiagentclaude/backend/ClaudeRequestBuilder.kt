@@ -130,7 +130,8 @@ internal object ClaudeRequestBuilder {
      *
      * @param model the model id to request
      * @param stream true to ask for the event stream, i.e. an agent turn
-     * @param config supplies the token cap and stop sequences
+     * @param config supplies the token cap and stop sequences. A whitespace-only stop sequence is
+     *   dropped, because the API rejects it with a 400, so it no longer cuts the reply
      * @param tools the tools to declare; omitted from the body when empty
      * @param known what the live catalog says [model] accepts, or null when it says nothing
      */
@@ -173,7 +174,7 @@ internal object ClaudeRequestBuilder {
         }
 
         config.stopSequences
-            ?.filter { it.isNotEmpty() }
+            ?.filter { it.isNotBlank() }
             ?.takeIf { it.isNotEmpty() }
             ?.let { body.put("stop_sequences", JSONArray(it)) }
 

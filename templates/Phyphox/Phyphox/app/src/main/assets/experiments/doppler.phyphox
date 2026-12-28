@@ -1,0 +1,845 @@
+<phyphox version="1.21" locale="en">
+  <title>Doppler Effect</title>
+  <category>Acoustics</category>
+  <icon format="base64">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</icon>
+  <description>
+        Detect small frequency shifts of the Doppler effect.
+
+        You need a tone generator that emits a constant frequency (for example 1000Hz from a second phone). Enter this base frequency in the experiment's setup. The experiment will determine the recorded frequency and calculate the relative speed of the sound source.
+    </description>
+  <link label="Wiki">http://phyphox.org/wiki/index.php?title=Experiment:_Doppler_Effect</link>
+  <translations>
+    <translation locale="de">
+      <title>Dopplereffekt</title>
+      <category>Akustik</category>
+      <description>
+        Erfasse kleine Frequenzverschiebungen durch den Dopplereffekt.
+
+        Du benötigst einen Tongenerator, der einen Ton mit konstanter Frequenz erzeugt (zum Beispiel 1000Hz von einem zweiten Smartphone). Gib diese Grundfrequenz in den Einstellungen des Experiments ein. Das Experiment bestimmt die aufgenommene Frequenz und berechnet die Relativgeschwindigkeit der Schallquelle.
+    </description>
+      <string original="Setup">Einstellungen</string>
+      <string original="Base frequency">Grundfrequenz</string>
+      <string original="Frequency range">Frequenzspanne</string>
+      <string original="Time step">Zeitintervall</string>
+      <string original="Speed of sound">Schallgeschw.</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Zeitintervall gibt an, mit welcher Rate und mit wie vielen Daten eine Geschwindigkeit bestimmt wird. Der Algorithmus wird die Frequenz um die Grundfrequenz innerhalb von -Frequenzspanne und +Frequenzspanne suchen. Dabei verwendet er die n-te Periode der Grundfrequenz (siehe unten). Zu extreme Einstellungen für das Zeitintervall oder die Spanne führen zu ungenauen Ergebnissen oder könnten für das Handy zu aufwändig werden. Außerdem sollte die Spanne deutlich kleiner sein als 1/Zeitintervall.</string>
+      <string original="nth period">n-te Periode</string>
+      <string original="Results">Ergebnisse</string>
+      <string original="Frequency">Frequenz</string>
+      <string original="Speed">Geschwindigkeit</string>
+      <string original="Settings">Einstellungen</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Gib die Frequenz deines Tongenerators als Grundfrequenz ein. Ein kürzerer Zeitschritt liefert mehr Werte pro Sekunde, ein längerer liefert präzisere Werte. Werte werden nur angezeigt, solange der Ton deutlich erkennbar ist und seine Frequenz höchstens wenige hundert Hertz von der Grundfrequenz abweicht.</string>
+    </translation>
+    <translation locale="cs">
+      <title>Dopplerův jev</title>
+      <category>Akustika</category>
+      <description>
+        Detekuje malé posuny frekvence způsobené Dopplerovým jevem.
+
+        Potřebuješ generátor tónu, který vydává zvuk s konstantní frekvencí (například 1000Hz z druhého telefonu). Tuto základní frekvenci zadej v nastavení experimentu. Experiment určí zaznamenanou frekvenci a vypočítá relativní rychlost zdroje zvuku.
+    </description>
+      <string original="Setup">Nastavení</string>
+      <string original="Base frequency">Základní frekvence zdroje</string>
+      <string original="Frequency range">Rozsah frekvencí</string>
+      <string original="Time step">Časový krok</string>
+      <string original="Speed of sound">Rychlost zvuku</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Časový krok určuje tempo a množství získávaných dat, které jsou použity pro výpočet rychlosti v jednom bodě. Algoritmus bude hledat frekvenci kolem základní frekvence zdroje +-Rozsah frekvencí. K určení frekvence bude použita n-tá perioda (viz níže). Zadání extrémních hodnot do políček rozsahu nebo časového kroku může způsobit vyšší nepřesnost měření anebo znemožnit výpočet kvůli omezené výpočetní kapacitě vašeho mobilního zařízení. Dále byste měli udržet rozsah v hodnotách podstatně menších než je 1/krok.</string>
+      <string original="nth period">N-tá perioda</string>
+      <string original="Results">Výsledky</string>
+      <string original="Frequency">Frekvence</string>
+      <string original="Speed">Rychlost</string>
+      <string original="Settings">Nastavení</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Zadej frekvenci svého tónového generátoru jako základní frekvenci. Kratší časový krok poskytuje více hodnot za sekundu, delší poskytuje přesnější hodnoty. Hodnoty se zobrazují pouze tehdy, když je tón jasně rozpoznatelný a jeho frekvence se od základní frekvence liší nejvýše o několik set hertzů.</string>
+    </translation>
+    <translation locale="pl">
+      <title>Efekt Dopplera</title>
+      <category>Akustyka</category>
+      <description>
+        Zarejestruj niewielką zmianę częstotliwości wywołaną efektem Dopplera.
+
+        W tym ćwiczeniu niezbędny jest generator dźwięku będący źródłem tonu (np. o częstotliwości 1000 Hz). Wprowadź wartość częstotliwości podstawowej i określ zakres potencjalnych zmian wywołanych ruchem źródła bądź odbiornika dźwięku (np. 10 Hz). W eksperymencie przeprowadzona zostanie analiza rejestrowanego dźwięku i możliwe będzie określenie względnej szybkości ruchu źródła dźwięku.
+    </description>
+      <string original="Setup">Ustawienia</string>
+      <string original="Base frequency">Częstotliwość podstawowa</string>
+      <string original="Frequency range">Zakres zmian</string>
+      <string original="Time step">Krok czasu</string>
+      <string original="Speed of sound">Szybkość dźwięku</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Krok czasu określa przedział czasu, z którego dane wykorzystywane są do obliczeń szybkości ruchu. Algorytm wyszukuje częstotliwości z przedziału (-krok czasu ; + krok czasu) i korzysta z n okresów (poniżej) do określenia zmiany częstotliwości. Skrajne ustawienia zakresu zmian lub kroku mogą prowadzić do błędnych wyników obliczeń lub uniemożliwić ich przeprowadzenie. Należy dbać, by zakres zmian był znacząco mniejszy od 1/krok czasu.</string>
+      <string original="nth period">n okresów</string>
+      <string original="Results">Rezultaty</string>
+      <string original="Frequency">Częstotliwość</string>
+      <string original="Speed">Szybkość</string>
+      <string original="Settings">Ustawienia</string>
+    </translation>
+    <translation locale="nl">
+      <title>Doppler effect</title>
+      <category>Geluid</category>
+      <description>
+        Detecteer kleine frequentieverschuivingen door het dopplereffect.
+
+        Je hebt een toongenerator nodig die een constante frequentie uitzendt (bijvoorbeeld 1000Hz van een tweede telefoon). Voer deze basisfrequentie in bij de instellingen van het experiment. Het experiment bepaalt de opgenomen frequentie en berekent de relatieve snelheid van de geluidsbron.
+    </description>
+      <string original="Base frequency">Basisfrequentie</string>
+      <string original="Frequency range">Frequentiebereik</string>
+      <string original="Time step">Tijdstoename</string>
+      <string original="Speed of sound">Geluidssnelheid</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">De tijdstoename bepaalt de snelheid en de hoeveelheid gegevens die worden gebruikt om een enkel snelheidspunt te berekenen. Het algoritme zoekt naar een frequentie rond de basisfrequentie van -bereik tot + bereik en gebruikt de n-de periode (hieronder) om de frequentie te bepalen. Extreme instellingen voor het bereik of de tijdstoename kunnen onnauwkeurig zijn of te moeilijk te berekenen voor uw smartphone. Bovendien moet u het bereik aanzienlijk kleiner houden dan 1 / stap.</string>
+      <string original="nth period">n-de periode</string>
+      <string original="Results">Resultaten</string>
+      <string original="Frequency">Frequentie</string>
+      <string original="Speed">Snelheid</string>
+      <string original="Settings">Instellingen</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Voer de frequentie van je toongenerator in als basisfrequentie. Een kortere tijdstap geeft meer waarden per seconde, een langere geeft nauwkeurigere waarden. Waarden worden alleen weergegeven zolang de toon duidelijk herkenbaar is en niet meer dan enkele honderden hertz van de basisfrequentie afwijkt.</string>
+    </translation>
+    <translation locale="ru">
+      <title>Эффект Доплера</title>
+      <category>Акустика</category>
+      <description>
+        Обнаружение небольших сдвигов частоты, вызванных эффектом Доплера.
+
+        Тебе нужен генератор тона, излучающий звук постоянной частоты (например, 1000 Гц со второго телефона). Введи эту базовую частоту в настройках эксперимента. Эксперимент определит частоту записанного звука и вычислит относительную скорость источника звука.
+    </description>
+      <string original="Setup">Настройки</string>
+      <string original="Base frequency">Базовая частота</string>
+      <string original="Frequency range">Диапазон частот</string>
+      <string original="Time step">Временной интервал</string>
+      <string original="Speed of sound">Скорость звука</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Временной интервал определяет скорость и объем данных, которые используются для вычисления скорости. Алгоритм будет искать частоту вокруг базовой частоты в +/- диапазоне и использовать n-й период (нижний) для определения частоты. Экстремальные настройки для диапазона или временного интервала могут быть неточными или слишком сложными для расчета на вашем телефоне. Поэтому вы должны держать диапазон значительно меньше, чем 1/интервал.</string>
+      <string original="nth period">n-й период</string>
+      <string original="Results">Результаты</string>
+      <string original="Frequency">Частота</string>
+      <string original="Speed">Скорость</string>
+      <string original="Settings">Настройки</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Введи частоту твоего генератора тона в качестве базовой частоты. Меньший шаг по времени даёт больше значений в секунду, а больший — более точные значения. Значения отображаются только тогда, когда тон отчётливо распознаётся и его частота отличается от базовой не более чем на несколько сотен герц.</string>
+    </translation>
+    <translation locale="it">
+      <title>Effetto Doppler</title>
+      <category>Acustica</category>
+      <description>
+        Rivela piccoli spostamenti di frequenza dovuti all'effetto Doppler.
+
+Usa qualcosa che generi un tono a frequenza costante (per esempio 1000Hz). Puoi usare, per esempio, un altro smartphone con phyphox. Inserisci tale frequenza nel setup dell'esperimento e seleziona un intervallo nel quale ti aspetti che si trovi la frequenza Doppler (per esempio 10Hz). L'esperimento determinerà la frequenza registrata e calcolerà la velocità della sorgente relativa allo smartphone.
+    </description>
+      <string original="Setup">Configurazione</string>
+      <string original="Base frequency">Frequenza da fermo</string>
+      <string original="Frequency range">Intervallo di frequenze</string>
+      <string original="Time step">Intervallo temporale</string>
+      <string original="Speed of sound">Velocità del suono</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">L'intervallo temporale Δt determina la frequenza e la quantità di dati usata per calcolare ciascun punto. L'algoritmo cerca una frequenza attorno a quella di base da -F a +F dove F è il valore inserito quale intervallo di frequenze. Configurazioni troppo spinte per questo valore posso risultare in un valore poco accurato o rendere addirittura impossibile il calcolo. Suggeriamo di usare un intervallo di frequenze sensibilmente inferiore a 1/Δt.</string>
+      <string original="nth period">periodo n-esimo</string>
+      <string original="Frequency">Frequenza</string>
+      <string original="Speed">Velocità</string>
+      <string original="Settings">Impostazioni</string>
+    </translation>
+    <translation locale="el">
+      <title>Φαινόμενο Doppler</title>
+      <category>Ακουστική</category>
+      <description>
+        Ανίχνευση μικρών μεταβολών συχνότητας που οφείλονται στο φαινόμενο Doppler.
+
+        Xρειάζεστε μια γεννήτρια συχνοτήτων η οποία εκπέμπει μια σταθερή συχνότητα (π.χ  1000 Hz). Εισάγετε αυτή τη βασική συχνότητα και διαλέξτε ένα εύρος μέσα στο οποίο περιμένετε τη μεταβολή της συχνότητας εξαιτίας του Doppler (π.χ 10Hz). To πείραμα θα μετρήσει την καταγραφόμενη συχνότητα και θα υπολογίσει τη σχετική της πηγής του ήχου.
+    </description>
+      <string original="Setup">Ρυθμίσεις</string>
+      <string original="Base frequency">Βασική συχνότητα</string>
+      <string original="Frequency range">Εύρος συχνότητας</string>
+      <string original="Time step">Βήμα χρόνου</string>
+      <string original="Speed of sound">Ταχύτητα ήχου</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Το βήμα του χρόνου καθορίζει το ρυθμό και το πλήθος των δεδομένων που χρησιμοποιούνται για τον υπολογισμό μιας τιμής της ταχύτητας. Ο αλγόριθμος θα αναζητήσει μια συχνότητα κοντά στη βασική συχνότητα μέσα στο διάστημα - εύρος έως +εύρος και θα χρησιμοποιήσει τη νιοστή περίοδο (παρακάτω) για να καθορίσει τη συχνότητα. Ακραίες ρυθμίσεις στο εύρος και στο βήμα χρόνου μπορεί να είναι ανακριβή ή εξαιρετικά δύσκολο για το τηλέφωνο σας να κάνει τον υπολογισμό. Επίσης φροντίστε να διατηρείται το εύρος σημαντικά μικρότερο από το 1/(βήμα χρόνου).</string>
+      <string original="nth period">νιοστή περίοδος</string>
+      <string original="Results">Αποτελέσματα</string>
+      <string original="Frequency">Συχνότητα</string>
+      <string original="Speed">Ταχύτητα</string>
+      <string original="Settings">Ρυθμίσεις</string>
+    </translation>
+    <translation locale="ja">
+      <title>ドップラー効果</title>
+      <category>音響</category>
+      <description>
+        ドップラー効果によるわずかな周波数の変化を検出します。
+
+        一定の周波数の音を出す音源が必要です（例えば、別のスマートフォンで1000Hzの音を出します）。この基準周波数を実験の設定に入力してください。この実験では、録音した音の周波数を求め、音源の相対速度を計算します。
+    </description>
+      <string original="Setup">設定</string>
+      <string original="Base frequency">基準音の周波数</string>
+      <string original="Frequency range">周波数範囲</string>
+      <string original="Time step">時間ステップ</string>
+      <string original="Speed of sound">音速</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">ドップラーシフト計測の時間ステップは，音源速度を一定とみなし計算する音響データの取得頻度と数を決定します．本実験のアルゴリズムは基準周波数の-(周波数範囲)から+(周波数範囲)までの周波数を探し周波数特定するため，基準音周期のn倍遅れた音響データとの自己相関を計算し，周波数シフトを検出します．範囲や時間ステップの極端な値の設定は不正確な値を算出するか，お持ちのデバイスでの計算が難しくなるかもしれません．周波数範囲は，時間ステップの逆数よりも十分に小さい範囲を設定するようにしてください．</string>
+      <string original="nth period">n番目周期</string>
+      <string original="Results">結果</string>
+      <string original="Frequency">周波数</string>
+      <string original="Speed">速度</string>
+      <string original="Settings">設定</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">音源の周波数を基準周波数として入力してください。時間刻みを短くすると1秒あたりに得られる値が増え、長くすると値の精度が高くなります。値は、音が明確に識別でき、周波数が基準周波数から数百ヘルツ以内に収まっている間だけ表示されます。</string>
+    </translation>
+    <translation locale="pt">
+      <title>Efeito Doppler</title>
+      <category>Acústica</category>
+      <description>
+        Detecta pequenos deslocamentos na frequência devido ao efeito Doppler.
+
+        Você precisa de um gerador de Tom que emite uma frequência constante (por exemplo 1000Hz). Informe esta frequência base na configuração do experimento e selecione a faixa de detecção na qual você espera o deslocamento Doppler (por exemplo 10Hz). O experimento irá determinar a frequência gravada e calcular a velocidade relativa da fonte sonora.
+    </description>
+      <string original="Setup">Confirugração</string>
+      <string original="Base frequency">Frequência Base</string>
+      <string original="Frequency range">Faixa de Frequência</string>
+      <string original="Time step">Passo do Tempo</string>
+      <string original="Speed of sound">Velocidade do Som</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Passo do tempo determina a taxa e a quantia de dados que é utilizada para calcular a velocidade de um único ponto. O algoritmo irá procurar por uma frequência ao redor da frequência base, de -faixa até +faixa e usar o n-ésimo período (abaixo) para determinar a frequência. Configurações extremas para a faixa ou o passo do tempo podem ser imprecisos ou muito difíceis de calculcular pelo aparelho. Além disso, você deve manter a faixa significantemente menor que 1/passo.</string>
+      <string original="nth period">n-ésimo período</string>
+      <string original="Results">Resultados</string>
+      <string original="Frequency">Frequência</string>
+      <string original="Speed">Velocidade</string>
+      <string original="Settings">Configurações</string>
+    </translation>
+    <translation locale="tr">
+      <title>Doppler etkisi</title>
+      <category>Akustik</category>
+      <description>
+        Doppler etkisinin yol açtığı küçük frekans kaymalarını tespit et.
+
+        Sabit frekansta ses yayan bir ses üretecine ihtiyacın var (örneğin ikinci bir telefondan 1000 Hz). Bu temel frekansı deneyin ayarlarına gir. Deney, kaydedilen frekansı belirleyip ses kaynağının bağıl hızını hesaplayacaktır.
+    </description>
+      <string original="Setup">Kurulum</string>
+      <string original="Base frequency">Baz frekansı</string>
+      <string original="Frequency range">Frekans aralığı</string>
+      <string original="Time step">Zaman kademesi</string>
+      <string original="Speed of sound">Ses hızı</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Zaman kademesi, tek bir hız noktasını hesaplamak için kullanılan verinin sıklığını ve miktarını belirler. Algoritma, baz frekansı etrafındaki bir frekansı -noktadan +nokta aralığına kadar arar ve frekansı belirlemek için nth periyodunu (aşağıda) kullanır. Aralık veya zaman adımı için aşırı ayarlar seçmek, telefonunuz için hesaplamakta yanlış veya çok zor olabilir. Ayrıca, aralığı 1/adımdan önemli ölçüde küçük tutmalısınız.</string>
+      <string original="nth period">nth periyodu</string>
+      <string original="Results">Sonuçlar</string>
+      <string original="Frequency">Frekans</string>
+      <string original="Speed">Hız</string>
+      <string original="Settings">Ayarlar</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Ses üretecinin frekansını temel frekans olarak gir. Daha kısa bir zaman adımı saniyede daha fazla değer verirken, daha uzun bir zaman adımı daha hassas değerler verir. Değerler yalnızca ses açıkça ayırt edilebildiğinde ve frekansı temel frekansın birkaç yüz hertz yakınında kaldığında gösterilir.</string>
+    </translation>
+    <translation locale="zh_Hant">
+      <title>都卜勒效應</title>
+      <category>聲學</category>
+      <description>
+        偵測因都卜勒效應所造成的小頻率偏移。
+
+	你需要一個可以產生固定頻率（例如1000Hz）的器具。在「設置」處輸入這基準頻率，並選擇你預期的都卜勒偏移頻率範圍（例如10Hz）。這實驗會透過量測到的頻率以計算聲源的相對速度。
+    </description>
+      <string original="Setup">設置</string>
+      <string original="Base frequency">基準頻率</string>
+      <string original="Frequency range">頻率範圍</string>
+      <string original="Time step">時間節距</string>
+      <string original="Speed of sound">聲速</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">時間節距決定計算一個速度的數據點的速度及數據量。演算法會查看在基準頻率上下範圍內的第n個週期（下面所示）的頻率以決定頻率。對於範圍及時間節距太超過的設定都會造成不精準及手機計算速度的問題，並且你應該讓範圍顯著地比1/時間節距來得小。</string>
+      <string original="nth period">第n週期</string>
+      <string original="Results">結果</string>
+      <string original="Frequency">頻率</string>
+      <string original="Speed">速度</string>
+      <string original="Settings">設定</string>
+    </translation>
+    <translation locale="fr">
+      <title>Effet Doppler</title>
+      <category>Acoustique</category>
+      <description>
+        Détecte les petits décalages de fréquence dus à l’effet Doppler.
+
+         Il vous faut un générateur qui émet un son à une fréquence constante (par exemple 1000 Hz). Entrez cette fréquence de référence ainsi que la plage autour de cette référence dans laquelle l'expérience devra travailler (par exemple 10 Hz). L'expérience déterminera la fréquence du son reçu et calculera la vitesse relative de la source sonore.
+    </description>
+      <string original="Setup">Configuration</string>
+      <string original="Base frequency">Fréquence de référence</string>
+      <string original="Frequency range">Plage de fréquences</string>
+      <string original="Time step">Pas en temps</string>
+      <string original="Speed of sound">vitesse du son</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Le pas en temps détermine la quantité de données utilisées pour mesurer une fréquence (et calculer une vitesse). L'algorithme cherchera une fréquence dans la plage de fréquence  (en + et en -) autour de la fréquence de référence, et utilisera la Nième période (définie ci-dessous) pour déterminer la fréquence. Les paramètres extrêmes pour la plage ou le pas en temps peuvent être inexacts ou trop difficiles à calculer pour votre téléphone. En outre, vous devez conserver la plage de fréquence nettement inférieure à l'inverse du pas en temps.</string>
+      <string original="nth period">Nième période</string>
+      <string original="Results">Résultats</string>
+      <string original="Frequency">Fréquence</string>
+      <string original="Speed">Vitesse</string>
+      <string original="Settings">Paramètres</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Entrer la fréquence émise comme référence. Un temps de mesure court donnera plus de mesures par seconde, un temps de mesure long donnera des mesurse plus précises. Les mesures ne seront affichés que si la fréquence mesurée est clairement définie et ne s'éloigne pas à plus que quelques centaines de hertz de la valeur de référence.</string>
+    </translation>
+    <translation locale="vi">
+      <title>Hiệu ứng Doppler</title>
+      <category>Âm học</category>
+      <description>
+        Phát hiện sự dịch chuyển nhỏ của tần số trong hiệu ứng Doppler.
+
+        Bạn cần một bộ tạo âm phát ra tần số không đổi (ví dụ 1000Hz). Nhập tần số cơ sở này trong thiết lập thí nghiệm và chọn phạm vi phát hiện mà bạn mong đợi tần số thay đổi Doppler (ví dụ 10Hz). Thí nghiệm sẽ xác định tần số được ghi và tính tốc độ tương đối của nguồn âm thanh.
+    </description>
+      <string original="Setup">Thiết lập</string>
+      <string original="Base frequency">Tần số cơ sở</string>
+      <string original="Frequency range">Dải tần số</string>
+      <string original="Time step">Bước thời gian</string>
+      <string original="Speed of sound">Tốc độ âm</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Bước thời gian xác định tốc độ và lượng dữ liệu được sử dụng để tính toán vận tốc một điểm duy nhất. Thuật toán sẽ tìm tần số xung quanh tần số cơ bản từ phạm vi đến -dải tần số đến +dải tần số và sử dụng khoảng thời gian thứ n (bên dưới) để xác định tần số. Cài đặt quá lớn cho độ dải tần số hoặc bước thời gian có thể làm cho điện thoại của bạn tính toán không chính xác hoặc quá khó. Ngoài ra, bạn nên giữ dải tần số nhỏ hơn nhiều 1/bước thời gian.</string>
+      <string original="nth period">Khoảng thứ n</string>
+      <string original="Results">Kết quả</string>
+      <string original="Frequency">Tần số</string>
+      <string original="Speed">Tốc độ</string>
+      <string original="Settings">Cài đặt</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Hãy nhập tần số của máy phát âm làm tần số cơ sở. Bước thời gian ngắn hơn cho nhiều giá trị hơn mỗi giây, còn bước thời gian dài hơn cho giá trị chính xác hơn. Các giá trị chỉ được hiển thị khi âm có thể nhận biết rõ ràng và nằm trong khoảng vài trăm hertz quanh tần số cơ sở.</string>
+    </translation>
+    <translation locale="zh_Hans">
+      <title>多普勒效应</title>
+      <category>声学</category>
+      <description>
+        检测多普勒效应引起的微小频移。
+
+        你需要一个能发出恒定频率声音的信号发生器（例如用另一部手机发出 1000Hz 的声音）。在实验设置中输入这一基准频率。本实验将确定录得的声音频率，并计算声源的相对速度。
+    </description>
+      <string original="Setup">设置</string>
+      <string original="Base frequency">基准频率</string>
+      <string original="Frequency range">频率范围</string>
+      <string original="Time step">时间步长</string>
+      <string original="Speed of sound">声音速度</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">时间步长能确定待数据的采集速率与数量，用来计算单个速度点。对应算法会查看基准频率上下范围内的第n个周期（如下所示）来确定频率。对范围或时间步长设置过度可能会不准确或使你的手机难以计算。同时，你应该设置远小于步长倒数的频率范围。</string>
+      <string original="nth period">第n个周期</string>
+      <string original="Results">结果</string>
+      <string original="Frequency">频率</string>
+      <string original="Speed">速度</string>
+      <string original="Settings">设置</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">输入你的音频信号发生器的频率作为基准频率。较短的时间步长可在每秒内获得更多测量值，较长的时间步长则可获得更精确的测量值。只有当声音清晰可辨，且其频率与基准频率的差值不超过几百赫兹时，才会显示测量值。</string>
+    </translation>
+    <translation locale="sr">
+      <title>Doplerov efekat</title>
+      <category>Akustika</category>
+      <description>
+        Otkriva male promene frekvencije usled Doplerovog efekta.
+
+        Potreban ti je generator tona koji emituje zvuk konstantne frekvencije (na primer 1000Hz sa drugog telefona). Unesi ovu osnovnu frekvenciju u podešavanja eksperimenta. Eksperiment će odrediti frekvenciju snimljenog zvuka i izračunati relativnu brzinu izvora zvuka.
+    </description>
+      <string original="Setup">Podešavanja</string>
+      <string original="Base frequency">Osnovna frekvencija</string>
+      <string original="Frequency range">Opseg frekvencije</string>
+      <string original="Time step">Vremenski interval</string>
+      <string original="Speed of sound">Brzina zvuka</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Vremenski interval određuje stopu i količinu podataka koja se koristi pri izračunavanju brzine. Algoritam će potražiti frekvenciju  približnu osnovnoj frekvenciji od -opsega do +opsega i koristiti n-ti period (ispod) da odredi frekvenciju. Ekstremna podešavanja za opseg ili vremenski interval mogu biti netačna ili previše komplikovana za izračunavanje za Vaš telefon. Takođe, trebalo bi da držite opseg znatno manji od 1/interval.</string>
+      <string original="nth period">n-ti period</string>
+      <string original="Results">Rezultati</string>
+      <string original="Frequency">Frekvencija</string>
+      <string original="Speed">Brzina</string>
+      <string original="Settings">Podešavanja</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Unesi frekvenciju svog generatora tona kao osnovnu frekvenciju. Kraći vremenski korak daje više vrednosti u sekundi, a duži daje preciznije vrednosti. Vrednosti se prikazuju samo dok je ton jasno prepoznatljiv i njegova frekvencija ne odstupa od osnovne frekvencije za više od nekoliko stotina herca.</string>
+    </translation>
+    <translation locale="sr_Latn">
+      <title>Doplerov efekat</title>
+      <category>Akustika</category>
+      <description>
+        Detektujte male promene u frekvenciji Doplerovog efekta.
+
+        Potreban Vam je generator tona koji emituje konstantnu frekvenciju (na primer 1000Hz). Unesite ovu osnovnu frekvenciju u podešavanja eksperimenta i izaberite opseg detektovanja u kom očekujete frekvenciju promenjenu Doplerovim efektom (na primer 10Hz). Eksperiment će odrediti snimljenu frekvenciju i izračunati relativnu brzinu i zvuk izvora.
+    </description>
+      <string original="Setup">Podešavanja</string>
+      <string original="Base frequency">Osnovna frekvencija</string>
+      <string original="Frequency range">Opseg frekvencije</string>
+      <string original="Time step">Vremenski interval</string>
+      <string original="Speed of sound">Brzina zvuka</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Vremenski interval određuje stopu i količinu podataka koja se koristi pri izračunavanju brzine. Algoritam će potražiti frekvenciju  približnu osnovnoj frekvenciji od -opsega do +opsega i koristiti n-ti period (ispod) da odredi frekvenciju. Ekstremna podešavanja za opseg ili vremenski interval mogu biti netačna ili previše komplikovana za izračunavanje za Vaš telefon. Takođe, trebalo bi da držite opseg znatno manji od 1/interval.</string>
+      <string original="nth period">n-ti period</string>
+      <string original="Results">Rezultati</string>
+      <string original="Frequency">Frekvencija</string>
+      <string original="Speed">Brzina</string>
+      <string original="Settings">Podešavanja</string>
+    </translation>
+    <translation locale="es">
+      <title>Efecto Doppler</title>
+      <category>Acústica</category>
+      <description>
+        Detecta pequeños cambios de frecuencia del efecto Doppler.
+
+         Necesita un generador de tonos que emita una frecuencia constante (por ejemplo, 1000Hz). Ingrese esta frecuencia base en la configuración de los experimentos y seleccione un rango de detección en el que espera la frecuencia desplazada Doppler (por ejemplo, 10Hz). El experimento determinará la frecuencia registrada y calculará la velocidad relativa de la fuente de sonido.
+    </description>
+      <string original="Setup">Configuración</string>
+      <string original="Base frequency">Frecuencia base</string>
+      <string original="Frequency range">Rango de frecuencia</string>
+      <string original="Time step">Tiempo de paso</string>
+      <string original="Speed of sound">Velocidad de Sonido</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">El  tiempo de paso determina la velocidad y la cantidad de datos que se utilizan para calcular un único punto de velocidad. El algoritmo buscará una frecuencia en un rango alrededor de la frecuencia base, y usará el enésimo período (mostrado debajo) para determinar la frecuencia. Las configuraciones extremas para el rango o el intervalo de tiempo pueden ser inexactas o demasiado difíciles de calcular para su teléfono. Además, debe mantener el rango significativamente más pequeño que 1/paso.</string>
+      <string original="nth period">período nth</string>
+      <string original="Results">Resultados</string>
+      <string original="Frequency">Frecuencia</string>
+      <string original="Speed">Velocidad</string>
+      <string original="Settings">Ajustes</string>
+    </translation>
+    <translation locale="ka">
+      <title>დოპლერის ეფექტი</title>
+      <category>აკუსტიკა</category>
+      <description>
+        აღმოაჩინე დოპლერის ეფექტით გამოწვეული სიხშირის მცირე წანაცვლებები.
+
+        დაგჭირდება ტონის გენერატორი, რომელიც მუდმივი სიხშირის ბგერას გამოსცემს (მაგალითად, 1000 ჰც-ს მეორე ტელეფონიდან). შეიყვანე ეს საწყისი სიხშირე ექსპერიმენტის პარამეტრებში. ექსპერიმენტი განსაზღვრავს ჩაწერილი ბგერის სიხშირეს და გამოთვლის ბგერის წყაროს ფარდობით სიჩქარეს.
+    </description>
+      <string original="Setup">დაყენება</string>
+      <string original="Base frequency">საბაზისო სიხშირე</string>
+      <string original="Frequency range">სიხშირის დიაპაზონი</string>
+      <string original="Time step">დროის ბიჯი</string>
+      <string original="Speed of sound">ხსმის სიჩქარე</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">დროის ბიჯი განსაზღვრავს სიხშირეს და მონაცემების რაოდენობას, რაც გამოყენებული იქნება სიჩქარის გამოთვლაში. ალგორითმი ეძენს საბაზისო სიხშირის მახლობელ სიხშირეებს თქვენ მიერ მითითებულ საზღვრებში და გამოიყენებს მე-n-ე პერიოდს (ქვემოთ) რათა გამოთვალოს სიხშირე. ექსტრემალური პარამეტრები საზღვრებისთვის ან დროის ბიჯისთვის შეიძლება არაზუსტი იყოს თქვენი ტელეფონისთვის. ასევე საზღვრები გაცილებით პატარა უნდა იყოს ვიდე 1/ბიჯი.</string>
+      <string original="nth period">მე-n-ე პერიოდი</string>
+      <string original="Results">შედეგები</string>
+      <string original="Frequency">სიხშირე</string>
+      <string original="Speed">სიჩქარე</string>
+      <string original="Settings">პარამეტრები</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">საბაზისო სიხშირედ შეიყვანე შენი ტონის გენერატორის სიხშირე. უფრო მოკლე დროის ბიჯი წამში მეტ მნიშვნელობას იძლევა, უფრო გრძელი კი — უფრო ზუსტ მნიშვნელობებს. მნიშვნელობები ნაჩვენებია მხოლოდ მაშინ, როცა ტონი მკაფიოდ ამოიცნობა და საბაზისო სიხშირისგან რამდენიმე ასეულ ჰერცზე მეტით არ განსხვავდება.</string>
+    </translation>
+    <translation locale="hi">
+      <title>डॉप्लर प्रभाव</title>
+      <category>ध्वनि विज्ञान</category>
+      <description>
+        डॉप्लर प्रभाव के कारण आवृत्ति में हुए सूक्ष्म परिवर्तन को मापता है।
+
+        आपको एक टोन जेनेरेटर की आवश्यकता होगी जो एक स्थिर आवृत्ति (उदाहरण के लिए 1000Hz की) जेनेरेट करता है। प्रयोग सेटअप में इस मूल आवृत्ति को एंटर करें और डॉप्लर प्रभाव की अनुमानित आवृत्ति विस्थापन (फ्रीक्वेंसी शिफ्ट) आवृत्ति रेंज (range) में डालें। प्रयोग आवृत्ति को रिकॉर्ड करेगा और उससे ध्वनि स्त्रोत की सापेक्ष चाल की गणना करेगा।
+    </description>
+      <string original="Setup">सेटअप</string>
+      <string original="Base frequency">मूल आवृत्ति</string>
+      <string original="Frequency range">आवृत्ति रेंज</string>
+      <string original="Time step">समय अंतराल</string>
+      <string original="Speed of sound">ध्वनि की गति</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">समयांतराल, उस दर और डेटा की मात्रा निर्धारित करता है जिसका उपयोग एक वेग डाटा बिंदु की गणना के लिए किया जाता है। गणना विधि मूल आवृत्ति के आसपास -रेंज से +रेंज तक आवृत्ति की तलाश करेगा और आवृत्ति निर्धारित करने के लिए nवां पीरियड (नीचे देखिये) का उपयोग करेगा। हो सकता है कि रेंज या समयांतराल के लिए यदि आप अधिकतम संख्या की सेटिंग्स डालें तो वो गलत हों अथवा आपके फ़ोन के लिए उनके अनुसार गणना करना बहुत ही कठिन हो। साथ ही, आपको रेंज को 1/समयांतराल से काफी छोटा रखना चाहिए।</string>
+      <string original="nth period">nवां पीरियड</string>
+      <string original="Results">परिणाम</string>
+      <string original="Frequency">आवृत्ति</string>
+      <string original="Speed">चाल</string>
+      <string original="Settings">सेटिंग्स</string>
+    </translation>
+    <translation locale="ta">
+      <title>Doppler விளைவு</title>
+      <category>ஒலியியல்</category>
+      <description>
+        Doppler விளைவின் சிறிய அதிர்வெண் மாற்றங்களைக் கண்டறியவும்.
+
+        நிலையான அதிர்வெண்ணை வெளியிடும் ஒரு இசைக்கவை(Tuner) உங்களுக்குத் தேவைப்படும் (உதாரணமாக 1000 ஹெர்ட்ஸ்). இந்த அடிப்படை அதிர்வெண்ணை சோதனையின் அமைப்பில் உள்ளிட்டு, Doppler மாற்றப்பட்ட அதிர்வெண்ணை நீங்கள் எதிர்பார்க்கும் ஒரு கண்டறிதல் வரம்பைத் தேர்ந்தெடுக்கவும் (உதாரணமாக 10 ஹெர்ட்ஸ்). இந்தச் சோதனையானது பதிவுசெய்யப்பட்ட அதிர்வெண்ணைத் தீர்மானித்து, ஒலி மூலத்தின் சார்பு வேகத்தைக் கணக்கிடும்.
+    </description>
+      <string original="Setup">அமைப்பு</string>
+      <string original="Base frequency">அடிப்படை அதிர்வெண்</string>
+      <string original="Frequency range">அதிர்வெண் வரம்பு</string>
+      <string original="Time step">நேரப்படி</string>
+      <string original="Speed of sound">ஒலியின் வேகம்</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">நேரப்படிநிலை (time step) என்பது ஒரு தனிப்பட்ட திசைவேகப் புள்ளியைக் கணக்கிடப் பயன்படுத்தப்படும் தரவின் வீதத்தையும் அளவையும் தீர்மானிக்கிறது. இந்த வழிமுறை, அடிப்படை அதிர்வெண்ணைச் சுற்றி -வரம்பு முதல் +வரம்பு வரையிலான அதிர்வெண்ணைத் தேடி, அதிர்வெண்ணைத் தீர்மானிக்க n-வது கால அளவைப் (கீழே) பயன்படுத்தும். வரம்பு அல்லது நேரப் படிநிலைக்கான தீவிர அமைப்புகள் துல்லியமற்றதாக இருக்கலாம் அல்லது உங்கள் தொலைபேசியால் கணக்கிடுவதற்கு மிகவும் கடினமாக இருக்கலாம். மேலும், நீங்கள் வரம்பை 1/படிநிலையை விட கணிசமாகச் சிறியதாக வைத்திருக்க வேண்டும்.</string>
+      <string original="nth period">nவது காலம்</string>
+      <string original="Results">முடிவுகள்</string>
+      <string original="Frequency">அதிர்வெண்</string>
+      <string original="Speed">வேகம்</string>
+      <string original="Settings">அமைப்புகள்</string>
+    </translation>
+    <translation locale="bn">
+      <string original="Settings">সেটিং</string>
+    </translation>
+    <translation locale="gu">
+      <title>ડોપ્લર અસર</title>
+      <category>એકોસ્ટિક</category>
+      <description>
+        ડોપ્લર અસરના નાના ફ્રીક્વન્સી શિફ્ટ શોધો.
+
+        તમારે એક ટોન જનરેટરની જરૂર છે જે સતત ફ્રીક્વન્સી (ઉદાહરણ તરીકે 1000Hz) ઉત્સર્જિત કરે છે. પ્રયોગ સેટઅપમાં આ બેઝ ફ્રીક્વન્સી દાખલ કરો અને એક ડિટેક્શન રેન્જ પસંદ કરો જેમાં તમે ડોપ્લર શિફ્ટેડ ફ્રીક્વન્સી (ઉદાહરણ તરીકે 10Hz) ની અપેક્ષા રાખો છો. પ્રયોગ રેકોર્ડ કરેલી ફ્રીક્વન્સી નક્કી કરશે અને ધ્વનિ સ્ત્રોતની સાપેક્ષ ગતિની ગણતરી કરશે.
+    </description>
+      <string original="Settings">સેટિંગ્સ</string>
+      <string original="Setup">સેટઅપ</string>
+      <string original="Base frequency">બેઝ ફ્રીક્વન્સી</string>
+      <string original="Frequency range">ફ્રીક્વન્સી રેંજ</string>
+      <string original="Time step">ટાઈમ સ્ટેપ</string>
+      <string original="Speed of sound">ધ્વનિની ગતિ</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">ટાઈમ સ્ટેપ એક વેગ બિંદુની ગણતરી કરવા માટે ઉપયોગમાં લેવાતા દર અને ડેટાની માત્રા નક્કી કરે છે. અલ્ગોરિધમ -રેન્જથી +રેન્જ સુધીની બેઝ ફ્રીક્વન્સીની આસપાસ ફ્રીક્વન્સી શોધશે અને ફ્રીક્વન્સી નક્કી કરવા માટે nth પિરીઅડ (નીચે) નો ઉપયોગ કરશે. રેન્જ અથવા ટાઈમ સ્ટેપ માટે એક્સ્ટ્રીમ સેટિંગ્સ ખોટા હોઈ શકે છે અથવા તમારા ફોન માટે ગણતરી કરવી ખૂબ મુશ્કેલ હોઈ શકે છે. ઉપરાંત, તમારે રેન્જ 1/સ્ટેપ કરતા નોંધપાત્ર રીતે નાની રાખવી જોઈએ.</string>
+      <string original="nth period">nth પિરીઅડ</string>
+      <string original="Results">પરિણામો</string>
+      <string original="Frequency">ફ્રીક્વન્સી</string>
+      <string original="Speed">ઝડપ</string>
+    </translation>
+    <translation locale="kn"/>
+    <translation locale="or"/>
+    <translation locale="ko">
+      <title>도플러 효과</title>
+      <category>음향학</category>
+      <description>
+        도플러 효과에 의한 미세한 진동수 이동을 감지합니다.
+
+        일정한 진동수(예: 1000Hz)를 방출하는 신호 발생기(음원)가 필요합니다. 실험 설정에 이 기본 진동수를 입력하고, 도플러 효과로 인한 예상 진동수 감지 범위(예: 10Hz)를 선택합니다. 이 실험은 녹음된 진동수를 판별하여 음원의 상대 속도를 계산합니다.
+    </description>
+      <string original="Settings">설정</string>
+      <string original="Setup">설정</string>
+      <string original="Base frequency">기본 진동수</string>
+      <string original="Frequency range">진동수 범위</string>
+      <string original="Time step">시간 단계</string>
+      <string original="Speed of sound">소리 속력</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">시간 간격은 하나의 속도 지점을 계산하는 데 사용되는 데이터의 양과 측정 주기를 결정합니다. 알고리즘은 기준 진동수를 중심으로 -범위(-range)부터 +범위(+range) 사이의 진동수를 탐색하며, (아래의) n번째 주기를 이용해 진동수를 판별합니다. 범위나 시간 간격을 너무 극단적으로 설정하면 결과가 부정확해지거나 스마트폰의 연산 부하가 커질 수 있습니다. 또한, 범위 값은 1/간격(1/step)보다 훨씬 작게 유지해야 합니다.</string>
+      <string original="nth period">n번째 주기</string>
+      <string original="Results">결과</string>
+      <string original="Frequency">진동수</string>
+      <string original="Speed">속력</string>
+    </translation>
+    <translation locale="az">
+      <title>Dopler effekti</title>
+      <category>Akustika</category>
+      <description>
+        Dopler effektinin kiçik tezlik sürüşmələrini aşkarlayın.
+
+        Sizə sabit tezlik (məsələn, ikinci telefondan 1000 Hz) yayan ton generatoru lazımdır. Bu baza tezliyini təcrübənin quraşdırma bölməsinə daxil edin. Təcrübə qeydə alınan tezliyi təyin edəcək və səs mənbəyinin nisbi sürətini hesablayacaq.
+    </description>
+      <string original="Settings">Tənzimləmələr</string>
+      <string original="Setup">Quraşdırma</string>
+      <string original="Base frequency">Baza tezliyi</string>
+      <string original="Frequency range">Tezlik diapazonu</string>
+      <string original="Time step">Vaxt addımı</string>
+      <string original="Speed of sound">Səsin sürəti</string>
+      <string original="Time step determines the rate and the amount of data that is used to calculate a single velocity point. The algorithm will look for a frequency around the base frequency from -range to +range and use the nth period (below) to determine the frequency. Extreme settings for the range or time step may be inaccurate or too hard to calculate for your phone. Also, you should keep range significantly smaller than 1/step.">Vaxt addımı tək bir sürət nöqtəsini hesablamaq üçün istifadə olunan verilənlərin tezliyini və miqdarını təyin edir. Alqoritm baza tezliyi ətrafında -diapazondan +diapazona qədər tezlik axtaracaq və tezliyi təyin etmək üçün n-ci perioddan (aşağıda) istifadə edəcək. Diapazon və ya vaxt addımı üçün həddindən artıq dəyərlər qeyri-dəqiq ola, yaxud telefonunuz üçün hesablanması çox çətin ola bilər. Həmçinin diapazonu 1/addım qiymətindən nəzərəçarpacaq dərəcədə kiçik saxlamalısınız.</string>
+      <string original="nth period">n-ci period</string>
+      <string original="Results">Nəticələr</string>
+      <string original="Frequency">Tezlik</string>
+      <string original="Speed">Sürət</string>
+      <string original="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency.">Ton generatorunuzun tezliyini baza tezliyi kimi daxil edin. Qısa vaxt addımı saniyədə daha çox dəyər, uzun addım isə daha dəqiq dəyərlər verir. Dəyərlər yalnız ton aydın seçildiyi və baza tezliyindən bir neçə yüz hers aralığında qaldığı müddətdə göstərilir.</string>
+    </translation>
+  </translations>
+  <data-containers>
+    <container size="48000">recording</container>
+    <container init="48000">rate</container>
+    <container clearGroup="Settings">f</container>
+    <container clearGroup="Settings">dt</container>
+    <container clearGroup="Settings">c</container>
+    <container>blockSize</container>
+    <container>groupBlocks</container>
+    <container>groupSize</container>
+    <container>experimentTime</container>
+    <container>linearTime</container>
+    <container>pauseOffset</container>
+    <container>pauseOffsetPrevious</container>
+    <container>pauseJump</container>
+    <container size="96000">rest</container>
+    <container size="96000">work</container>
+    <container>restCount</container>
+    <container>workCount</container>
+    <container init="0">sampleCount</container>
+    <container>sampleCountNext</container>
+    <container>firstIndex</container>
+    <container>usedCount</container>
+    <container>lastIndex</container>
+    <container size="96000">data</container>
+    <container size="96000">index</container>
+    <container size="96000">mixedI</container>
+    <container size="96000">mixedQ</container>
+    <container size="2000">blockIndex</container>
+    <container size="2000">blockI</container>
+    <container size="2000">blockQ</container>
+    <container size="2000">blockUnused</container>
+    <container size="2000">blockPhase</container>
+    <container size="2000">blockPower</container>
+    <container size="2000">phaseStep</container>
+    <container>stepCount</container>
+    <container>lastStep</container>
+    <container size="2000">stepIndex</container>
+    <container size="2000">weightedStep</container>
+    <container size="2000">weightedStepPadded</container>
+    <container size="2000">coherenceCos</container>
+    <container size="2000">coherenceSin</container>
+    <container size="2000">coherenceCosPadded</container>
+    <container size="2000">coherenceSinPadded</container>
+    <container size="100">groupIndex</container>
+    <container size="100">groupStep</container>
+    <container size="100">groupCos</container>
+    <container size="100">groupSin</container>
+    <container size="100">groupPower</container>
+    <container size="100">coherence</container>
+    <container size="100">coherenceFiltered</container>
+    <container size="100">frequency</container>
+    <container size="100">speed</container>
+    <container size="100">time</container>
+    <container size="0">frequency_hist</container>
+    <container size="0">speed_hist</container>
+    <container size="0">time_hist</container>
+  </data-containers>
+  <input>
+    <audio>
+      <output>recording</output>
+      <output component="rate">rate</output>
+    </audio>
+  </input>
+  <views>
+    <view label="Setup">
+      <edit label="Base frequency" unit="@hertz" default="1000" signed="false" min="20" max="20000">
+        <output>f</output>
+      </edit>
+      <edit label="Time step" unit="@milli_second" default="50" signed="false" min="10" max="500">
+        <output>dt</output>
+      </edit>
+      <edit label="Speed of sound" unit="@meter_per_second" default="340" signed="false">
+        <output>c</output>
+      </edit>
+      <separator height="1"/>
+      <info label="Enter the frequency of your tone generator as base frequency. A shorter time step gives more values per second, a longer one gives more precise values. Values are only shown while the tone is clearly recognizable and stays within a few hundred hertz of the base frequency."/>
+    </view>
+    <view label="Results">
+      <grid maxWidth="1" maxWidthUnit="screen">
+        <graph label="Frequency" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Frequency" unitY="@hertz" partialUpdate="true">
+          <input axis="x">time_hist</input>
+          <input axis="y">frequency_hist</input>
+        </graph>
+        <graph label="Speed" timeOnX="true" labelX="[[quantity_short_time]]" unitX="@second" labelY="Speed" unitY="@meter_per_second" unitYperX="@meter_per_square_second" partialUpdate="true" color="ffff00">
+          <input axis="x">time_hist</input>
+          <input axis="y">speed_hist</input>
+        </graph>
+      </grid>
+    </view>
+  </views>
+  <analysis requireFill="recording" requireFillDynamic="groupSize">
+    <!-- The recording is mixed down with the base frequency (I/Q demodulation) and averaged over short blocks of
+         about 2.5 ms, each spanning a whole number of periods. The phase of these blocks advances with the
+         difference between the received frequency and the base frequency, which a least-squares fit of the
+         phase over each time step yields. -->
+    <formula formula="round(max(1,round([1]*0.0025))*[2]/[1])">
+      <input keep="true">f</input>
+      <input keep="true">rate</input>
+      <output>blockSize</output>
+    </formula>
+    <formula formula="max(2,min(round([1]*0.001*[2]/[3]),floor(24000/[3])))">
+      <input keep="true">dt</input>
+      <input keep="true">rate</input>
+      <input keep="true">blockSize</input>
+      <output>groupBlocks</output>
+    </formula>
+    <formula formula="[1]*[2]">
+      <input keep="true">groupBlocks</input>
+      <input keep="true">blockSize</input>
+      <output>groupSize</output>
+    </formula>
+    <!-- Samples left over from the previous cycle are only continued if the experiment was not paused in between -->
+    <timer>
+      <output>experimentTime</output>
+    </timer>
+    <timer linearTime="true">
+      <output>linearTime</output>
+    </timer>
+    <formula formula="[1]-[2]">
+      <input>linearTime</input>
+      <input>experimentTime</input>
+      <output>pauseOffset</output>
+    </formula>
+    <formula formula="[1]-[2]">
+      <input keep="true">pauseOffset</input>
+      <input>pauseOffsetPrevious</input>
+      <output>pauseJump</output>
+    </formula>
+    <append>
+      <input>pauseOffset</input>
+      <output>pauseOffsetPrevious</output>
+    </append>
+    <if greater="true">
+      <input as="a">pauseJump</input>
+      <input as="b" type="value">0.05</input>
+      <input as="true" type="empty"/>
+      <output>rest</output>
+    </if>
+    <!-- Split the data into complete time steps and keep the remainder for the next cycle -->
+    <count>
+      <input keep="true">rest</input>
+      <output>restCount</output>
+    </count>
+    <append>
+      <input>rest</input>
+      <input>recording</input>
+      <output>work</output>
+    </append>
+    <count>
+      <input keep="true">work</input>
+      <output>workCount</output>
+    </count>
+    <formula formula="[1]-[2]">
+      <input keep="true">sampleCount</input>
+      <input keep="true">restCount</input>
+      <output>firstIndex</output>
+    </formula>
+    <formula formula="[1]+[2]-[3]">
+      <input keep="true">sampleCount</input>
+      <input keep="true">workCount</input>
+      <input>restCount</input>
+      <output>sampleCountNext</output>
+    </formula>
+    <append>
+      <input>sampleCountNext</input>
+      <output>sampleCount</output>
+    </append>
+    <formula formula="floor([1]/[2])*[2]">
+      <input>workCount</input>
+      <input keep="true">groupSize</input>
+      <output>usedCount</output>
+    </formula>
+    <split>
+      <input as="data">work</input>
+      <input as="index" keep="true">usedCount</input>
+      <output as="out1">data</output>
+      <output as="out2">rest</output>
+    </split>
+    <formula formula="[1]+[2]-1">
+      <input keep="true">firstIndex</input>
+      <input keep="true">usedCount</input>
+      <output>lastIndex</output>
+    </formula>
+    <ramp>
+      <input as="start">firstIndex</input>
+      <input as="stop">lastIndex</input>
+      <input as="length">usedCount</input>
+      <output>index</output>
+    </ramp>
+    <!-- I/Q demodulation and block averages -->
+    <formula formula="[1_]*cos(6.283185307179586*[2]*[3_]/[4])">
+      <input keep="true">data</input>
+      <input keep="true">f</input>
+      <input keep="true">index</input>
+      <input keep="true">rate</input>
+      <output>mixedI</output>
+    </formula>
+    <formula formula="-[1_]*sin(6.283185307179586*[2]*[3_]/[4])">
+      <input>data</input>
+      <input keep="true">f</input>
+      <input keep="true">index</input>
+      <input keep="true">rate</input>
+      <output>mixedQ</output>
+    </formula>
+    <reduce averageX="true" averageY="true">
+      <input as="factor" keep="true">blockSize</input>
+      <input as="x" keep="true">index</input>
+      <input as="y">mixedI</input>
+      <output as="x">blockIndex</output>
+      <output as="y">blockI</output>
+    </reduce>
+    <reduce averageY="true">
+      <input as="factor" keep="true">blockSize</input>
+      <input as="x">index</input>
+      <input as="y">mixedQ</input>
+      <output as="x">blockUnused</output>
+      <output as="y">blockQ</output>
+    </reduce>
+    <formula formula="atan2([1_],[2_])">
+      <input keep="true">blockQ</input>
+      <input keep="true">blockI</input>
+      <output>blockPhase</output>
+    </formula>
+    <formula formula="[1_]*[1_]+[2_]*[2_]">
+      <input>blockQ</input>
+      <input>blockI</input>
+      <output>blockPower</output>
+    </formula>
+    <!-- Phase step from block to block, wrapped to -pi..pi. Within each time step, the steps are weighted to
+         yield the least-squares slope of the phase. The step from the last block of a time step to the first
+         block of the next one gets a weight of zero. -->
+    <differentiate>
+      <input>blockPhase</input>
+      <output>phaseStep</output>
+    </differentiate>
+    <count>
+      <input keep="true">phaseStep</input>
+      <output>stepCount</output>
+    </count>
+    <formula formula="[1]-1">
+      <input keep="true">stepCount</input>
+      <output>lastStep</output>
+    </formula>
+    <ramp>
+      <input as="start" type="value">0</input>
+      <input as="stop">lastStep</input>
+      <input as="length">stepCount</input>
+      <output>stepIndex</output>
+    </ramp>
+    <formula formula="6*(([2_]%[3])+1)*([3]-1-([2_]%[3]))/([3]*([3]*[3]-1))*([1_]-6.283185307179586*round([1_]/6.283185307179586))">
+      <input keep="true">phaseStep</input>
+      <input keep="true">stepIndex</input>
+      <input keep="true">groupBlocks</input>
+      <output>weightedStep</output>
+    </formula>
+    <append>
+      <input>weightedStep</input>
+      <input type="value">0</input>
+      <output>weightedStepPadded</output>
+    </append>
+    <reduce averageX="true" sumY="true">
+      <input as="factor" keep="true">groupBlocks</input>
+      <input as="x" keep="true">blockIndex</input>
+      <input as="y">weightedStepPadded</input>
+      <output as="x">groupIndex</output>
+      <output as="y">groupStep</output>
+    </reduce>
+    <!-- Coherence of the phase steps within a time step: close to 1 for a clean tone, small for noise -->
+    <formula formula="sign([3]-1-([2_]%[3]))*cos([1_])">
+      <input keep="true">phaseStep</input>
+      <input keep="true">stepIndex</input>
+      <input keep="true">groupBlocks</input>
+      <output>coherenceCos</output>
+    </formula>
+    <formula formula="sign([3]-1-([2_]%[3]))*sin([1_])">
+      <input>phaseStep</input>
+      <input>stepIndex</input>
+      <input keep="true">groupBlocks</input>
+      <output>coherenceSin</output>
+    </formula>
+    <append>
+      <input>coherenceCos</input>
+      <input type="value">0</input>
+      <output>coherenceCosPadded</output>
+    </append>
+    <append>
+      <input>coherenceSin</input>
+      <input type="value">0</input>
+      <output>coherenceSinPadded</output>
+    </append>
+    <reduce sumY="true">
+      <input as="factor" keep="true">groupBlocks</input>
+      <input as="x" keep="true">blockIndex</input>
+      <input as="y">coherenceCosPadded</input>
+      <output as="x">blockUnused</output>
+      <output as="y">groupCos</output>
+    </reduce>
+    <reduce sumY="true">
+      <input as="factor" keep="true">groupBlocks</input>
+      <input as="x" keep="true">blockIndex</input>
+      <input as="y">coherenceSinPadded</input>
+      <output as="x">blockUnused</output>
+      <output as="y">groupSin</output>
+    </reduce>
+    <reduce sumY="true">
+      <input as="factor" keep="true">groupBlocks</input>
+      <input as="x">blockIndex</input>
+      <input as="y">blockPower</input>
+      <output as="x">blockUnused</output>
+      <output as="y">groupPower</output>
+    </reduce>
+    <!-- Digital silence (for example a muted microphone) would look perfectly coherent -->
+    <formula formula="sign([4_])*sqrt([1_]*[1_]+[2_]*[2_])/([3]-1)">
+      <input>groupCos</input>
+      <input>groupSin</input>
+      <input keep="true">groupBlocks</input>
+      <input>groupPower</input>
+      <output>coherence</output>
+    </formula>
+    <!-- Results -->
+    <formula formula="[1]+[2_]*[3]/(6.283185307179586*[4])">
+      <input keep="true">f</input>
+      <input>groupStep</input>
+      <input keep="true">rate</input>
+      <input keep="true">blockSize</input>
+      <output>frequency</output>
+    </formula>
+    <formula formula="[1_]/[2]">
+      <input>groupIndex</input>
+      <input keep="true">rate</input>
+      <output>time</output>
+    </formula>
+    <formula formula="[1]*(1-[2]/[3_])">
+      <input keep="true">c</input>
+      <input keep="true">f</input>
+      <input keep="true">frequency</input>
+      <output>speed</output>
+    </formula>
+    <rangefilter>
+      <input>coherence</input>
+      <input as="min" type="value">0.8</input>
+      <input>frequency</input>
+      <input>speed</input>
+      <input>time</input>
+      <output>coherenceFiltered</output>
+      <output append="true">frequency_hist</output>
+      <output append="true">speed_hist</output>
+      <output append="true">time_hist</output>
+    </rangefilter>
+  </analysis>
+  <export>
+    <set name="Frequency and speed">
+      <data name="Time (s)">time_hist</data>
+      <data name="Frequency (Hz)">frequency_hist</data>
+      <data name="Speed (m/s)">speed_hist</data>
+    </set>
+  </export>
+</phyphox>
