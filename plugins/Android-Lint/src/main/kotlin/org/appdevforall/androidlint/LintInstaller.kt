@@ -101,6 +101,8 @@ class LintInstaller(
         val needed = unpacked + unpacked / 2
         if (repository.usableSpace < needed) throw NotEnoughSpaceException(needed)
 
+        // Before the record is replaced, which would lose track of any leftovers.
+        recover()
         val alreadyAdded = readRecord().second
         val toAdd = jarsFirst.filter { it.path in alreadyAdded || !File(repository, it.path).exists() }
         try {
@@ -123,12 +125,16 @@ class LintInstaller(
         }
     }
 
-    /** Undoes an install, or finishes a removal, that was cut off or failed. Leaves complete lint alone. */
+    /**
+     * Undoes an install, or finishes a removal, that was cut off or failed. Also removes the files of
+     * another version of this plugin. Leaves complete lint alone.
+     */
     @Synchronized
     fun recover() {
         val (finished, added) = readRecord()
         // Also looks at the files: remove() may not have had the room to mark the record.
-        if (finished && added.all { File(repository, it).isFile }) deleteTemporaryFiles() else remove()
+        val current = files.map { it.path }.containsAll(added)
+        if (finished && current && added.all { File(repository, it).isFile }) deleteTemporaryFiles() else remove()
     }
 
     /** Removes the files that this plugin added. Does nothing if there are none. */

@@ -216,6 +216,25 @@ class LintInstallerTest {
     }
 
     @Test
+    fun `the libraries of another version of the plugin are removed`() {
+        val before = tree()
+        val old = "com/android/tools/lint/lint-gradle/0.9/lint-gradle-0.9.jar"
+        fun addOld() {
+            ship(old)
+            record.writeText("installed\n$old")
+        }
+
+        addOld()
+        installer().recover()
+        assertEquals(before, tree())
+
+        addOld()
+        installer().install(archive()) { _, _ -> }
+        assertFalse(file(old).exists())
+        assertEquals(LintState.INSTALLED, installer().state())
+    }
+
+    @Test
     fun `the next start touches nothing where lint was never installed`() {
         service.refuses = { true }
 
