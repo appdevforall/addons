@@ -13,10 +13,10 @@ android {
 
     defaultConfig {
         applicationId = "org.appdevforall.getaimodels"
-        minSdk = 21
+        minSdk = 26 // below 24, D8 rewrites plugin-api default methods to $-CC classes the IDE lacks
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.0.1"
     }
 
     buildTypes {

@@ -39,6 +39,30 @@ internal object AnswerReview {
     fun holdsCode(reply: String): Boolean = reply.contains(FENCE)
 
     /**
+     * Whether a turn's answer is reviewed. Not when its bubble opens with the failure note
+     * ([AgentReplyRenderer.addsFailureNote]): the corrected draft replaces the whole bubble, so the
+     * note could be rewritten away. Prose after a failed call carries no note and is reviewed.
+     * @param displayText the bubble's text.
+     * @param failureNoted whether the bubble opens with the failure note.
+     * @return true when the answer gets the second pass.
+     */
+    fun reviews(displayText: String, failureNoted: Boolean): Boolean = !failureNoted && holdsCode(displayText)
+
+    /**
+     * The reply a finished run reviews, once a turn has shown [displayText]: that turn's, when it is
+     * reviewed; otherwise [current]. A failed tool call clears [current] when it fails, not here:
+     * the failure flag outlives the turn after it, so a code answer written after the failure and
+     * then recapped by a `respond` would be dropped too.
+     * @param current the reply under review so far, or null.
+     * @param turn this turn's reply.
+     * @param displayText this turn's bubble text.
+     * @param failureNoted whether this turn's bubble opens with the failure note.
+     * @return the reply to review, or null for none.
+     */
+    fun <T> candidateAfter(current: T?, turn: T, displayText: String, failureNoted: Boolean): T? =
+        if (reviews(displayText, failureNoted)) turn else current
+
+    /**
      * @param config the loaded prompt config.
      * @param currentTime the device's date and time, as the prompt words it.
      * @return the request's system prompt.

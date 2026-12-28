@@ -1,0 +1,1055 @@
+<phyphox version="1.21" locale="en">
+  <title>Pendulum</title>
+  <category>Mechanics</category>
+  <icon format="base64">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</icon>
+  <description>
+        Determine the gravity constant (g=9.81m/s²) by using your phone as a pendulum.
+
+        This experiment uses the gyroscope to measure the pendulum movement and calculates the oscillation period T. The user has to enter the length L of the string used for the pendulum, so phyphox can calculate g = 4π²L/T².
+
+        Alternatively, instead of measuring g, you can use the tab length and assume g = 9.81 m/s² to determine the length of the string from the pendulum motion. (Actually its the distance from the pivot point to the center of mass.)
+
+        Additionally, on the resonance tab, it plots the amplitude against the detected frequency. This way, you can construct a driven oscillator and change its frequency to measure a resonance curve.
+
+        Further details:
+        The oscillation period is obtained through the autocorrelation of the sum of all three gyroscope components. The autocorrelation is then analyzed for its first maximum for a first estimate and then the last maximum of the autocorrelation is used to get a more precise result.
+    </description>
+  <link label="Wiki">http://phyphox.org/wiki/index.php?title=Experiment:_Pendulum</link>
+  <link label="x / y / z">http://phyphox.org/sensors/</link>
+  <link label="Video" highlight="true">https://youtu.be/xY3NFcDG3ZU</link>
+  <translations>
+    <translation locale="de">
+      <title>Fadenpendel</title>
+      <category>Mechanik</category>
+      <description>
+        Misst die Erdbeschleunigung (g=9.81m/s²) indem das Smartphone als Pendel benutzt wird.
+
+                Dieses Experiment nutzt das Gyroskop um die Pendelbewegung zu erfassen und berechnet hieraus die Schwingungsperiode T. Der Nutzer muss die Länge des Pendels eingeben, so dass phyphox g = 4π²L/T² berechnen kann.
+
+                Alternativ kann man auf der Seite "Länge" statt g zu messen annehmen, dass g = 9.81 m/s² und somit aus der Pendelbewegung die Länge des Pendels bestimmen. (Genau genommen ist dies die Entfernung des Drehpunkts zum Schwerpunkt des Pendels.)
+
+                Außerdem wird auf der Resonanz-Seite die Amplitude der Schwingung gegen die ermittelte Frequenz geplottet. Auf diese Weise kannst du ein getriebenes Pendel (erzwungene Schwingung) bauen und durch verstellend er Frequenz die Resonanz ausmessen.
+
+                Weitere Details:
+                Die Schwingungsperiode wird durch eine Autokorrelation der Summe der drei Komponenten des Gyroskops ermittelt. Im Ergebnis der Autokorrelation wird dann nach dem ersten Maximum gesucht, die als erste Schätzung der Frequenz genutzt wird. Die genaue Frequenz folgt dann aus dem letzten Maximum der berechneten Autokorrelation.
+    </description>
+      <string original="Period">Periode</string>
+      <string original="Frequency">Frequenz</string>
+      <string original="Resonance">Resonanz</string>
+      <string original="Length">Länge</string>
+      <string original="Autocorrelation">Autokorrelation</string>
+      <string original="Raw data">Rohdaten</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Hier kannst du die Länge deines Pendels (vom Drehpunkt zum Schwerpunkt) eingeben und darüber die Erdbeschleunigung g bestimmen.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Hier kannst du die Länge deines Pendels (vom Drehpunkt zum Schwerpunkt) bestimmen unter der Annahme g = 9.81 m/s².</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Auf dieser Seite wird die Amplitude gegen die ermittelte Frequenz aufgetragen. Du kannst hiermit die Resonanz eines getriebenen Pendels ausmessen. Die Amplitude wird auf den Bereich 0 bis 1 normiert.</string>
+      <link label="x / y / z">http://phyphox.org/de/unterstutzte-sensoren/</link>
+      <link label="Video" highlight="true">https://youtu.be/q3_m1JW1ttQ</link>
+      <string original="Results">Ergebnisse</string>
+      <string original="Gyroscope x">Gyroskop x</string>
+      <string original="Gyroscope y">Gyroskop y</string>
+      <string original="Gyroscope z">Gyroskop z</string>
+      <string original="Rel. amplitude">Rel. Amplitude</string>
+      <string original="correlation">Korrelation</string>
+      <string original="Settings">Einstellungen</string>
+    </translation>
+    <translation locale="cs">
+      <title>Kyvadlo</title>
+      <category>Mechanika</category>
+      <description>
+        Změří hodnotu tíhového zrychlení (g=9.81m/s²) pomocí kyvadla vyrobeného z vašeho mobilního telefonu.
+
+Tento experiment používá gyroskop k měření pohybu kyvadla a vypočítá jeho periodu kmitu T. Uživatel musí zadat délku L použitého závěsu, aby phyphox mohl vypočítat g = 4π²/T² L.
+
+Druhou možností, jak experiment provádět, je namísto měření g nechat vypočítat délku závěsu z pohybu kyvadla (přesněji řečeno vzdálenost od bodu zavěšení k těžišti). Pro tyto výpočty se pak předpokládá že g = 9.81 m/s².
+
+V záložce rezonance je dále graf závislosti amplitudy na zjištěné frekvenci kmitů. Změnami frekvence je zde možno změřit rezonanční křivku buzeného oscilátoru.
+    
+Další detaily:
+Perioda kmitání je získána autokorelací součtu všech složek zrychlení. První maximum autokorelace je použito k prvotnímu odhadu hodnoty a ten je pak zpřesněn pomocí posledního maxima autokorelace.
+    </description>
+      <string original="Results">Výsledky</string>
+      <string original="Period">Perioda</string>
+      <string original="Frequency">Frekvence</string>
+      <string original="Length">Délka</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Zde můžete zadat délku svého kyvadla (od bodu závěsu k těžišti) a zjistit tak tíhové zrychlení g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Zde můžete určit délku vašeho kyvadla (od závěsu k těžišti) za předpokladu, že g = 9.81 m/s².</string>
+      <string original="Resonance">Rezonance</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">V této záložce je amplituda vynesena v závislosti na zjištěné frekvenci. Můžete tak měřit rezonanci buzeného oscilátoru. Amplituda je normována na rozsah 0 až 1.</string>
+      <string original="Autocorrelation">Autokorelace</string>
+      <string original="Raw data">Neupravená data</string>
+      <string original="Gyroscope x">Gyroskop x</string>
+      <string original="Gyroscope y">Gyroskop y</string>
+      <string original="Gyroscope z">Gyroskop z</string>
+      <string original="Rel. amplitude">Rel. amplituda</string>
+      <string original="correlation">korelace</string>
+      <string original="Settings">Nastavení</string>
+    </translation>
+    <translation locale="pl">
+      <title>Wahadło</title>
+      <category>Mechanika</category>
+      <description>
+        Wyznacz wartość przyspieszenia grawitacyjnego za pomocą smartfonu jako wahadła.
+
+        W tym eksperymencie wykorzystywany jest żyroskop do pomiaru ruchu wahadła i wyznaczenia okresu jego drgań T. Użytkownik musi wprowadzić długość L nici wahadła, by phyphox obliczył wartość przyspieszenia grawitacyjnego korzystając z formuły g = 4π²/T² L.
+
+        Alternatywnie, zamiast wyznaczać wartość g, możliwe jest skorzystanie z zakładki 'Długość' i wyznaczenie nieznanej długości poruszającego się wahadła przy założeniu, że g = 9.81 m/s². (W rzeczywistości określana jest odległość między punktem zaczepienia wahadła a środkiem masy poruszającego się urządzenia.)
+
+        Dodatkowo, korzystając zakładki 'Rezonans', można obserwować zależność amplitudy jako funkcji częstotliwości. W ten sposób można zbudować wahadło z siłą wymuszającą i zarejestrować krzywą rezonansową.
+
+        Dodatkowe szczegóły:
+        Okres drgań jest wyznaczany z wykorzystaniem procedury autokorelacji trzech składowych czujnika żyroskopowego. Następnie zależność autokorelacji jest analizowana w celu wyznaczenia pierwszego maksimum, a ostatnie maksimum jest wykorzystywane do poprawy dokładności obliczeń.
+    </description>
+      <string original="Results">Rezultaty</string>
+      <string original="Period">Okres</string>
+      <string original="Frequency">Częstotliwość</string>
+      <string original="Length">Długość</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">W tym miejscu należy wprowadzić długość wahadła (od punktu zaczepienia do środka masy), by z jego pomocą wyznaczyć wartość ziemskiego przyspieszenia grawitacyjnego g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">W tym miejscu, można wyznaczyć nieznaną długość wahadła (odległość od punktu zaczepienia do środka masy) zakładając, że g = 9.81 m/s².</string>
+      <string original="Resonance">Rezonans</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">W tej zakładce wizualizowana jest zależność apmlitudy drgań od ich częstotliwości. Zależność ta może zostać wykorzystana do badania wahadła z siłą wymuszającą. Amplituda jest znormalizowana (względna) i jej wartość zawiera się w przedziale od 0 do 1.</string>
+      <string original="Autocorrelation">Autokorelacja</string>
+      <string original="Raw data">Surowe dane</string>
+      <string original="Gyroscope x">Żyroskop - składowa x</string>
+      <string original="Gyroscope y">Żyroskop - składowa y</string>
+      <string original="Gyroscope z">Żyroskop - składowa z</string>
+      <string original="Rel. amplitude">Amplituda odniesienia</string>
+      <string original="correlation">Korelacja</string>
+      <string original="Settings">Ustawienia</string>
+    </translation>
+    <translation locale="nl">
+      <title>Slinger</title>
+      <category>Mechanica</category>
+      <description>
+        Bepaal de zwaarteveldsterte (g = 9,81 m / s²) door uw telefoon als slinger te gebruiken.
+
+        In dit experiment wordt de gyroscoopsensor gebruikt om periode T van de slingerbeweging T te berekenen. De gebruiker moet de slingerlengte L invoeren, zodat phyphox g = 4π² / T² L kan berekenen.
+
+        Via menukeuze 'Lengte' kunt u g = 9,81 m / s² gebruiken om de lengte van de slinger (eigenlijk de afstand van het draaipunt naar het massamiddelpunt.)
+
+        Op menukeuze 'Resonantie' krijg je een grafiek met amplitude af tegenover gemeten frequentie. Op deze manier kun je een gedwongen trilling starten en de frequentie ervan wijzigen om een resonantiecurve te verkrijgen.
+
+        Verdere details:
+        De oscillatieperiode wordt verkregen door de autocorrelatie van de som van alle drie de gyroscoopcomponenten. De autocorrelatie wordt vervolgens geanalyseerd op het eerste maximum voor een eerste schatting en vervolgens wordt het laatste maximum van de autocorrelatie gebruikt om een nauwkeuriger resultaat te verkrijgen.
+    </description>
+      <string original="Results">Resultaten</string>
+      <string original="Period">Periode</string>
+      <string original="Frequency">Frequentie</string>
+      <string original="Length">Lengte</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Hier kunt u de lengte van de slinger invoeren (draaipunt tot middelpunt van massa) en de zwaarteveldsterkte of valversnelling g van de aarde bepalen.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Hier kunt u, uit g = 9.81 m/s², de lengte van de slinger bepalen (draaipunt tot middelpunt van massa).</string>
+      <string original="Resonance">Resonantie</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Op dit tabblad wordt de amplitude uitgezet tegen de gemeten frequentie. Je kunt dit gebruiken om de resonantie van een gedwongen oscillator te bestuderen. De amplitude is genormaliseerd op een bereik van 0 tot 1.</string>
+      <string original="Autocorrelation">Autocorrelatie</string>
+      <string original="Raw data">Onbewerkte data</string>
+      <string original="Gyroscope x">Gyroscoop x</string>
+      <string original="Gyroscope y">Gyroscoop y</string>
+      <string original="Gyroscope z">Gyroscoop z</string>
+      <string original="correlation">correlatie</string>
+      <string original="Settings">Instellingen</string>
+    </translation>
+    <translation locale="ru">
+      <title>Маятник</title>
+      <category>Механика</category>
+      <description>
+        Определите величину ускорения свободного падения (g = 9,81 м/с²), используя ваш телефон в качестве маятника.
+
+       Этот эксперимент использует гироскоп для измерения движения маятника и вычисляет период колебаний T. Пользователь должен ввести длину L шнура, используемого для маятника, чтобы phyphox мог рассчитать g = 4π²L/T².
+
+       В качестве альтернативы вместо измерения g вы можете использовать меню «Длина» и принимая g = 9,81 м/с² определить длину шнура из движения маятника. (Фактически это расстояние от точки поворота до центра масс.)
+
+       Кроме того, через меню «Резонанс» можно отобразить амплитуду по обнаруженной частоте. Таким образом, вы можете создать вынужденные колебания осциллятора и изменить его частоту для измерения резонанса.
+
+       Дальнейшие подробности:
+       Период колебаний получается через автокорреляцию суммы всех трех компонентов гироскопа. Затем автокорреляция анализируется по первому максимуму для первичной оценки, а последний максимум автокорреляции используется для получения более точного результата.
+    </description>
+      <string original="Results">Результаты</string>
+      <string original="Period">Период</string>
+      <string original="Frequency">Частота</string>
+      <string original="Length">Длина</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Здесь вы можете ввести длину маятника (от точки поворота до центра масс) и определить ускорение свободного падения на земле g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Здесь вы можете определить длину маятника (точка поворота до центра масс), предполагая g = 9,81 м/с².</string>
+      <string original="Resonance">Резонанс</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">На этом регистре амплитуда отображается на фоне измеренной частоты. Вы можете использовать эту функцию для измерения резонанса вынужденных колебаний осциллятора. Амплитуда нормируется в диапазоне от 0 до 1.</string>
+      <string original="Autocorrelation">Автокорреляция</string>
+      <string original="Raw data">Исходные данные</string>
+      <string original="Gyroscope x">Гироскоп x</string>
+      <string original="Gyroscope y">Гироскоп y</string>
+      <string original="Gyroscope z">Гироскоп z</string>
+      <string original="Rel. amplitude">Отн. амплитуда</string>
+      <string original="correlation">корреляция</string>
+      <string original="Settings">Настройки</string>
+    </translation>
+    <translation locale="it">
+      <title>Pendolo</title>
+      <category>Meccanica</category>
+      <description>
+        Determina l'accelerazione di gravità (g=9.81m/s²) usando il tuo telefono come un pendolo.
+
+        Questo esperimento usa il giroscopio per misurare il movimento del pendolo e calcola il periodo di oscillazione T. Devi selezionare la lunghezza L della corda usata per il pendolo, così phyphox potrà calcolare g = 4π²/T² L.
+
+        In alternativa, invece di misurare g, puoi andare sulla sezione "lunghezza" e considerare g = 9.81 m/s² per determinare la lunghezza della corda dal movimento del pendolo. (L è la distanza dal punto di rotazione al centro di massa.)
+
+        Inoltre, nella sezione "risonanza", traccia l'ampiezza in funzione della frequenza rilevata. In questo modo puoi costruire un oscillatore forzato e modificarne la frequenza per misurare una curva di risonanza.
+
+        Ulteriori dettagli:
+        Il periodo di oscillazione è ottenuto attraverso il modulo quadro della somma delle tre componenti del giroscopio. La prima parte delle misure si usa per fare una prima stima; l'ultima parte per ottenere un risultato più preciso.
+    </description>
+      <string original="Period">Periodo</string>
+      <string original="Frequency">Frequenza</string>
+      <string original="Length">Lunghezza</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Qui puoi selezionare la lunghezza del tuo pendolo (dal punto di rotazione al centro di massa) per determinare l'accelerazione g della Terra.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Qui puoi determinare la lunghezza del tuo pendolo (dal punto di rotazione al centro di massa) considerando che g = 9.81 m/s².</string>
+      <string original="Resonance">Risonanza</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">In questa sezione, si fa un grafico dell'ampiezza in funzione della frequenza rilevata. Puoi usarla per misurare la risonanza di un oscillatore forzato. L'ampiezza è normalizzata su un intervallo da 0 a 1.</string>
+      <string original="Autocorrelation">Autocorrelazione</string>
+      <string original="Raw data">Dati grezzi</string>
+      <string original="Gyroscope x">Giroscopio x</string>
+      <string original="Gyroscope y">Giroscopio y</string>
+      <string original="Gyroscope z">Giroscopio z</string>
+      <string original="Rel. amplitude">Amp. relativa</string>
+      <string original="correlation">correlazione</string>
+      <string original="Settings">Impostazioni</string>
+    </translation>
+    <translation locale="el">
+      <title>Εκκρεμές</title>
+      <category>Μηχανική</category>
+      <description>
+        Υπολογισμός της επιτάχυνσης της βαρύτητας (g=9.81m/s²) μετατρέποντας το κινητό σε εκκρεμές.
+
+        Το πείραμα χρησιμοποιεί το γυροσκόπιο για να μετρήσει την κίνηση του εκκρεμούς και υπολογίζει την περίοδο ταλάντωσης Τ. Ο χρήστης αρκεί να εισάγει το μήκος Λ του νήματος που χρησιμοποιείται για το εκκρεμές, ώστε η εφαρμογή να υπολογίσει το g από τον τύπο: g = 4π²L/T².
+
+        Εναλλακτικά, αντί για την μέτρηση του g, μπορείτε να χρησιμοποιείστε την καρτέλα "μήκος" και υποθέτοντας g = 9.81 m/s² να βρείτε το μήκος του νήματος από την κίνηση του εκκρεμούς. (Στην πραγματικότητα πρόκειται για την απόσταση από το σημείο στήριξης μέχρι το κέντρο μάζας).
+
+        Επιπρόσθετα, στην καρτέλα "συντονισμός" , σχεδιάζει το πλάτος σαν συνάρτηση της μετρούμενης συχνότητας. Μ' αυτό τον τρόπο μπορείτε να κατασκευάσετε ένα σύστημα εξαναγκασμένης ταλάντωσης και αλλάζοντας τη συχνότητα να κατασκευάσετε μια καμπύλη συντονισμού.
+
+        Παραπάνω πληροφορίες:
+        Η περίοδος ταλάντωσης υπολογίζετε από την αυτοσυσχέτιση (autocorrelation) του αθροίσματος των τριών συνιστωσών του γυροσκοπίου. Η αυτοσυσχέτιση στη συνέχεια αναλύεται για το πρώτο της μέγιστο για μια πρώτη εκτίμηση και στη συνέχεια το τελευταίο μέγιστο χρησιμοποιείται για την εύρεση ακριβέστερου αποτελέσματος.
+    </description>
+      <string original="Results">Αποτελέσματα</string>
+      <string original="Period">Περίοδος</string>
+      <string original="Frequency">Συχνότητα</string>
+      <string original="Length">Μήκος</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Εδώ μπορείτε να εισάγετε το μήκος του εκκρεμούς (από το σημείο στήριξης έως το κέντρο μάζας) και να υπολογίσετε την επιτάχυνση της βαρύτητας g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Εδώ μπορείτε να υπολογίσετε το μήκος του εκκρεμούς (από το σημείο στήριξης έως το κέντρο μάζας) θεωρώντας g = 9.81 m/s² .</string>
+      <string original="Resonance">Συντονισμός</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Σε αυτή την καρτέλα, το πλάτος σχεδιάζεται σε συνάρτηση με την υπολογιζόμενη συχνότητα. Μπορείτε έτσι να βρείτε τη συχνότητα συντονισμού σε μια εξαναγκασμένη ταλάντωση. Το πλάτος κανονικοποιείται σε μια κλίμακα από 0 έως 1.</string>
+      <string original="Autocorrelation">Αυτοσυσχέτιση</string>
+      <string original="Raw data">Καταγραφές Αισθητήρα</string>
+      <string original="Gyroscope x">Γυροσκόπιο x</string>
+      <string original="Gyroscope y">Γυροσκόπιο y</string>
+      <string original="Gyroscope z">Γυροσκόπιο z</string>
+      <string original="Rel. amplitude">Σχετ. πλάτος</string>
+      <string original="correlation">συσχέτιση</string>
+      <string original="Settings">Ρυθμίσεις</string>
+    </translation>
+    <translation locale="ja">
+      <title>振り子</title>
+      <category>力学・運動</category>
+      <description>
+        スマートフォンを振り子として使うことによる重力加速度 (g=9.81m/s²) の特定．
+
+本実験では，振り子の動きを測定するためにジャイロスコープを用いその振動周期 Tを計算します．振り子に利用する糸の長さLを入力する必要があります． phyphoxはg = 4π²/T² Lを計算します．
+
+タブメニューの「長さ」では，加速度gを計算する代わりに，g = 9.81 m/s²と仮定し，振り子の動きから糸の長さを特定することができます．(実際はピボット点から物体の中心までの距離です．)
+
+「共振」タブメニューでは，振幅を周波数に対しプロットします．これにより，外部加振された物体の共振特性曲線を周波数に対して得ることができ，共振特性曲線を示すことができます．
+
+周波数の決定方法
+ジャイロスコープ成分の総和の自己相関を計算し振動周期を計算することで振動周波数を決定します．自己相関の第一極大から周期を概算し，その整数倍付近の極大のうち，観測できた最終極大値を用いて振動周期を決定します．
+    </description>
+      <string original="Results">結果</string>
+      <string original="Period">周期</string>
+      <string original="Frequency">周波数</string>
+      <string original="Length">長さ</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">ここで，お持ちの振り子の長さ(物体の中心からピボット点まで)を入力し重力加速度gを特定することができます．</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">ここでg = 9.81 m/s²を仮定することで(物体の中心からピボット点まで)振り子の長さを特定することができます．</string>
+      <string original="Resonance">共振</string>
+      <string original="Rel. amplitude">相対振幅</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">このタブでは，検知した周波数に対して振幅がプロットされます．駆動する発振器の共振周波数を測定するために使用可能です．振幅は0から1の範囲において規格化されます．</string>
+      <string original="Autocorrelation">自己相関</string>
+      <string original="correlation">相関係数</string>
+      <string original="Raw data">時系列データ</string>
+      <string original="Gyroscope x">ジャイロスコープ x</string>
+      <string original="Gyroscope y">ジャイロスコープ y</string>
+      <string original="Gyroscope z">ジャイロスコープ　z</string>
+      <string original="Settings">設定</string>
+    </translation>
+    <translation locale="pt">
+      <title>Pêndulo</title>
+      <category>Mecânica</category>
+      <description>
+        Determina a aceleração da gravidade (g=9.81m/s²) usando o seu aparelho como um pêndulo.
+
+        Este experimento usa o giroscópio para medir o movimento pendular e calcula o período de oscilação T. É necessário que seja dado o comprimento L do pêndulo para que o phyphox possa calcular g = 4π²/T² L.
+
+        Uma outra opção é usar a aba comprimento e assumir g= 9.81 m/s² para determinar o comprimento do fio do pêndulo através do mesmo processo. Na prática, o resultado é o comprimento do ponto pivô ao centro de massa.
+
+        Na aba de ressonância é dado o gráfico da amplitude contra a frequência detectada. Desta maneira, você pode construir um oscilador forçado e mudar a frequência para medir uma curva de ressonância.
+
+        Outros detalhes:
+        O período de oscilação é obtido usando a autocorrelação da soma dos 3 componentes do giroscópio. A autocorrelação é analisada usando o primeiro máximo para a primeira estimativa e o último máximo para um resultado mais preciso.
+    </description>
+      <string original="Results">Resultados</string>
+      <string original="Period">Período</string>
+      <string original="Frequency">Frequência</string>
+      <string original="Length">Comprimento</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Aqui você deve colocar o comprimento do pêndulo (ponto pivô ao cetro de massa) para determinar a aceleração da gravidade g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Use este experimento para determinar o comprimento do seu pêndulo (ponto pivô ao centro de massa) supondo g = 9.81 m/s².</string>
+      <string original="Resonance">Ressonância</string>
+      <string original="Rel. amplitude">Amplitude Relat</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Nesta aba, a amplitude é plotada contra a frequência. Você pode utilizar isto para medir a ressonância de um oscilador forçado. A amplitude é normalizada entre 0 e 1.</string>
+      <string original="Autocorrelation">Autocorrelação</string>
+      <string original="correlation">correlação</string>
+      <string original="Raw data">Sensores</string>
+      <string original="Gyroscope x">Giroscópio x</string>
+      <string original="Gyroscope y">Giroscópio y</string>
+      <string original="Gyroscope z">Giroscópio z</string>
+      <string original="Settings">Configurações</string>
+    </translation>
+    <translation locale="tr">
+      <title>Sarkaç</title>
+      <category>Mekanik</category>
+      <description>
+        Telefonunuzu sarkaç olarak kullanarak yerçekimi sabitini (g = 9.81m / s²) belirleyin.
+
+Bu deney, sarkaç hareketini ve salınım periyodunu (T) hesaplamak için jiroskopu kullanır. Kullanıcı sarkaç için kullanılan ipin L uzunluğunu girmelidir, böylece phyphox g = 4π² / T² L'yi hesaplayabilir.
+
+Alternatif olarak, g'yi ölçmek yerine, sekme uzunluğunu kullanabilir ve sarkaç hareketinden ipin uzunluğunu belirlemek için g = 9.81 m / s² olduğunu varsayabilirsiniz. (Aslında pivot noktasından kütle merkezine olan uzaklığı.)
+
+Ek olarak, rezonans sekmesi, tespit edilen frekansa göre genliği gösterir. Bu şekilde, etkin bir osilatör oluşturabilir ve rezonans eğrisini ölçmek için frekansını değiştirebilirsiniz.
+
+Daha fazla ayrıntı:
+Salınım periyodu, üç jiroskop bileşeninin toplamının otokorelasyonuyla elde edilir. Otokorelasyon daha sonra ilk tahmin için ilk maksimum değeri analiz eder ve sonra daha hassas bir sonuç elde etmek için otokorelasyonun son maksimum değeri kullanılır.
+    </description>
+      <string original="Results">Sonuçlar</string>
+      <string original="Period">Periyot</string>
+      <string original="Frequency">Frekans</string>
+      <string original="Length">Uzunluk</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Burada, sarkacınızın uzunluğunu (pivot noktasından kütle merkezine) girebilir ve Dünya'nın ivmesini g olarak belirleyebilirsiniz.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Burada, sarkacınızın uzunluğunu yerçekimi ivmesini g = 9.81 m / s² olarak kabul ederek (pivot noktasından kütle merkezine) hesaplayabilirsiniz.</string>
+      <string original="Resonance">Rezonans</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Bu sekmede, genlik tespit edilen frekansa göre çizilir.  Sürülü osilatörün rezonansını ölçmek için bunu kullanabilirsiniz. Genlik 0'dan 1'e normalize edilir.</string>
+      <string original="Autocorrelation">Otokorelasyon</string>
+      <string original="correlation">bağıntı</string>
+      <string original="Raw data">Ham veri</string>
+      <string original="Gyroscope x">Jiroskop x</string>
+      <string original="Gyroscope y">Jiroskop y</string>
+      <string original="Gyroscope z">Jiroskop z</string>
+      <string original="Settings">Ayarlar</string>
+    </translation>
+    <translation locale="zh_Hant">
+      <title>擺</title>
+      <category>力學</category>
+      <description>
+        透過將你的手機當成複擺以決定重力常數 (g=9.81m/s²)。
+
+	本實驗利用陀螺儀測量擺的移動狀態並計算擺動週期 T 。使用者必須輸入擺長L，由此一來phyphox可以測量 g = 4π²/T² L。
+
+	或者你如果不想測量g的話，你可以利用吊衣鉤並假設 g = 9.81 m/s² 並利用複擺的週期測得繩子的長度（實際上此距離是垂釣點至質心的距離）。
+
+	除此之外，在共振分頁，它會繪製振幅對頻率的作圖。如此一來，你可以製造一個振動器並調整其頻率以測得共振曲線。
+
+	更多細節：
+	振動週期透過陀螺儀的三個分量的總和的自相關性得知。分析第一個峰值與第一個估計值得自相關的程度，並透過最後一個峰值的自相關得更精確的結果。
+    </description>
+      <string original="Results">結果</string>
+      <string original="Period">週期</string>
+      <string original="Frequency">頻率</string>
+      <string original="Length">擺長</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">在此輸入擺長（懸點至質心）以測得地球的重力加速度 g。</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">在此假設 g = 9.81 m/s² ，即可求得擺長（懸點至質心）。</string>
+      <string original="Resonance">共振</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">這個分頁中顯示振幅對測得的頻率的作圖。你可以用此量測一個振盪器的共振頻率。振幅已歸一化成0至1。</string>
+      <string original="Autocorrelation">自相關</string>
+      <string original="Raw data">原始數據</string>
+      <string original="Gyroscope x">x方向陀螺儀</string>
+      <string original="Gyroscope y">y方向陀螺儀</string>
+      <string original="Gyroscope z">z方向陀螺儀</string>
+      <string original="Settings">設定</string>
+    </translation>
+    <translation locale="fr">
+      <title>Pendule</title>
+      <category>Mécanique</category>
+      <description>
+        Détermine la constante de gravité (g = 9,81m/s²) en utilisant votre téléphone comme pendule.
+
+        Cette expérience utilise le gyroscope pour mesurer le mouvement du pendule et déterminer la période d'oscillation T. L'utilisateur doit entrer la longueur L de la corde utilisée, et g est calculé à partir de la formule g = 4π²L/T² .
+
+        Dans l’onglet « longueur », on pose g = 9,81 m/s² pour calculer la longueur de la corde à partir des mesures et de cette même formule. (Il s'agit en fait de la distance entre le pivot et le centre de masse.)
+
+        Dans l'onglet « résonance », l'amplitude des oscillations est tracée en fonction de la fréquence. Cela permet de tracer une courbe de résonance dans le cas d'un système à oscillations forcées. 
+
+        Plus précisément :
+        La période d'oscillation est obtenue à partir de l'autocorrélation de la somme des trois composantes du gyroscope. L’autocorrélation de cette quantité est analysée en cherchant son premier maximum pour obtenir une première estimation, puis son dernier maximum pour obtenir un résultat plus précis.
+    </description>
+      <string original="Results">Résultats</string>
+      <string original="Period">Période</string>
+      <string original="Frequency">Fréquence</string>
+      <string original="Length">Longueur</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Entrez la longueur du pendule (distance entre le point de pivot et le centre de masse) pour déterminer l'accélération de la pesanteur terrestre g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Cette expérience détermine la longueur du pendule (distance entre le pivot et le centre de masse) à partir de la valeur de g = 9,81 m/s².</string>
+      <string original="Resonance">Résonance</string>
+      <string original="Rel. amplitude">Amplitude rel.</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Dans cet onglet, l'amplitude est tracée en fonction de la fréquence mesurée. Cela permet de tracer la courbe de résonnance d’un pendule en oscillations forcées. L'amplitude est normalisée de 0 à 1.</string>
+      <string original="Autocorrelation">Autocorrélation</string>
+      <string original="correlation">corrélation</string>
+      <string original="Raw data">Données brutes</string>
+      <string original="Gyroscope x">Gyroscope axe x</string>
+      <string original="Gyroscope y">Gyroscope axe y</string>
+      <string original="Gyroscope z">Gyroscope axe z</string>
+      <string original="Settings">Paramètres</string>
+    </translation>
+    <translation locale="vi">
+      <title>Con lắc đơn</title>
+      <category>Cơ học</category>
+      <description>
+        Xác định gia tốc rơi tự do (g = 9.81m/s²) bằng cách dùng điện thoại và con lắc đơn. 
+
+        Thí nghiệm này dùng con quay hồi chuyển để đo chuyển động của con lắc và tính toán chu kỳ dao động T. Người dùng phải nhập vào chiều dài L của sợi dây làm con lắc đơn, từ đó phyphox có thể tính g = 4π²/T²L.
+
+        Tương tự, thay vì đo gia tốc g, bạn có thể sử dụng mục chiều dài và giả sử g = 9.81 m/s² để xác định chiều dài sợi dây của con lắc đơn. (đúng hơn là khoảng cách từ điểm treo đến tâm khối.)
+
+        Thêm vào đó, trong mục cộng hưởng, phần mềm vẽ đồ thị biên độ và tần số đã chọn. Theo cách này, bạn có thể tạo một dao động cưỡng bức và thay đổi tần số để đo đường cộng hưởng.
+
+        Thông tin chi tiết thêm:
+        Chu kỳ dao động được lấy qua dữ liệu của ba con quay hồi chuyển thành phần. Sự tương quan giữa chúng sau đó được phân tích để có biên độ cực đại đầu tiên dùng cho ước tính đầu tiên và biên độ cực đại cuối cùng của sự tương quan chéo được sử dụng để có kết quả chính xác hơn.
+    </description>
+      <string original="Results">Kết quả</string>
+      <string original="Period">Chu kỳ</string>
+      <string original="Frequency">Tần số</string>
+      <string original="Length">Chiều dài</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Tại đây, bạn có thể nhập chiều dài của con lắc của bạn (điểm xoay đến tâm khối) và xác định gia tốc của Trái Đất g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Tại đây, bạn có thể xác định chiều dài của con lắc của bạn (điểm xoay đến tâm khối) giả sử g = 9,81 m/s².</string>
+      <string original="Resonance">Cộng hưởng</string>
+      <string original="Rel. amplitude">Biên độ</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Trên mục này, biên độ được vẽ theo tần số được phát hiện. Bạn có thể sử dụng điều này để đo cộng hưởng của bộ dao động cưỡng bức. Biên độ được chuẩn hóa thành phạm vi từ 0 đến 1.</string>
+      <string original="Autocorrelation">Tự tương quan</string>
+      <string original="correlation">tương quan</string>
+      <string original="Raw data">Dữ liệu thô</string>
+      <string original="Gyroscope x">Con quay hồi chuyển x</string>
+      <string original="Gyroscope y">Con quay hồi chuyển y</string>
+      <string original="Gyroscope z">Con quay hồi chuyển z</string>
+      <string original="Settings">Cài đặt</string>
+    </translation>
+    <translation locale="zh_Hans">
+      <title>单摆</title>
+      <category>力学</category>
+      <description>
+        通过将你的手机当作摆来确定重力常数（g=9.81m/s²）。
+
+        本实验使用陀螺仪来测量摆的运动并计算振荡周期T。使用者必须输入摆使用的绳长，这样Phyphox能够测得g = 4π²/T² L。
+
+        或者，不想测量g时，你可以利用长度页面并假设 g = 9.81 m/s² ，通过摆的运动来确定绳长（实际上为支点到质心的距离）。
+
+        此外，在“共振”页面上，以振幅与测得频率之比作图。这样你就能构造一个振子并改变其频率来测量共振曲线。
+
+        更多细节:
+        振荡周期是通过三个陀螺仪分量总和的自相关获得。分析自相关系数的第一个峰值，进行第一次估计。然后自相关系数的最后一个峰值可以用来获得更精确的结果。
+    </description>
+      <string original="Results">结果</string>
+      <string original="Period">周期</string>
+      <string original="Frequency">频率</string>
+      <string original="Length">摆长</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">此处你可以输入你的摆长（支点到质心）来确定地球加速度g。</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">此处你可以假设 g = 9.81 m/s²来确定你的摆长（支点到质心）。</string>
+      <string original="Resonance">共振</string>
+      <string original="Rel. amplitude">相对振幅</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">此页面中，以振幅与测得频率之比作图。你可以借此来测量一个振子的共振。振幅已归一化到0至1范围。</string>
+      <string original="Autocorrelation">自相关</string>
+      <string original="correlation">相关系数</string>
+      <string original="Raw data">原始数据</string>
+      <string original="Gyroscope x">x方向陀螺仪</string>
+      <string original="Gyroscope y">y方向陀螺仪</string>
+      <string original="Gyroscope z">z方向陀螺仪</string>
+      <string original="Settings">设置</string>
+    </translation>
+    <translation locale="sr">
+      <title>Klatno</title>
+      <category>Mehanika</category>
+      <description>
+        Odredite gravitacionu konstantu (g=9.81m/s²) koristeći telefon kao klatno.
+        Ovaj eksperiment koristi žiroskop da izmeri kretanje klatna i izračuna period oscilacije T. Korisnik mora uneti dužinu kanapa koji se koristi za klatno L, da bi Phyphox mogao izračunati g = 4π²/T² L.
+
+        Druga opcija vam je da umesto merenja g, koristite opciju dužina i pretpostavite da je g = 9.81 m/s² te da odredite dužinu kanapa iz kretanja klatna. (To je ustvari razdaljina od tačke vešanja do centra mase.)
+        Dodatno, u kartici rezonancija, ucrtava se amplituda po detektovanoj frekvenciji. Na ovaj način, možete konstruisati automatski oscilator i menjati njegovu frekvenciju da meri rezonancionu krivu.
+
+        Više detalja:
+        Period oscilacije se dobija kroz autokorelaciju zbira sve tri komponente žiroskopa. Autokorelacija se onda analizira za njen prvi maksimum za prvu procenu, a onda se poslednji maksimum autokorelacije koristi za precizniji rezultat.
+    </description>
+      <string original="Results">Rezultati</string>
+      <string original="Frequency">Frekvencija</string>
+      <string original="Length">Dužina</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Ovde, možete uneti dužinu vašeg klatna (od težišta do centra mase) i određuje Zemljino ubrzanje g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Ovde, možete odrediti dužinu Vašeg klatna (od težišta do centra mase) pretpostavljate g = 9.81 m/s².</string>
+      <string original="Resonance">Rezonancija</string>
+      <string original="Rel. amplitude">Rel. amplituda</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">U ovoj kartici, amplituda je ucrtana po očitanoj frekvenciji. Možete koristi ovo da merite rezonanciju ručno pokrenutog oscilatora. Amplituda je normalizovana u opsegu od 0 do 1.</string>
+      <string original="Autocorrelation">Autokorelacija</string>
+      <string original="correlation">korelacija</string>
+      <string original="Raw data">Sirovi podaci</string>
+      <string original="Gyroscope x">Žiroskop x</string>
+      <string original="Gyroscope y">Žiroskop y</string>
+      <string original="Gyroscope z">Žiroskop z</string>
+      <string original="Settings">Podešavanja</string>
+    </translation>
+    <translation locale="sr_Latn">
+      <title>Klatno</title>
+      <category>Mehanika</category>
+      <description>
+        Odredite gravitacionu konstantu (g=9.81m/s²) koristeći telefon kao klatno.
+        Ovaj eksperiment koristi žiroskop da izmeri kretanje klatna i izračuna oscilatorni period T. Korisnik mora uneti dužinu kanapa koji se koristi za klatno L, da bi phyphox mogao izračunati g = 4π²/T² L.
+
+        Druga opcija vam je da umesto merenja g, koristite karticu dužina i pretpostavite g = 9.81 m/s² da odredite dužinu kanapa iz kretanja klatna. (To je ustvari razdaljina od težišta do centra mase.)
+        Dodatno, u kartici rezonancija, ucrtava se amplituda po detektovanoj frekvenciji. Na ovaj način, možete konstruisati automatski oscilator i menjati njegovu frekvenciju da meri rezonancionu krivu.
+
+        Više detalja:
+        Period oscilacije se dobija kroz autokorelaciju zbira sve tri komponente žiroskopa. Autokorelacija se onda analizira za njen prvi maksimum za prvu procenu, a onda se poslednji maksimum autokorelacije koristi za precizniji rezultat.
+    </description>
+      <string original="Results">Rezultati</string>
+      <string original="Frequency">Frekvencija</string>
+      <string original="Length">Dužina</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Ovde, možete uneti dužinu vašeg klatna (od težišta do centra mase) i određuje Zemljino ubrzanje g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Ovde, možete odrediti dužinu Vašeg klatna (od težišta do centra mase) pretpostavljate g = 9.81 m/s².</string>
+      <string original="Resonance">Rezonancija</string>
+      <string original="Rel. amplitude">Rel. amplituda</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">U ovoj kartici, amplituda je ucrtana po očitanoj frekvenciji. Možete koristi ovo da merite rezonanciju ručno pokrenutog oscilatora. Amplituda je normalizovana u opsegu od 0 do 1.</string>
+      <string original="Autocorrelation">Autokorelacija</string>
+      <string original="correlation">korelacija</string>
+      <string original="Raw data">Sirovi podaci</string>
+      <string original="Gyroscope x">Žiroskop x</string>
+      <string original="Gyroscope y">Žiroskop y</string>
+      <string original="Gyroscope z">Žiroskop z</string>
+      <string original="Settings">Podešavanja</string>
+    </translation>
+    <translation locale="es">
+      <title>Péndulo</title>
+      <category>Mecánica</category>
+      <description>
+        Determine la constante de gravedad (g = 9.81m / s²) usando su teléfono como péndulo.
+
+        Este experimento utiliza el giroscopio para medir el movimiento del péndulo y calcula el período de oscilación T. El usuario debe ingresar la longitud L de la cuerda utilizada para el péndulo, de modo que phyphox pueda calcular g = 4π²L / T².
+
+        Alternativamente, en lugar de medir g, puede usar la longitud de la pestaña y suponer g = 9.81 m / s² para determinar la longitud de la cuerda a partir del movimiento del péndulo. (En realidad, es la distancia desde el punto de pivote al centro de masa).
+
+        Además, en la pestaña de resonancia, traza la amplitud contra la frecuencia detectada. De esta manera, puede construir un oscilador controlado y cambiar su frecuencia para medir una curva de resonancia.
+
+        Más detalles:
+        El período de oscilación se obtiene mediante la autocorrelación de la suma de los tres componentes del giroscopio. La autocorrelación se analiza luego para su primer máximo para una primera estimación y luego se utiliza el último máximo de la autocorrelación para obtener un resultado más preciso.
+    </description>
+      <string original="Results">Resultados</string>
+      <string original="Period">Periodo</string>
+      <string original="Frequency">Frecuencia</string>
+      <string original="Length">Longitud</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Aquí, puede ingresar la longitud de su péndulo (punto de pivote al centro de masa) y determinar la aceleración de la tierra g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Aquí puedes determinar la longitud de su péndulo (punto de pivote al centro de masa) suponiendo que g = 9.81 m / s².</string>
+      <string original="Resonance">Resonancia</string>
+      <string original="Rel. amplitude">Amplitud Relativa</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">En esta pestaña, la amplitud se representa contra la frecuencia detectada. Puede usar esto para medir la resonancia de un oscilador controlado. La amplitud se normaliza a un rango de 0 a 1.</string>
+      <string original="Autocorrelation">Autocorrelación</string>
+      <string original="correlation">Correlación</string>
+      <string original="Raw data">Datos sin procesar</string>
+      <string original="Gyroscope x">Giroscopio x</string>
+      <string original="Gyroscope y">Giroscopio y</string>
+      <string original="Gyroscope z">Giroscopio z</string>
+      <string original="Settings">Ajustes</string>
+    </translation>
+    <translation locale="ka">
+      <title>ქანქარა</title>
+      <category>მექანიკა</category>
+      <description>
+        გამოთვალე გრავიტაციული კონსტანტა (g=9.81m/s²) შენი ტელეფონის ქანქარად გამოყენებით.
+
+        ეს ექსპერიმენტი იყენებს გიროსკოპს რომ გამოთვალოს რხევის პერიოდი T. მომხმარებელმა უნდა შეიყვანოს ქანქარის თოკის სიგრძე L, ფაიფოქსი გამოიყენებს ფორმულას g = 4π²L/T².
+
+        ასევე პირიქით, შეგვიძლია ჩავთვალოთ რომ g = 9.81 m/s² და გამოვთვალოთ ქანქარის თოკის სიგრძე. (უფრო ზუსტად მანძილი ბრუნვის წერტილიდან მასატა ცენტრამდე.)
+
+        ამასთან ერთად, რეზონანსის გვერდზე, იხაზება აპლიტუდის დამოკიდებულება სიხშირეზე. ამის გამოყენებით შეგიძლია ბიძგიანი ოსცილატორი ააწყო და შეცვალო ბიძგების სიხშირე რეზენანსულ სიხშირემდე.
+
+        დამატებითი დეტალები:
+        რხევის პერიოდი მიიღება სამი გიროსკოპის მდგენელის დაჯამებით. ავტომატური კორელაცია გამოიყენება იმისთვის რომ მივიღოთ უფრო ზუსტი შედეგი, რაც გულისხმობს პირველი მაქსიმუმის და ბოლო მაქსიმუმის აღებას.
+    </description>
+      <string original="Results">შედეგები</string>
+      <string original="Period">პერიოდი</string>
+      <string original="Frequency">სიხშირე</string>
+      <string original="Length">სიგრძე</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">აქ, თქვენ შეგიძლიათ ჩაწეროთ ქანქარის თოკის სიგრძე (ბრუნვის წერტილიდან მასათაცენტრამდე მანძილი) და გამოთვალოთ დედამიწის თავისუფალი ვარდნის აჩქარება g.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">აქ, თქვენ შეგიძლიათ გამოთვალოთ ქანქარის თოკის სიგრძე (მანძილი ბრუნვის წერტილიდან მასათა ცენტრამდე) g = 9.81 m/s²-ს გამოყენებით.</string>
+      <string original="Resonance">რეზონანსი</string>
+      <string original="Rel. amplitude">მიმდინარე ამპლიტუდა</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">ამ გვერდზე, ამპლიტუდის სიხსირეზე დამოკიდებულებაა წარმოდგენილი. თქვენ შეგიძლიათ ეს გამოიყენოთ ბიძგიანი ქანქარისთვის. ამპლიტუდა დანორმირებულია 0-დან 1-მდე.</string>
+      <string original="Autocorrelation">ავტო კორელაცია</string>
+      <string original="correlation">კორელაცია</string>
+      <string original="Raw data">დაუმუშავებელი მონაცემები</string>
+      <string original="Gyroscope x">გიროსკოპი x</string>
+      <string original="Gyroscope y">გიროსკოპი y</string>
+      <string original="Gyroscope z">გიროსკოპი z</string>
+      <string original="Settings">პარამეტრები</string>
+    </translation>
+    <translation locale="hi">
+      <title>लोलक</title>
+      <category>यांत्रिकी</category>
+      <description>
+        अपने फोन को पेंडुलम के रूप में उपयोग करके गुरुत्वाकर्षण स्थिरांक (g=9.81m/s²) निर्धारित करें।
+
+        यह प्रयोग पेंडुलम की गति को मापने के लिए जाइरोस्कोप का उपयोग करता है और दोलन अवधि T की गणना करता है। उपयोगकर्ता को पेंडुलम के लिए उपयोग की जाने वाली डोरी की लंबाई L दर्ज करनी होती है, जिससे कि फायफॉक्स g = 4π²L/T² की गणना कर सके।
+
+        वैकल्पिक रूप से, g को मापने के बजाय, आप "लंबाई टैब" का उपयोग कर सकते हैं और पेंडुलम की गति से डोरी की लंबाई निर्धारित करने के लिए g = 9.81 m/s² मान सकते हैं। (वास्तव में यह धुरी बिंदु से द्रव्यमान के केंद्र तक की दूरी है।)
+
+        इसके अतिरिक्त, "अनुनाद टैब" पर, यह ज्ञात आवृत्ति के साथ आयाम को प्लॉट करता है। इस तरह, आप एक चालित दोलक का निर्माण कर सकते हैं और अनुनाद वक्र को मापने के लिए इसकी आवृत्ति को बदल सकते हैं।
+
+        आगे की जानकारी:
+        दोलन अवधि सभी तीन जाइरोस्कोप घटकों के योग के स्वत: सहसंबंध के माध्यम से प्राप्त की जाती है। इसके बाद पहले अनुमान के लिए इसके पहले अधिकतम के लिए स्वत: सहसंबंध का विश्लेषण किया जाता है और फिर अधिक सटीक परिणाम प्राप्त करने के लिए अंतिम अधिकतम स्वत: सहसंबंध का उपयोग किया जाता है।
+    </description>
+      <string original="Results">परिणाम</string>
+      <string original="Period">काल</string>
+      <string original="Frequency">आवृत्ति</string>
+      <string original="Length">लम्बाई</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">यहां, आप अपने लोलक की लंबाई (धुरी बिंदु से द्रव्यमान केंद्र तक) दर्ज कर सकते हैं और पृथ्वी का त्वरण g निर्धारित कर सकते हैं।</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">यहाँ, आप g = 9.81 m/s² मानकर अपने लोलक की लंबाई (धुरी बिंदु से द्रव्यमान केंद्र की दूरी ) निर्धारित कर सकते हैं।</string>
+      <string original="Resonance">अनुनाद</string>
+      <string original="Rel. amplitude">सापेक्षिक आयाम</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">इस टैब पर, आयाम को ज्ञात आवृत्ति के विरुद्ध प्लॉट किया जाता है। आप इसका उपयोग किसी चालित दोलक के अनुनाद को मापने के लिए कर सकते हैं। आयाम को 0 से 1 की सीमा तक सामान्यीकृत किया गया है।</string>
+      <string original="Autocorrelation">स्वतः सहसंबंध</string>
+      <string original="correlation">सहसंबंध</string>
+      <string original="Raw data">मूल (रॉ) डेटा</string>
+      <string original="Gyroscope x">जायरोस्कोप x</string>
+      <string original="Gyroscope y">जायरोस्कोप y</string>
+      <string original="Gyroscope z">जायरोस्कोप z</string>
+      <string original="Settings">सेटिंग्स</string>
+    </translation>
+    <translation locale="ta">
+      <title>ஊசல்</title>
+      <category>இயந்திரவியல்</category>
+      <description>
+        உங்கள் தொலைபேசியை ஊசலாகப் பயன்படுத்தி ஈர்ப்பு மாறிலியை (g=9.81m/s²) தீர்மானிக்கவும்.
+
+        இந்தப் பரிசோதனை ஊசல் இயக்கத்தை அளவிட gyroscope-ப் பயன்படுத்துகிறது மற்றும் அலைவு காலம் T ஐக் கணக்கிடுகிறது. பயனர் ஊசலுக்குப் பயன்படுத்தப்படும் சரத்தின் நீளம் L ஐ உள்ளிட வேண்டும், எனவே பைபாக்ஸ் g = 4π²L/T² ஐக் கணக்கிட முடியும்.
+
+        மாற்றாக, g ஐ அளவிடுவதற்குப் பதிலாக, நீங்கள் தாவல் நீளத்தைப் பயன்படுத்தி g = 9.81 m/s² என்று வைத்துக் கொண்டு, ஊசல் இயக்கத்திலிருந்து சரத்தின் நீளத்தைக் கண்டறியலாம். (உண்மையில் இது சுழல் புள்ளியிலிருந்து நிறை மையத்திற்கான தூரம்)
+
+        கூடுதலாக, அதிர்வு பட்டியில், இது கண்டறியப்பட்ட அதிர்வெண்ணுக்கு எதிராக வீச்சைக் காட்டுகிறது. இந்த வழியில், நீங்கள் ஒரு இயக்கப்படும் ஊசலை உருவாக்கி அதன் அதிர்வெண்ணை மாற்றி அதிர்வு வளைவை அளவிடலாம்.
+
+        மேலும் விவரங்கள்::
+        மூன்று Gyroscope கூறுகளின் கூட்டுத்தொகையின் தன்னியக்க தொடர்பு மூலம் அலைவுக்காலத்தைப் பெருகிறது. முதல் மதிப்பீட்டிற்காக அதன் முதல் அதிகபட்சத்திற்கு தன்னியக்க தொடர்பு பகுப்பாய்வு செய்யப்படுகிறது, பின்னர் மிகவும் துல்லியமான முடிவைப் பெற தன்னியக்க தொடர்புகளின் கடைசி அதிகபட்சம் பயன்படுத்தப்படுகிறது.
+    </description>
+      <string original="Results">முடிவுகள்</string>
+      <string original="Period">கால இடைவெளி</string>
+      <string original="Frequency">அதிர்வெண்</string>
+      <string original="Length">நீளம்</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">இங்கே, உங்கள் ஊசலின் நீளத்தை (நிறை மையத்திற்கு) உள்ளிட்டு பூமியின் முடுக்கம் g ஐ தீர்மானிக்கலாம்.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">இங்கே, g = 9.81 m/s² என்று வைத்துக் கொண்டு, உங்கள் ஊசலின் நீளத்தை (நிறை மையத்திற்கு மையப் புள்ளி) நீங்கள் தீர்மானிக்கலாம்.</string>
+      <string original="Resonance">அதிர்வெண்</string>
+      <string original="Rel. amplitude">ஒப்பீட்டு வீச்சு</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">இந்த பட்டியில், கண்டறியப்பட்ட அதிர்வெண்ணுக்கு எதிராக வீச்சு வரையப்பட்டுள்ளது. இயக்கப்படும் ஊசலின் அதிர்வை அளவிட இதைப் பயன்படுத்தலாம். 0 முதல் 1 வரையிலான வீச்சு வரம்பிற்கு சராசரி மதிப்பு பயன்படுத்தப்படுகிறது.</string>
+      <string original="Autocorrelation">தன்னியக்க தொடர்பு</string>
+      <string original="Δt">Δநேரம்</string>
+      <string original="correlation">தொடர்பு</string>
+      <string original="Raw data">மூலத்தரவு</string>
+      <string original="Settings">அமைப்புகள்</string>
+    </translation>
+    <translation locale="bn">
+      <string original="Settings">সেটিং</string>
+    </translation>
+    <translation locale="gu">
+      <title>લોલક</title>
+      <category>મીકેનીક્સ</category>
+      <description>
+        તમારા ફોનનો લોલક તરીકે ઉપયોગ કરીને ગુરુત્વાકર્ષણ અચળાંક (g = 9.81 m/s²) શોધો.
+
+        આ પ્રયોગ લોલકની ગતિ માપવા અને ઓસિલેશન પિરીઅડ T ની ગણતરી કરવા માટે ગાયરોસ્કોપનો ઉપયોગ કરે છે. વપરાશકર્તાએ લોલક માટે વપરાયેલી સ્ટ્રિંગની લંબાઈ, L દાખલ કરવી આવશ્યક છે, જેથી phyphox g = 4π²L/T² ની ગણતરી કરી શકે.
+
+        ઉપરાંત, g માપવાને બદલે, તમે લંબાઈ ટેબનો ઉપયોગ કરી શકો છો અને લોલકની ગતિમાંથી સ્ટ્રિંગની લંબાઈ શોધવા માટે g = 9.81 m/s² ધારી શકો છો. (આ વાસ્તવમાં પીવટ બિંદુથી દળના કેન્દ્ર સુધીનું અંતર છે.)
+
+        ઉપરાંત, રેઝોનન્સ ટેબ પર, તે શોધાયેલ ફ્રીક્વન્સી વિરુદ્ધ એમ્પ્લીટ્યુડનો પ્લોટ બનાવે છે. આ રીતે, તમે એક સંચાલિત ઓસિલેટર બનાવી શકો છો અને રેઝોનન્સ વળાંક માપવા માટે તેની ફ્રીક્વન્સીમાં ફેરફાર કરી શકો છો.
+
+        વધુ વિગતો:
+        ઓસિલેશન પિરીઅડ ત્રણ ગાયરોસ્કોપ ઘટકોના સરવાળાના ઓટો-કોરિલેશનમાંથી મેળવવામાં આવે છે. પછી પ્રથમ અંદાજ મેળવવા માટે તેના પ્રથમ મહત્તમ માટે ઓટો-કોરિલેશનનું વિશ્લેષણ કરવામાં આવે છે, અને પછી વધુ સચોટ પરિણામ મેળવવા માટે છેલ્લા મહત્તમનો ઉપયોગ કરવામાં આવે છે.
+    </description>
+      <string original="Settings">સેટિંગ્સ</string>
+      <string original="Results">પરિણામો</string>
+      <string original="Period">પિરીઅડ</string>
+      <string original="Frequency">ફ્રીક્વન્સી</string>
+      <string original="Length">લંબાઈ</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">અહીં, તમે તમારા લોલકની લંબાઈ (પીવોટ બિંદુથી દળનું કેન્દ્ર) દાખલ કરી શકો છો અને પૃથ્વીનો પ્રવેગ g નક્કી કરી શકો છો.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">અહીં, તમે તમારા લોલકની લંબાઈ (પીવટ બિંદુથી દળનું કેન્દ્ર) g = 9.81 m/s² ધારીને નક્કી કરી શકો છો.</string>
+      <string original="Resonance">રેઝોનન્સ</string>
+      <string original="Rel. amplitude">સાપેક્ષ એમ્પ્લીટ્યુડ</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">આ ટેબ પર, ઓળખાયેલ ફ્રીક્વન્સી વિરુદ્ધ એમ્પ્લીટ્યુડનું પ્લોટિંગ કરવામાં આવે છે. તમે આનો ઉપયોગ સંચાલિત ઓસિલેટરના રેઝોનન્સને માપવા માટે કરી શકો છો. એમ્પ્લીટ્યુડ 0 થી 1 ની રેન્જમાં નોર્મલાઇઝ કરવામાં આવે છે.</string>
+      <string original="Autocorrelation">ઓટો-કોરિલેશન</string>
+      <string original="correlation">કોરિલેશન</string>
+      <string original="Raw data">રો ડેટા</string>
+      <string original="Gyroscope x">ગાયરોસ્કોપ x</string>
+      <string original="Gyroscope y">ગાયરોસ્કોપ y</string>
+      <string original="Gyroscope z">ગાયરોસ્કોપ z</string>
+    </translation>
+    <translation locale="kn"/>
+    <translation locale="or"/>
+    <translation locale="ko">
+      <title>진자</title>
+      <category>역학</category>
+      <description>
+        스마트폰을 진자로 사용하여 중력 가속도(g=9.81m/s²)를 측정합니다.
+
+        이 실험은 자이로스코프 센서로 진자의 움직임을 측정하여 진동 주기 T를 계산합니다. 진자에 사용되는 줄의 길이 L을 입력하면 phyphox가 g = 4π²L/T² 공식을 이용해 중력 가속도를 계산합니다.
+
+        또는 중력 가속도 g를 측정하는 대신 '길이' 탭을 사용하여 g = 9.81 m/s²으로 가정하여 진자 운동을 통해 실의 길이를 구할 수도 있습니다. (정확히는 회전축에서 질량 중심까지의 거리입니다.)
+
+        또한 '공진' 탭에서는 감지된 진동수에 따른 진폭 그래프를 보여줍니다. 이를 이용해 강제 진동자를 구성하고 진동수를 바꾸어가며 공진 곡선을 측정할 수 있습니다.
+
+        추가 정보:
+        진동 주기는 자이로스코프 3축 성분 합의 자기상관(autocorrelation)을 통해 구합니다. 먼저 자기상관 함수의 첫 번째 극댓값을 분석해 주기를 1차로 추정한 후, 마지막 극댓값을 활용하여 더욱 정밀한 결과를 계산합니다.
+    </description>
+      <string original="Settings">설정</string>
+      <string original="Results">결과</string>
+      <string original="Period">주기</string>
+      <string original="Frequency">진동수</string>
+      <string original="Length">길이</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">여기에서 진자의 길이(지지점에서 질량 중심까지)를 입력하고 지구의 가속도 g를 결정할 수 있습니다.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">여기에서 g = 9.81m/s²를 가정하여 진자의 길이(지지점에서 질량 중심까지)를 결정할 수 있습니다.</string>
+      <string original="Resonance">공명</string>
+      <string original="Rel. amplitude">상대 진폭</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">이 탭에서는 감지된 진동수에 따른 진폭 그래프를 보여줍니다. 이를 이용해 강제 진동자의 공진을 측정할 수 있습니다. 진폭은 0에서 1 사이의 값으로 정규화됩니다.</string>
+      <string original="Autocorrelation">자기 상관</string>
+      <string original="correlation">상관</string>
+      <string original="Raw data">원 데이터</string>
+      <string original="Gyroscope x">자이로스코프 x</string>
+      <string original="Gyroscope y">자이로스코프 y</string>
+      <string original="Gyroscope z">자이로스코프 z</string>
+    </translation>
+    <translation locale="az">
+      <title>Rəqqas</title>
+      <category>Mexanika</category>
+      <description>
+        Telefonunuzdan rəqqas kimi istifadə edərək ağırlıq qüvvəsi sabitini (g=9,81 m/s²) təyin edin.
+
+        Bu təcrübə rəqqasın hərəkətini ölçmək üçün giroskopdan istifadə edir və rəqsin T periodunu hesablayır. İstifadəçi rəqqas üçün istifadə etdiyi ipin L uzunluğunu daxil etməlidir ki, phyphox g = 4π²L/T² hesablaya bilsin.
+
+        Alternativ olaraq, g-ni ölçmək əvəzinə uzunluq bölməsindən istifadə edib g = 9,81 m/s² qəbul etməklə rəqqasın hərəkətindən ipin uzunluğunu təyin edə bilərsiniz. (Əslində bu, asılma nöqtəsindən kütlə mərkəzinə qədər olan məsafədir.)
+
+        Əlavə olaraq, rezonans bölməsində amplitud aşkarlanan tezliyə görə qurulur. Beləliklə, məcburi rəqs sistemi qurub tezliyini dəyişməklə rezonans əyrisini ölçə bilərsiniz.
+
+        Ətraflı:
+        Rəqs periodu giroskopun hər üç bileşəninin cəminin avtokorrelyasiyası ilə alınır. Sonra avtokorrelyasiya ilkin qiymətləndirmə üçün ilk maksimumuna görə təhlil edilir, daha dəqiq nəticə almaq üçün isə avtokorrelyasiyanın sonuncu maksimumundan istifadə olunur.
+    </description>
+      <string original="Settings">Tənzimləmələr</string>
+      <string original="Results">Nəticələr</string>
+      <string original="Frequency">Tezlik</string>
+      <string original="Length">Uzunluq</string>
+      <string original="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g.">Burada rəqqasınızın uzunluğunu (asılma nöqtəsindən kütlə mərkəzinə qədər) daxil edib yerin təcili g-ni təyin edə bilərsiniz.</string>
+      <string original="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s².">Burada g = 9,81 m/s² qəbul etməklə rəqqasınızın uzunluğunu (asılma nöqtəsindən kütlə mərkəzinə qədər) təyin edə bilərsiniz.</string>
+      <string original="Resonance">Rezonans</string>
+      <string original="Rel. amplitude">Nisbi amplitud</string>
+      <string original="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1.">Bu bölmədə amplitud aşkarlanan tezliyə görə qurulur. Bundan məcburi rəqs sisteminin rezonansını ölçmək üçün istifadə edə bilərsiniz. Amplitud 0-dan 1-ə qədər diapazona normallaşdırılıb.</string>
+      <string original="Autocorrelation">Avtokorrelyasiya</string>
+      <string original="correlation">korrelyasiya</string>
+      <string original="Raw data">Verilənlər</string>
+      <string original="Gyroscope x">Giroskop x</string>
+      <string original="Gyroscope y">Giroskop y</string>
+      <string original="Gyroscope z">Giroskop z</string>
+    </translation>
+  </translations>
+  <data-containers>
+    <container size="500">gyr_time</container>
+    <container size="500">gyrX</container>
+    <container size="500">gyrY</container>
+    <container size="500">gyrZ</container>
+    <container size="500">anyGyr</container>
+    <container size="1">count</container>
+    <container size="500">autocorrelation_t</container>
+    <container size="500">autocorrelation</container>
+    <container>dt</container>
+    <container>t0</container>
+    <container>t1</container>
+    <container>t2</container>
+    <container size="500">search_t</container>
+    <container size="500">search_y</container>
+    <container>periodEstimate</container>
+    <container size="20" static="true">factors</container>
+    <container size="20">multiples</container>
+    <container>multipleFactor</container>
+    <container>multiplePeriod</container>
+    <container>periodHalf</container>
+    <container>fineSearchMin</container>
+    <container>fineSearchMax</container>
+    <container size="500">fineSearch</container>
+    <container size="500">fineSearch_t</container>
+    <container>fineSearchResult</container>
+    <container size="1">period</container>
+    <container size="1">frequency</container>
+    <container size="1">amplitudeSkewed</container>
+    <container size="1">amplitude</container>
+    <container size="1">avg</container>
+    <container size="0">periodhist</container>
+    <container size="0">frequencyhist</container>
+    <container size="0">amplitudehist</container>
+    <container size="1">maxamplitude</container>
+    <container size="0">relamplitude</container>
+    <container size="0">pi2f</container>
+    <container size="0">g</container>
+    <container clearGroup="Settings">length</container>
+    <container>lengthcalc</container>
+  </data-containers>
+  <input>
+    <sensor type="gyroscope" rate="50">
+      <output component="x">gyrX</output>
+      <output component="y">gyrY</output>
+      <output component="z">gyrZ</output>
+      <output component="t">gyr_time</output>
+    </sensor>
+  </input>
+  <views>
+    <view label="Results">
+      <value label="Period" size="2" unit="@second">
+        <input>period</input>
+      </value>
+      <value label="Frequency" size="2" unit="@hertz">
+        <input>frequency</input>
+      </value>
+    </view>
+    <view label="[[quantity_short_earth_acceleration]]">
+      <value label="Period" size="2" unit="@second">
+        <input>period</input>
+      </value>
+      <value label="Frequency" size="2" unit="@hertz">
+        <input>frequency</input>
+      </value>
+      <edit label="Length" unit="@centi_meter" factor="100" default="0.5" signed="false" min="0.05" max="10">
+        <output>length</output>
+      </edit>
+      <value label="[[quantity_short_earth_acceleration]]" size="2" unit="@meter_per_square_second">
+        <input>g</input>
+      </value>
+      <separator height="1"/>
+      <info label="Here, you can enter the length of your pendulum (pivot point to center of mass) and determine the earth's acceleration g."/>
+    </view>
+    <view label="Length">
+      <value label="Period" size="2" unit="@second">
+        <input>period</input>
+      </value>
+      <value label="Frequency" size="2" unit="@hertz">
+        <input>frequency</input>
+      </value>
+      <value label="Length" size="2" unit="@centi_meter" factor="100">
+        <input>lengthcalc</input>
+      </value>
+      <separator height="1"/>
+      <info label="Here, you can determine the length of your pendulum (pivot point to center of mass) assuming g = 9.81 m/s²."/>
+    </view>
+    <view label="Resonance">
+      <graph label="Resonance" labelX="Frequency" unitX="@hertz" labelY="Rel. amplitude" unitY="@arbitrary_unit" style="dots">
+        <input axis="x">frequencyhist</input>
+        <input axis="y">relamplitude</input>
+      </graph>
+      <separator height="1"/>
+      <info label="On this tab, the amplitude is plotted against the detected frequency. You can use this to measure the resonance of a driven oscillator. The amplitude is normalized to a range from 0 to 1."/>
+    </view>
+    <view label="Autocorrelation">
+      <graph label="Autocorrelation" labelX="Δt" unitX="@second" labelY="correlation" unitY="@arbitrary_unit">
+        <input axis="x">autocorrelation_t</input>
+        <input axis="y">autocorrelation</input>
+      </graph>
+      <value label="Period" unit="@second">
+        <input>period</input>
+      </value>
+      <value label="Frequency" unit="@hertz">
+        <input>frequency</input>
+      </value>
+    </view>
+    <view label="Raw data">
+      <grid maxWidth="1" maxWidthUnit="screen">
+        <graph label="Gyroscope x" labelX="[[quantity_short_time]]" unitX="@second" labelY="[[quantity_short_angular_velocity]]" unitY="@radian_per_second" unitYperX="rad/s²" partialUpdate="true">
+          <input axis="x">gyr_time</input>
+          <input axis="y">gyrX</input>
+        </graph>
+        <graph label="Gyroscope y" labelX="[[quantity_short_time]]" unitX="@second" labelY="[[quantity_short_angular_velocity]]" unitY="@radian_per_second" unitYperX="rad/s²" partialUpdate="true" color="ffff00">
+          <input axis="x">gyr_time</input>
+          <input axis="y">gyrY</input>
+        </graph>
+        <graph label="Gyroscope z" labelX="[[quantity_short_time]]" unitX="@second" labelY="[[quantity_short_angular_velocity]]" unitY="@radian_per_second" unitYperX="rad/s²" partialUpdate="true" color="ff6060">
+          <input axis="x">gyr_time</input>
+          <input axis="y">gyrZ</input>
+        </graph>
+      </grid>
+    </view>
+  </views>
+  <analysis>
+    <add>
+      <input clear="false">gyrX</input>
+      <input clear="false">gyrY</input>
+      <input clear="false">gyrZ</input>
+      <output>anyGyr</output>
+      <!-- Since we want to keep a sign, but also want to allow using any axis, we simply look at the sum of all axes. This gives bad results if the phone is mounted at an angle, but usually the user will perform the experiment along a single axis -->
+    </add>
+    <autocorrelation>
+      <input as="x" clear="false">gyr_time</input>
+      <input as="y" clear="false">anyGyr</input>
+      <input as="minX" type="value">0</input>
+      <input as="maxX" type="value">5</input>
+      <output as="x">autocorrelation_t</output>
+      <output as="y">autocorrelation</output>
+    </autocorrelation>
+    <threshold falling="true">
+      <input as="x" clear="false">autocorrelation_t</input>
+      <input as="y" clear="false">autocorrelation</input>
+      <output>t0</output>
+    </threshold>
+    <multiply>
+      <input clear="false">t0</input>
+      <input type="value">2</input>
+      <output>dt</output>
+    </multiply>
+    <add>
+      <input clear="false">t0</input>
+      <input clear="false">dt</input>
+      <output>t1</output>
+    </add>
+    <add>
+      <input clear="false">t1</input>
+      <input>dt</input>
+      <output>t2</output>
+    </add>
+    <rangefilter>
+      <input clear="false">autocorrelation_t</input>
+      <input as="min">t1</input>
+      <input as="max">t2</input>
+      <input clear="false">autocorrelation</input>
+      <output>search_t</output>
+      <output>search_y</output>
+    </rangefilter>
+    <max>
+      <input as="y">search_y</input>
+      <input as="x">search_t</input>
+      <output as="position" clear="false">periodEstimate</output>
+    </max>
+    <ramp>
+      <input as="start" type="value">1</input>
+      <input as="stop" type="value">20</input>
+      <output>factors</output>
+    </ramp>
+    <multiply>
+      <input clear="false">periodEstimate</input>
+      <input clear="false">factors</input>
+      <output>multiples</output>
+    </multiply>
+    <rangefilter>
+      <input as="in">multiples</input>
+      <input as="max" type="value">4.5</input>
+      <input as="in">factors</input>
+      <output>multiplePeriod</output>
+      <output>multipleFactor</output>
+    </rangefilter>
+    <divide>
+      <input clear="false">periodEstimate</input>
+      <input type="value">2</input>
+      <output>periodHalf</output>
+    </divide>
+    <subtract>
+      <input clear="false">multiplePeriod</input>
+      <input clear="false">periodHalf</input>
+      <output>fineSearchMin</output>
+    </subtract>
+    <add>
+      <input clear="false">multiplePeriod</input>
+      <input>periodHalf</input>
+      <output>fineSearchMax</output>
+    </add>
+    <rangefilter>
+      <input as="in" clear="false">autocorrelation_t</input>
+      <input as="min">fineSearchMin</input>
+      <input as="max">fineSearchMax</input>
+      <input as="in" clear="false">autocorrelation</input>
+      <output>fineSearch_t</output>
+      <output>fineSearch</output>
+    </rangefilter>
+    <max>
+      <input as="y">fineSearch</input>
+      <input as="x">fineSearch_t</input>
+      <output as="position">fineSearchResult</output>
+    </max>
+    <divide>
+      <input>fineSearchResult</input>
+      <input>multipleFactor</input>
+      <output>period</output>
+    </divide>
+    <divide>
+      <input type="value">1</input>
+      <input clear="false">period</input>
+      <output>frequency</output>
+    </divide>
+    <multiply>
+      <input type="value">6.283185307</input>
+      <input clear="false">frequency</input>
+      <output>pi2f</output>
+    </multiply>
+    <multiply>
+      <input clear="false">pi2f</input>
+      <input clear="false">pi2f</input>
+      <input clear="false">length</input>
+      <output>g</output>
+    </multiply>
+    <divide>
+      <input type="value">9.81</input>
+      <input clear="false">pi2f</input>
+      <input>pi2f</input>
+      <output>lengthcalc</output>
+    </divide>
+    <average>
+      <input clear="false">anyGyr</input>
+      <output as="average" clear="false">avg</output>
+      <output as="stddev">amplitudeSkewed</output>
+    </average>
+    <divide>
+      <input clear="false">amplitudeSkewed</input>
+      <input clear="false">frequency</input>
+      <output>amplitude</output>
+    </divide>
+    <count>
+      <input clear="false">anyGyr</input>
+      <output>count</output>
+    </count>
+    <!-- only append to history if we already have enough data -->
+    <if less="true">
+      <input clear="false">count</input>
+      <input type="value">250</input>
+      <input as="false" clear="false">amplitude</input>
+      <output clear="false">amplitudehist</output>
+    </if>
+    <if less="true">
+      <input clear="false">count</input>
+      <input type="value">250</input>
+      <input as="false" clear="false">frequency</input>
+      <output clear="false">frequencyhist</output>
+    </if>
+    <if less="true">
+      <input clear="false">count</input>
+      <input type="value">250</input>
+      <input as="false" clear="false">period</input>
+      <output clear="false">periodhist</output>
+    </if>
+    <max>
+      <input as="y" clear="false">amplitudehist</input>
+      <output as="max">maxamplitude</output>
+    </max>
+    <divide>
+      <input clear="false">amplitudehist</input>
+      <input>maxamplitude</input>
+      <output>relamplitude</output>
+    </divide>
+  </analysis>
+  <export>
+    <set name="Raw Data">
+      <data name="Time (s)">gyr_time</data>
+      <data name="Rotation x (rad/s)">gyrX</data>
+      <data name="Rotation y (rad/s)">gyrY</data>
+      <data name="Rotation z (rad/s)">gyrZ</data>
+    </set>
+    <set name="Autocorrelation">
+      <data name="Time shift (s)">autocorrelation_t</data>
+      <data name="Autocorrelation of sum">autocorrelation</data>
+    </set>
+    <set name="Resonance">
+      <data name="Frequency (Hz)">frequencyhist</data>
+      <data name="Rel. amplitude (a.u.)">relamplitude</data>
+    </set>
+  </export>
+</phyphox>
