@@ -329,7 +329,7 @@ internal class BenchProbe(private val ctx: PluginContext) {
         File("/proc/self/status").readLines().first { it.startsWith("VmRSS:") }.split(Regex("\\s+"))[1].toLong()
     }.getOrNull()
 
-    private fun List<Double>.median(): Double = if (isEmpty()) Double.NaN else this[size / 2]
+    private fun List<Double>.median(): Double = if (isEmpty()) Double.NaN else (this[(size - 1) / 2] + this[size / 2]) / 2
 
     companion object {
         const val ROUNDS = 4

@@ -252,7 +252,8 @@ a 90 s SIGKILL deadline:
 
 ## Spike 5: does the gap close without OpenMP?
 
-**Status: built, not run yet.** Run it on the Galaxy Z Fold5, so the numbers compare with spikes 3 and 4.
+**Status: run on a Pixel 6 Pro only.** The deciding run is still the Galaxy Z Fold5, where spikes 3 and 4 found
+the gap.
 
 `GGML_OPENMP` only affects ggml's CPU backend, so only the four `libggml-cpu-*` libraries are rebuilt
 with it off (`copyNoOmpCpu`; needs the llama.cpp submodule, NDK 27.0.12077973 and CMake 3.22.1). They ship
@@ -285,3 +286,24 @@ the in-process mode from its menu. It takes about 2 minutes.
 
 **What decides it:** if the pooled mode's median is within thermal noise of `in-process`, with low idle CPU and
 identical output, build the worker with `GGML_OPENMP=OFF` and a threadpool.
+
+### Trial run: Pixel 6 Pro (API 37, CoGo C-r-1224-1152), 4 rotated rounds
+
+| Mode | Gen tok/s, median (range) | Wall, median | CPU in the 1 s after generating |
+|---|---|---|---|
+| in-process | **26.9** (26.1–27.2) | 5.8 s | not measured |
+| worker | 26.4 (14.6–26.5) | 5.9 s | ~990 ms |
+| worker, OpenMP off, threadpool | 24.5 (24.0–27.0) | 6.3 s | ~70 ms |
+| worker, OpenMP off, no pool | 7.8 (6.5–9.5) | 17.6 s | ~0 ms |
+
+- All 16 runs gave identical text and used the intended library. No timeouts or exit hangs.
+- **Turning OpenMP off without a threadpool is about 3x slower.** Don't ship that combination.
+- **This phone does not show the Fold5's gap.** Three of four OpenMP worker runs were within about 2 % of
+  in-process. The fourth, the first timed run, dropped to 14.6 tok/s with 766,479 involuntary switches, the
+  libomp yielding from spike 4.
+- The pooled worker had no such outlier and the fewest switches (492-726), but its median is about 9 %
+  below in-process. With four runs per mode, treat that as indicative.
+- The ~990 ms after generating fits five libomp threads spinning for `KMP_BLOCKTIME=200` ms each, then sleeping,
+  rather than a continuous drain. The 1 s window can't tell the two apart.
+- The phone exposed no readable thermal zone, so there are no start temperatures.
+- Spikes 1 and 2 also pass on this device (spike 2 with a plain path only, not SAF).
