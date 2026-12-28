@@ -132,7 +132,9 @@ class AndroidLintPlugin :
     @Synchronized
     private fun installer(): LintInstaller =
         installer ?: LintInstaller(
-            repository = File(context.getAppFilesDir(), "home/maven/localMvnRepository"),
+            // Not from getAppFilesDir(): that is /data/user/0/..., and the IDE only lets plugins write
+            // to /data/data/.... Both are the same folder, but by a mount that canonicalPath can't see.
+            repository = service(IdeEnvironmentService::class.java).getAndroidHomeDirectory().resolveSibling("maven/localMvnRepository"),
             record = File(context.getPluginDataDir().apply { mkdirs() }, "added-libraries.txt"),
             tmp = service(IdeEnvironmentService::class.java).getTmpDirectory(),
             files = LintFile.parse(asset(INDEX).use { it.readBytes().decodeToString() }),
