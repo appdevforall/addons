@@ -81,6 +81,51 @@ class KeystoreGeneratorTest {
     }
 
     @Test
+    fun `non-ASCII keystore or key passwords are rejected before generation`() {
+        val base = KeystoreConfig(
+            keystoreName = "release.jks",
+            keystorePassword = "pässword123".toCharArray(),
+            keyAlias = "release",
+            keyPassword = "pässword123".toCharArray(),
+            certificateName = "CoGoTest",
+            organizationalUnit = "QA",
+            organization = "ADFA",
+            city = "Austin",
+            state = "TX",
+            country = "US"
+        )
+
+        val bothErrors = KeystoreGenerator.validateConfig(base)
+        assertTrue(
+            "Expected keystore ASCII error, got $bothErrors",
+            bothErrors.any { it.contains("Keystore password") && it.contains("ASCII") }
+        )
+        assertTrue(
+            "Expected key ASCII error, got $bothErrors",
+            bothErrors.any { it.contains("Key password") && it.contains("ASCII") }
+        )
+
+        val storeOnlyErrors = KeystoreGenerator.validateConfig(base.copy(keyPassword = "TestPass123".toCharArray()))
+        assertTrue(
+            "Expected keystore ASCII error, got $storeOnlyErrors",
+            storeOnlyErrors.any { it.contains("Keystore password") && it.contains("ASCII") }
+        )
+
+        val keyOnlyErrors = KeystoreGenerator.validateConfig(base.copy(keystorePassword = "TestPass123".toCharArray()))
+        assertTrue(
+            "Expected key ASCII error, got $keyOnlyErrors",
+            keyOnlyErrors.any { it.contains("Key password") && it.contains("ASCII") }
+        )
+
+        val result = KeystoreGenerator.generateKeystore(base, tempFolder.root)
+        assertTrue("Expected Error for non-ASCII passwords, got $result", result is KeystoreGenerationResult.Error)
+        assertFalse(
+            "Keystore file should not be created for non-ASCII passwords",
+            tempFolder.root.resolve("release.jks").exists()
+        )
+    }
+
+    @Test
     fun `validateConfig accepts jks keystore and p12 extensions`() {
         val base = KeystoreConfig(
             keystoreName = "release.p12",

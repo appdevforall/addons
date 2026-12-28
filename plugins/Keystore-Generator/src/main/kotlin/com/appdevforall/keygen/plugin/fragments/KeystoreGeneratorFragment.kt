@@ -229,6 +229,9 @@ class KeystoreGeneratorFragment : Fragment(), BuildStatusListener {
         if (keystorePassword.isEmpty()) {
             tilKeystorePassword.error = getString(R.string.error_required)
             valid = false
+        } else if (!KeystoreGenerator.isAsciiPassword(keystorePassword)) {
+            tilKeystorePassword.error = getString(R.string.error_password_ascii)
+            valid = false
         }
 
         if (keyAliasInput.text.toString().trim().isEmpty()) {
@@ -238,6 +241,9 @@ class KeystoreGeneratorFragment : Fragment(), BuildStatusListener {
 
         if (keyPassword.isEmpty()) {
             tilKeyPassword.error = getString(R.string.error_required)
+            valid = false
+        } else if (!KeystoreGenerator.isAsciiPassword(keyPassword)) {
+            tilKeyPassword.error = getString(R.string.error_password_ascii)
             valid = false
         } else if (keystorePassword.isNotEmpty() && keystorePassword != keyPassword) {
             tilKeyPassword.error = getString(R.string.error_password_mismatch)

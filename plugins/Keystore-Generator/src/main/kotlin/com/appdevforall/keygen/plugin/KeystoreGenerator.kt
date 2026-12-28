@@ -88,6 +88,10 @@ object KeystoreGenerator {
         Security.addProvider(BouncyCastleProvider())
     }
 
+    fun isAsciiPassword(password: CharArray): Boolean = password.all { it in '\u0020'..'\u007E' }
+
+    fun isAsciiPassword(password: CharSequence): Boolean = password.all { it in '\u0020'..'\u007E' }
+
     /**
      * Generates a new Android keystore with the specified configuration
      *
@@ -96,6 +100,11 @@ object KeystoreGenerator {
      * @return Result of the generation operation
      */
     fun generateKeystore(config: KeystoreConfig, outputDirectory: File): KeystoreGenerationResult {
+        if (!isAsciiPassword(config.keystorePassword) || !isAsciiPassword(config.keyPassword)) {
+            return KeystoreGenerationResult.Error(
+                "Keystore and key passwords must contain only ASCII characters"
+            )
+        }
         if (!config.keystorePassword.contentEquals(config.keyPassword)) {
             return KeystoreGenerationResult.Error(
                 "Key password must match keystore password for PKCS12 keystores"
@@ -210,6 +219,8 @@ object KeystoreGenerator {
             errors.add("Keystore password cannot be empty")
         } else if (config.keystorePassword.size < 6) {
             errors.add("Keystore password should be at least 6 characters")
+        } else if (!isAsciiPassword(config.keystorePassword)) {
+            errors.add("Keystore password must contain only ASCII characters")
         }
 
         if (config.keyAlias.isBlank()) {
@@ -220,6 +231,8 @@ object KeystoreGenerator {
             errors.add("Key password cannot be empty")
         } else if (config.keyPassword.size < 6) {
             errors.add("Key password should be at least 6 characters")
+        } else if (!isAsciiPassword(config.keyPassword)) {
+            errors.add("Key password must contain only ASCII characters")
         }
 
         if (
