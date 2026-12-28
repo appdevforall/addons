@@ -85,7 +85,7 @@ class LintInstaller(
 
     /**
      * Installs from [archive], the `lint-libraries.zip.xz` asset. Interrupting the thread stops it.
-     * After any failure, no file that this plugin added is left behind.
+     * After a failure it removes what it added; what it cannot remove, [recover] does later.
      *
      * @throws SecurityException if this version of the IDE does not let a plugin write to its
      *   offline Maven repository.
@@ -115,7 +115,8 @@ class LintInstaller(
             }
             writeRecord(finished = true, toAdd.map { it.path })
         } catch (e: Throwable) {
-            remove()
+            // The user needs the reason that the install failed, not a second one from undoing it.
+            runCatching { remove() }.onFailure(e::addSuppressed)
             throw e
         } finally {
             deleteTemporaryFiles()

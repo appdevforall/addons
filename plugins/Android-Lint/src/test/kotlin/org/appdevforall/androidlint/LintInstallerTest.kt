@@ -109,6 +109,16 @@ class LintInstallerTest {
     }
 
     @Test
+    fun `an install that failed says why, even if undoing it fails too`() {
+        service.failOn = "groovy-3.0.pom"
+        service.keeps = "groovy-3.0.jar"
+
+        val failure = assertThrows(IOException::class.java) { installer().install(archive()) { _, _ -> } }
+
+        assertEquals("could not write groovy-3.0.pom", failure.message)
+    }
+
+    @Test
     fun `an interrupted install leaves nothing behind`() {
         val before = tree()
 
