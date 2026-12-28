@@ -25,6 +25,7 @@ import org.appdevforall.codeonthego.plugins.services.KeymapContext
 import org.appdevforall.codeonthego.plugins.services.KeymapIssue
 import org.appdevforall.codeonthego.plugins.services.KeymapTarget
 import org.appdevforall.codeonthego.plugins.services.KeymapUserEntry
+import org.appdevforall.codeonthego.plugins.services.UserKeymap
 import org.appdevforall.keymapeditor.KeymapEditorHelp
 import org.appdevforall.keymapeditor.KeymapEditorPlugin
 import org.appdevforall.keymapeditor.R
@@ -47,6 +48,9 @@ class KeymapEditorFragment : Fragment() {
     private var targets: List<KeymapTarget> = emptyList()
     private var defaults: List<KeymapBinding> = emptyList()
     private var model: KeymapModel? = null
+
+    /** The user's file as [model] shows it, to detect edits made outside this screen. */
+    private var loadedKeymap: UserKeymap? = null
     private var query = ""
     private var saving = false
 
@@ -124,17 +128,18 @@ class KeymapEditorFragment : Fragment() {
                 .onSuccess { (targets, defaults, user) ->
                     this@KeymapEditorFragment.targets = targets
                     this@KeymapEditorFragment.defaults = defaults
-                    showUserKeymap(user.entries, user.problems)
-                }.onFailure { showNotice(text(R.string.ke_unavailable, it.message ?: it.javaClass.simpleName)) }
+                    showUserKeymap(user)
+                }.onFailure {
+                    listView()?.removeAllViews()
+                    showNotice(text(R.string.ke_unavailable, it.message ?: it.javaClass.simpleName))
+                }
         }
     }
 
-    private fun showUserKeymap(
-        entries: List<KeymapUserEntry>,
-        problems: List<KeymapIssue>,
-    ) {
-        model = KeymapModel(targets, defaults, entries)
-        val first = problems.firstOrNull()
+    private fun showUserKeymap(user: UserKeymap) {
+        loadedKeymap = user
+        model = KeymapModel(targets, defaults, user.entries)
+        val first = user.problems.firstOrNull()
         if (first != null) showNotice(text(R.string.ke_file_problems, first.message)) else hideNotice()
         render()
     }
@@ -226,33 +231,47 @@ class KeymapEditorFragment : Fragment() {
      * Saves [entries] as the user's keymap. On success, reloads and reports [done]; on failure,
      * reports the first problem. [onProblems], when given, receives the problems instead, so the
      * edit dialog can show them and stay open.
+     *
+     * Saves nothing when the file no longer matches what this screen loaded, since [entries] would
+     * overwrite that edit: shows the current file and calls [onStale] instead. The IDE offers no
+     * compare-and-write, so an edit landing between this check and the write is still lost.
      */
     fun save(
         entries: List<KeymapUserEntry>,
         onProblems: ((List<KeymapIssue>) -> Unit)? = null,
+        onStale: () -> Unit = {},
         done: () -> String,
     ) {
         val service = service ?: return
         if (saving) return
         saving = true
+        val expected = loadedKeymap
         viewLifecycleOwner.lifecycleScope.launch {
             val result =
-                withContext(Dispatchers.IO) {
-                    runCatching {
-                        val written = service.writeUserEntries(entries)
-                        written to if (written.saved) service.getUserKeymap() else null
-                    }
+                try {
+                    withContext(Dispatchers.IO) { runCatching { writeIfUnchanged(service, expected, entries) } }
+                } finally {
+                    // Also when the view is destroyed mid-save: this instance can be shown again.
+                    saving = false
                 }
-            saving = false
             result
-                .onSuccess { (written, reloaded) ->
-                    if (written.saved && reloaded != null) {
-                        showUserKeymap(reloaded.entries, reloaded.problems)
-                        toast(done())
-                    } else if (onProblems != null) {
-                        onProblems(written.problems)
-                    } else {
-                        toast(text(R.string.ke_save_failed, written.problems.firstOrNull()?.message.orEmpty()))
+                .onSuccess { outcome ->
+                    when (outcome) {
+                        is SaveOutcome.Saved -> {
+                            showUserKeymap(outcome.keymap)
+                            toast(done())
+                        }
+                        is SaveOutcome.Stale -> {
+                            showUserKeymap(outcome.keymap)
+                            onStale()
+                            toast(text(R.string.ke_file_changed))
+                        }
+                        is SaveOutcome.Rejected ->
+                            if (onProblems != null) {
+                                onProblems(outcome.problems)
+                            } else {
+                                toast(text(R.string.ke_save_failed, outcome.problems.firstOrNull()?.message.orEmpty()))
+                            }
                     }
                 }.onFailure { error ->
                     val message =
@@ -264,6 +283,34 @@ class KeymapEditorFragment : Fragment() {
                     }
                 }
         }
+    }
+
+    private fun writeIfUnchanged(
+        service: IdeKeymapService,
+        expected: UserKeymap?,
+        entries: List<KeymapUserEntry>,
+    ): SaveOutcome {
+        val current = service.getUserKeymap()
+        if (current != expected) return SaveOutcome.Stale(current)
+        val written = service.writeUserEntries(entries)
+        return if (written.saved) SaveOutcome.Saved(service.getUserKeymap()) else SaveOutcome.Rejected(written.problems)
+    }
+
+    private sealed interface SaveOutcome {
+        /** Written; [keymap] is the file as reloaded. */
+        data class Saved(
+            val keymap: UserKeymap,
+        ) : SaveOutcome
+
+        /** Not written, because the file now holds [keymap] rather than what the screen loaded. */
+        data class Stale(
+            val keymap: UserKeymap,
+        ) : SaveOutcome
+
+        /** Not saved, because of [problems]. */
+        data class Rejected(
+            val problems: List<KeymapIssue>,
+        ) : SaveOutcome
     }
 
     fun help(

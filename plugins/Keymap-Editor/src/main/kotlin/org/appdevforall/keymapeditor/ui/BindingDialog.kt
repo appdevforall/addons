@@ -21,10 +21,12 @@ import org.appdevforall.codeonthego.plugins.services.KeymapContext
 import org.appdevforall.codeonthego.plugins.services.KeymapParameter
 import org.appdevforall.keymapeditor.KeymapEditorHelp
 import org.appdevforall.keymapeditor.R
+import org.appdevforall.keymapeditor.model.ArgumentEdit
 import org.appdevforall.keymapeditor.model.KeyNotation
 import org.appdevforall.keymapeditor.model.KeymapModel
 import org.appdevforall.keymapeditor.model.ShownBinding
 import org.appdevforall.keymapeditor.model.TargetRow
+import org.appdevforall.keymapeditor.model.editArguments
 
 /**
  * Adds a binding to [row], or changes [shown]. Stays open until the IDE accepts the change, so a
@@ -201,11 +203,11 @@ internal class BindingDialog(
                         }
                     container.addView(field)
                     argumentReaders += parameter to {
-                        val text = field.text.toString().trim()
+                        val text = field.text.toString()
                         when {
-                            text.isEmpty() -> null
-                            number -> text.toLongOrNull() ?: NotANumber
-                            else -> text
+                            !number -> text
+                            text.isBlank() -> null
+                            else -> text.trim().toLongOrNull() ?: NotANumber
                         }
                     }
                 }
@@ -236,18 +238,15 @@ internal class BindingDialog(
         val key = KeyNotation.parse(keyField.text.toString()) ?: return showError(fragment.text(R.string.ke_error_key))
         val contexts = checkedContexts()
         if (contexts.isEmpty()) return showError(fragment.text(R.string.ke_error_context))
-        val arguments = mutableMapOf<String, Any?>()
-        for ((parameter, read) in argumentReaders) {
-            val value = read()
-            if (value === NotANumber) return showError(fragment.text(R.string.ke_error_number, parameter.name))
-            if (value == null || value == false) {
-                if (parameter.isRequired && parameter.type != KeymapParameter.Type.FLAG) {
-                    return showError(fragment.text(R.string.ke_error_argument, parameter.name))
-                }
-                continue
-            }
-            arguments[parameter.name] = value
+        val fields = argumentReaders.map { (parameter, read) -> parameter to read() }
+        fields.firstOrNull { (_, value) -> value === NotANumber }?.let { (parameter, _) ->
+            return showError(fragment.text(R.string.ke_error_number, parameter.name))
         }
+        val arguments =
+            when (val edit = editArguments(shown?.binding?.arguments.orEmpty(), fields)) {
+                is ArgumentEdit.Missing -> return showError(fragment.text(R.string.ke_error_argument, edit.parameter.name))
+                is ArgumentEdit.Ready -> edit.arguments
+            }
         val binding = KeymapBinding(key.canonical, row.id, arguments, contexts, textInputBox.isChecked)
         if (shown != null && binding == shown.binding) {
             dialog.dismiss()
@@ -261,6 +260,7 @@ internal class BindingDialog(
                 setSaving(false)
                 showError(fragment.text(R.string.ke_save_failed, problems.joinToString("\n") { it.message }))
             },
+            onStale = { dialog.dismiss() },
         ) {
             dialog.dismiss()
             fragment.text(R.string.ke_saved)

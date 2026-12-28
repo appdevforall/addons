@@ -49,6 +49,7 @@
     <string name="ke_error_number">%1$s must be a whole number.</string>
     <string name="ke_conflict">Also bound to %1$s on %2$s. Your shortcuts win over defaults; between two of the same kind, the more specific place wins.</string>
     <string name="ke_save_failed">Not saved: %1$s</string>
+    <string name="ke_file_changed">Not saved: keybindings.json changed outside this screen. The list now shows the current file; make your change again.</string>
     <string name="ke_saved">Saved. The shortcut works now.</string>
     <string name="ke_reset_done">Restored the default shortcuts for %1$s.</string>
     <string name="ke_removed">Removed %1$s.</string>
