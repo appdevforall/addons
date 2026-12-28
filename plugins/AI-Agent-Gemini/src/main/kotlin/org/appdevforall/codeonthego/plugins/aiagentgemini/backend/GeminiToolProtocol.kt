@@ -113,16 +113,59 @@ internal object GeminiToolProtocol {
             val declaration = JSONObject()
                 .put("name", tool.name)
                 .put("description", tool.description.orEmpty())
-            val parameters = tool.parametersSchema?.takeIf { it.isNotEmpty() }?.let { schemaJson(it) }
+            val schema = tool.parametersSchema?.takeIf { it.isNotEmpty() }
+            // A list of types (the SQLite debugger's `args`, "array or object") has no form in the
+            // `parameters` subset: schemaJson would drop the type, and the model then sends the
+            // value as a JSON string the server refuses. Such a tool goes as plain JSON Schema.
+            val key = if (schema != null && hasTypeList(schema)) "parametersJsonSchema" else "parameters"
+            val parameters = schema?.let { if (key == "parameters") schemaJson(it) else jsonSchemaJson(it) }
             // Only when it names arguments: Gemini rejects an OBJECT with no properties outright
             // ("should be non-empty for OBJECT type"), which fails the whole request, every tool
             // in it included. A tool that names none is declared the way a no-arg tool is.
             if (parameters != null && namesProperties(parameters)) {
-                declaration.put("parameters", parameters)
+                declaration.put(key, parameters)
             }
             declarations.put(declaration)
         }
         return declarations
+    }
+
+    /** Whether [schema], or any schema nested in it, gives `type` as a list. */
+    private fun hasTypeList(schema: Map<*, *>): Boolean =
+        schema["type"] is Collection<*> ||
+            (schema["items"] as? Map<*, *>)?.let(::hasTypeList) == true ||
+            (schema["properties"] as? Map<*, *>)?.values?.any { it is Map<*, *> && hasTypeList(it) } == true
+
+    /**
+     * [schema] as the JSON Schema `parametersJsonSchema` takes, which keeps a list of types.
+     *
+     * A free-form object is still declared as JSON text, as [declarable] does: Gemini sends `{}`
+     * for an object whose keys the schema neither names nor types with `additionalProperties`.
+     *
+     * @param schema the tool's JSON Schema, as [ToolDefinition] carries it
+     * @return the schema to declare
+     */
+    fun jsonSchemaJson(schema: Map<*, *>): JSONObject {
+        val json = JSONObject()
+        for ((name, value) in schema) {
+            json.put(
+                name.toString(),
+                when {
+                    name == "properties" && value is Map<*, *> ->
+                        JSONObject().apply {
+                            for ((property, sub) in value) {
+                                if (sub is Map<*, *>) put(property.toString(), jsonSchemaJson(sub))
+                            }
+                        }
+                    name == "items" && value is Map<*, *> -> jsonSchemaJson(value)
+                    else -> JSONObject.wrap(value)
+                },
+            )
+        }
+        val freeform = json.optString("type") == "object" && !namesProperties(json) && !json.has("additionalProperties")
+        if (!freeform) return json
+        val description = json.optString("description").trim()
+        return JSONObject().put("type", "string").put("description", (description + AS_JSON_TEXT).trim())
     }
 
     /** Whether [schema] declares at least one property, which an OBJECT must for Gemini. */
