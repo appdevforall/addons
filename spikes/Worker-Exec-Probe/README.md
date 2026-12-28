@@ -48,8 +48,8 @@ adb logcat -s CogoExecProbe
 Also try it by hand from CoGo's terminal, which runs in the same app domain:
 
 ```sh
-ls -l /data/data/com.itsaky.androidide/app_plugin_native_libs/org.appdevforall.spikes.execprobe/
-/data/data/com.itsaky.androidide/app_plugin_native_libs/org.appdevforall.spikes.execprobe/libcogo_exec_probe.so --identify
+ls -l /data/data/org.appdevforall.codeonthego/app_plugin_native_libs/org.appdevforall.spikes.execprobe/
+/data/data/org.appdevforall.codeonthego/app_plugin_native_libs/org.appdevforall.spikes.execprobe/libcogo_exec_probe.so --identify
 ```
 
 Run it on the newest device you have (API 34–36) and the oldest one CoGo supports.

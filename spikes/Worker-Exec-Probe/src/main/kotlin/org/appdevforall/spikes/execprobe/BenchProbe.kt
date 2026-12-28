@@ -5,7 +5,7 @@ import android.os.ParcelFileDescriptor
 import android.system.Os
 import android.system.OsConstants
 import android.util.Log
-import com.itsaky.androidide.plugins.PluginContext
+import org.appdevforall.codeonthego.plugins.PluginContext
 import dalvik.system.BaseDexClassLoader
 import java.io.BufferedInputStream
 import java.io.File
