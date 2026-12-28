@@ -52,6 +52,8 @@ internal class FakeFileService {
     val deleted = mutableListOf<File>()
     var failOn: String? = null
     var failOnText: String? = null
+    var keeps: String? = null
+    var onWrite: (File) -> Unit = { }
     var refuses: (File) -> Boolean = { false }
 
     // A proxy, so that the test does not have to name the methods that the installer never calls.
@@ -61,7 +63,7 @@ internal class FakeFileService {
             if (refuses(file)) throw SecurityException("no access to $file")
             when (method.name) {
                 "writeStream" -> write(file, args[1] as InputStream)
-                "delete" -> file.deleteRecursively().also { deleted += file }
+                "delete" -> if (file.name == keeps) false else file.deleteRecursively().also { deleted += file }
                 else -> throw UnsupportedOperationException(method.name)
             }
         } as IdeFileService
@@ -72,6 +74,7 @@ internal class FakeFileService {
     ): Long {
         file.parentFile!!.mkdirs()
         written += file
+        onWrite(file)
         val bytes = content.readBytes()
         val fails = file.name == failOn || failOnText?.let { bytes.decodeToString().startsWith(it) } == true
         file.writeBytes(if (fails) ByteArray(0) else bytes)

@@ -96,7 +96,7 @@ class AndroidLintPlugin :
         if (instance === this) instance = null
     }
 
-    /** Looks at the library folder again: an app update can empty it, and an install can be cut off. */
+    /** Looks at the library folder again: the IDE's setup can replace it, and an install or a removal can be cut off. */
     fun refresh() = run(LintStatus.Checking) { it.recover() }
 
     fun install() =

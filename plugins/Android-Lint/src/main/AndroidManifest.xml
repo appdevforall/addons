@@ -26,7 +26,7 @@
             android:value="App Dev For All" />
 
         <!-- The first release that lets a plugin write to the offline library folder (ADFA-7814).
-             On an older one, Install explains that Code on the Go must be updated. -->
+             Older ones include lint or need another version of it, and the screen says so. -->
         <meta-data
             android:name="plugin.min_ide_version"
             android:value="27.01" />

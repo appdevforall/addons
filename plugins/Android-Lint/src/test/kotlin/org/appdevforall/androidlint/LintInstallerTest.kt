@@ -83,7 +83,7 @@ class LintInstallerTest {
     }
 
     @Test
-    fun `lint can be installed again after an app update empties the repository`() {
+    fun `lint can be installed again after its files are gone from the repository`() {
         installer().install(archive()) { _, _ -> }
         File(repository, "org").deleteRecursively()
 
@@ -146,12 +146,49 @@ class LintInstallerTest {
     }
 
     @Test
-    fun `the next start keeps a finished install`() {
+    fun `the next start finishes a removal that failed halfway`() {
+        val before = tree()
         installer().install(archive()) { _, _ -> }
+        service.keeps = "groovy-3.0.jar"
+        assertThrows(IOException::class.java) { installer().remove() }
+        assertEquals(LintState.NOT_INSTALLED, installer().state())
+
+        service.keeps = null
+        installer().recover()
+
+        assertEquals(before, tree())
+    }
+
+    @Test
+    fun `lint can be removed when there is no room to write`() {
+        val before = tree()
+        installer().install(archive()) { _, _ -> }
+        service.failOn = ".android-lint-plugin.new"
+
+        installer().remove()
+
+        assertEquals(before, tree())
+    }
+
+    @Test
+    fun `a jar stays as long as its POM cannot be deleted`() {
+        installer().install(archive()) { _, _ -> }
+        service.keeps = "groovy-3.0.pom"
+
+        assertThrows(IOException::class.java) { installer().remove() }
+
+        assertTrue(file("org/groovy/groovy/3.0/groovy-3.0.jar").isFile)
+    }
+
+    @Test
+    fun `the next start keeps a finished install, without its temporary files`() {
+        installer().install(archive()) { _, _ -> }
+        File(tmp, "android-lint.zip").writeText("a zip")
 
         installer().recover()
 
         assertEquals(LintState.INSTALLED, installer().state())
+        assertEquals(emptyList<String>(), tmp.list()!!.toList())
     }
 
     @Test
@@ -175,10 +212,10 @@ class LintInstallerTest {
     }
 
     @Test
-    fun `files that an app update ships are the IDE's, even if this plugin added them before`() {
+    fun `files that the IDE's setup unpacks are the IDE's, even if this plugin added them before`() {
         val shipped = listOf("org/groovy/groovy/3.0/groovy-3.0.jar", "org/groovy/groovy/3.0/groovy-3.0.pom")
         installer().install(archive()) { _, _ -> }
-        updateApp(shipped)
+        setUpIdeAgain(shipped)
 
         installer().install(archive()) { _, _ -> }
         installer().remove()
@@ -187,9 +224,9 @@ class LintInstallerTest {
     }
 
     @Test
-    fun `lint that an app update ships is the IDE's, even if this plugin added it before`() {
+    fun `lint that the IDE's setup unpacks is the IDE's, even if this plugin added it before`() {
         installer().install(archive()) { _, _ -> }
-        updateApp(files.map { it.path })
+        setUpIdeAgain(files.map { it.path })
         val before = tree()
 
         assertEquals(LintState.INCLUDED, installer().state())
@@ -255,7 +292,7 @@ class LintInstallerTest {
     private fun ship(path: String) = file(path).apply { parentFile!!.mkdirs() }.writeText("shipped")
 
     /** The IDE deletes the whole repository, then unpacks the new one. */
-    private fun updateApp(shipped: List<String>) {
+    private fun setUpIdeAgain(shipped: List<String>) {
         repository.deleteRecursively()
         (shipped + "com/android/tools/lint/lint-model/1.0/lint-model-1.0.jar").forEach(::ship)
     }

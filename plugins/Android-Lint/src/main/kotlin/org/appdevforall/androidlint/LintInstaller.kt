@@ -47,8 +47,9 @@ class NotEnoughSpaceException(
  * Adds lint's libraries to the IDE's offline Maven repository, and removes them.
  *
  * A record lists the files this plugin added, so that [remove] never deletes one that the IDE came
- * with. Its first line says whether that install finished. It is in the repository itself: an app
- * update that replaces the repository then also deletes the record, which would no longer be true.
+ * with. Its first line says whether lint is complete, so that [recover] can finish a removal or undo
+ * an install that was cut off. It is in the repository itself: if the IDE's setup replaces the
+ * repository, that also deletes the record, which would no longer be true.
  */
 class LintInstaller(
     private val repository: File,
@@ -103,7 +104,7 @@ class LintInstaller(
         val alreadyAdded = readRecord().second
         val toAdd = jarsFirst.filter { it.path in alreadyAdded || !File(repository, it.path).exists() }
         try {
-            writeRecord(finished = false, toAdd)
+            writeRecord(finished = false, toAdd.map { it.path })
             archiveService.extract(archive, ArchiveFormat.XZ, zip).let { if (it is ExtractResult.Failure) throw it.error }
             ZipFile(zip).use { libraries ->
                 toAdd.forEachIndexed { index, file ->
@@ -112,7 +113,7 @@ class LintInstaller(
                     add(libraries, file)
                 }
             }
-            writeRecord(finished = true, toAdd)
+            writeRecord(finished = true, toAdd.map { it.path })
         } catch (e: Throwable) {
             remove()
             throw e
@@ -121,10 +122,10 @@ class LintInstaller(
         }
     }
 
-    /** Undoes an install that the app did not live to finish. Leaves a finished one alone. */
+    /** Undoes an install, or finishes a removal, that was cut off or failed. Leaves complete lint alone. */
     @Synchronized
     fun recover() {
-        if (!readRecord().first) remove()
+        if (readRecord().first) deleteTemporaryFiles() else remove()
     }
 
     /** Removes the files that this plugin added. Does nothing if there are none. */
@@ -132,9 +133,14 @@ class LintInstaller(
     fun remove() {
         deleteTemporaryFiles()
         if (!record.exists()) return
-        val added = readRecord().second
-        val left = added.sortedBy { !it.endsWith(".pom") }.filterNot { fileService.delete(File(repository, it)) }
-        if (left.isNotEmpty()) throw IOException("could not delete ${left.first()}")
+        val (finished, added) = readRecord()
+        // For recover(). Not worth failing for: on a full phone, only the removal can make room.
+        if (finished) runCatching { writeRecord(finished = false, added) }
+        val (poms, others) = added.partition { it.endsWith(".pom") }
+        for (paths in listOf(poms, others)) {
+            val left = paths.filterNot { fileService.delete(File(repository, it)) }
+            if (left.isNotEmpty()) throw IOException("could not delete ${left.first()}")
+        }
         // Leaves no empty folders, but none that holds anything else is deleted.
         added.mapNotNull { File(repository, it).parentFile }.distinct().forEach { version ->
             generateSequence(version) { it.parentFile }
@@ -188,9 +194,9 @@ class LintInstaller(
 
     private fun writeRecord(
         finished: Boolean,
-        added: List<LintFile>,
+        added: Collection<String>,
     ) {
-        val text = (listOf(if (finished) FINISHED else "installing") + added.map { it.path }).joinToString("\n")
+        val text = (listOf(if (finished) FINISHED else "unfinished") + added).joinToString("\n")
         // Renamed into place: a write that fails halfway must not lose the list of files to remove.
         val new = File(repository, "$RECORD.new")
         try {

@@ -12,6 +12,7 @@ import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
 import org.appdevforall.codeonthego.plugins.services.IdeFileService
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -22,6 +23,8 @@ import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** The plugin as the IDE runs it, on a phone where the app's folder has two paths. */
 class AndroidLintPluginTest {
@@ -111,6 +114,27 @@ class AndroidLintPluginTest {
 
         plugin.deactivate()
 
+        assertEquals(listOf("com"), repository.list()!!.toList())
+        assertEquals(listOf("lint-model"), File(repository, "com/android/tools/lint").list()!!.toList())
+    }
+
+    @Test
+    fun `turning the plugin off during an install undoes the install`() {
+        ready()
+        val writing = CountDownLatch(1)
+        fileService.onWrite = {
+            if (it.name == "lint-gradle-1.0.jar") {
+                writing.countDown()
+                // Until deactivate() interrupts it, as a slow write on a phone.
+                runCatching { Thread.sleep(10_000) }.onFailure { Thread.currentThread().interrupt() }
+            }
+        }
+        plugin.install()
+        assertTrue(writing.await(10, TimeUnit.SECONDS))
+
+        plugin.deactivate()
+
+        assertFalse("the install went on", fileService.written.any { it.extension == "pom" })
         assertEquals(listOf("com"), repository.list()!!.toList())
         assertEquals(listOf("lint-model"), File(repository, "com/android/tools/lint").list()!!.toList())
     }
