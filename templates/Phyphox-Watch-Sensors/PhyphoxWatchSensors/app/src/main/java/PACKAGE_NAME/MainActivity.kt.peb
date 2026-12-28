@@ -42,8 +42,8 @@ import kotlin.math.sqrt
  * Serves the watch's sensors over Bluetooth LE while this screen is open:
  *  - heart rate as the standard Heart Rate Service (0x180D), readable by any heart rate client;
  *  - acceleration as a custom service, one sample per notification: four float32 little-endian
- *    values, t (seconds since the client subscribed, from the sensor's own clock), then x, y, z
- *    in m/s^2, gravity included.
+ *    values, t (seconds since Start was tapped, from the sensor's own clock), then x, y, z in
+ *    m/s^2, gravity included. A client that reconnects sees t carry on, not restart.
  */
 @SuppressLint("MissingPermission") // start() checks every permission before any Bluetooth call
 class MainActivity : Activity(), SensorEventListener {
@@ -71,7 +71,8 @@ class MainActivity : Activity(), SensorEventListener {
 	private val inFlight = HashSet<BluetoothDevice>()
 	private val waiting = HashMap<BluetoothDevice, LinkedHashMap<UUID, ByteArray>>()
 
-	// Sensor timestamp that accelerometer t counts from; -1 takes the next event's.
+	// Sensor timestamp that accelerometer t counts from; -1 takes the next event's. Set once per
+	// start(), so a client that drops out and resubscribes keeps its time axis.
 	private var accelOrigin = -1L
 	private var lastAccelText = 0L
 
@@ -200,6 +201,7 @@ class MainActivity : Activity(), SensorEventListener {
 			statusView.text = getString(R.string.service_failed, BluetoothGatt.GATT_FAILURE)
 			return
 		}
+		accelOrigin = -1
 		heartRate?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
 		accelerometer?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
 
@@ -211,6 +213,8 @@ class MainActivity : Activity(), SensorEventListener {
 	private fun startAdvertising() {
 		// Flags, a 16-bit and a 128-bit UUID fill 25 of the 31 bytes, so the device name goes in
 		// the scan response.
+		val callback = SessionAdvertiseCallback()
+		advertiseCallback = callback
 		advertiser?.startAdvertising(
 			AdvertiseSettings.Builder()
 				.setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
@@ -221,7 +225,7 @@ class MainActivity : Activity(), SensorEventListener {
 				.addServiceUuid(ParcelUuid(ACCEL_SERVICE))
 				.build(),
 			AdvertiseData.Builder().setIncludeDeviceName(true).build(),
-			advertiseCallback,
+			callback,
 		)
 	}
 
@@ -233,9 +237,10 @@ class MainActivity : Activity(), SensorEventListener {
 		running = false
 		getSystemService(SensorManager::class.java).unregisterListener(this)
 		if (missingPermissions().isEmpty()) {
-			advertiser?.stopAdvertising(advertiseCallback)
+			advertiseCallback?.let { advertiser?.stopAdvertising(it) }
 			server?.close()
 		}
+		advertiseCallback = null
 		gattCallback = null
 		server = null
 		advertiser = null
@@ -292,10 +297,8 @@ class MainActivity : Activity(), SensorEventListener {
 			lastAccelText = now
 			accelView.text = getString(R.string.accel, sqrt(x * x + y * y + z * z))
 		}
-		val t = synchronized(lock) {
-			if (accelOrigin < 0) accelOrigin = event.timestamp
-			(event.timestamp - accelOrigin) / 1e9f
-		}
+		if (accelOrigin < 0) accelOrigin = event.timestamp
+		val t = (event.timestamp - accelOrigin) / 1e9f
 		val sample = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN)
 			.putFloat(t).putFloat(x).putFloat(y).putFloat(z)
 			.array()
@@ -331,9 +334,12 @@ class MainActivity : Activity(), SensorEventListener {
 
 	override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
 
-	private val advertiseCallback = object : AdvertiseCallback() {
-		override fun onStartFailure(errorCode: Int) {
-			setState(getString(R.string.advertise_failed, errorCode))
+	private var advertiseCallback: SessionAdvertiseCallback? = null
+
+	/** One per advertising attempt, so a late failure cannot stop a newer session. */
+	private inner class SessionAdvertiseCallback : AdvertiseCallback() {
+		override fun onStartFailure(errorCode: Int) = runOnUiThread {
+			if (advertiseCallback === this) stop(getString(R.string.advertise_failed, errorCode))
 		}
 	}
 
@@ -392,16 +398,19 @@ class MainActivity : Activity(), SensorEventListener {
 			offset: Int,
 			value: ByteArray,
 		) {
-			val ok = descriptor.uuid == CLIENT_CONFIG
-			if (ok) {
+			// The value is two bytes, so no client needs a prepared or partial write. Refusing them
+			// leaves nothing staged for onExecuteWrite.
+			val status = when {
+				descriptor.uuid != CLIENT_CONFIG -> BluetoothGatt.GATT_FAILURE
+				preparedWrite -> BluetoothGatt.GATT_REQUEST_NOT_SUPPORTED
+				offset != 0 -> BluetoothGatt.GATT_INVALID_OFFSET
+				else -> BluetoothGatt.GATT_SUCCESS
+			}
+			if (status == BluetoothGatt.GATT_SUCCESS) {
 				val uuid = descriptor.characteristic.uuid
 				synchronized(lock) {
 					val subscribed = subscriptions.getOrPut(device) { HashSet() }
 					if (value.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)) {
-						// t starts at 0 for the first accelerometer subscriber.
-						if (uuid == ACCEL_SAMPLE && subscriptions.values.none { ACCEL_SAMPLE in it }) {
-							accelOrigin = -1
-						}
 						subscribed += uuid
 					} else {
 						subscribed -= uuid
@@ -410,10 +419,11 @@ class MainActivity : Activity(), SensorEventListener {
 				}
 				setState(state)
 			}
-			if (responseNeeded) {
-				val status = if (ok) BluetoothGatt.GATT_SUCCESS else BluetoothGatt.GATT_FAILURE
-				server?.sendResponse(device, requestId, status, 0, null)
-			}
+			if (responseNeeded) server?.sendResponse(device, requestId, status, 0, null)
+		}
+
+		override fun onExecuteWrite(device: BluetoothDevice, requestId: Int, execute: Boolean) {
+			server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
 		}
 
 		override fun onDescriptorReadRequest(

@@ -6,7 +6,7 @@ Records acceleration (gravity included) from a Galaxy Watch running the watch ap
 
 On the watch, open that app and tap Start. Then press start here and pick the watch from the list of Bluetooth devices. Keep its screen open while recording.
 
-Times come from the watch's sensor clock and count from when phyphox connected, so they stay exact even when Bluetooth drops a sample.
+Times come from the watch's sensor clock and count from when you tapped Start on the watch, so a recording usually begins above 0. They stay exact even when Bluetooth drops a sample or reconnects.
     </description>
 
     <data-containers>
