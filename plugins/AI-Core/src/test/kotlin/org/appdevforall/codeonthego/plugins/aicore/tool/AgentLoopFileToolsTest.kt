@@ -80,7 +80,7 @@ class AgentLoopFileToolsTest {
         var turn = 0
         val notices = mutableListOf<String>()
         val loop = AgentLoop(
-            formatToolResults = { _, results -> results.joinToString("\n") { "${it.success}: ${it.message}" } },
+            formatToolResults = { _, results -> listOf(results.joinToString("\n") { "${it.success}: ${it.message}" }) },
             extractToolCalls = { text -> script[text.toInt()] },
             diagnoseUnparsedReply = { null },
             terminalTool = "respond",

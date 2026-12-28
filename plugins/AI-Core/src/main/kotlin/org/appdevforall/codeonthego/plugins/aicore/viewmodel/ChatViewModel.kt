@@ -229,6 +229,8 @@ class ChatViewModel(
         terminalTool = RESPOND_TOOL,
         unfinishedTurn = toolResultsPrompt::unfinished,
         repeatedAfterSuccessTurn = toolResultsPrompt::repeatedAfterSuccess,
+        bareCallTurn = toolResultsPrompt::bareCall,
+        notRunResult = toolResultsPrompt::notRun,
         requiredToolTurn = toolResultsPrompt::requiredTool,
         unappliedWriteTurn = toolResultsPrompt::unappliedWrite,
     )
@@ -356,13 +358,22 @@ class ChatViewModel(
     private val runToolLog = mutableListOf<String>()
 
     /**
+     * Each executed call with its output, for [reviewAnswer]'s evidence. Unlike [runToolLog], which the exported chat
+     * keeps, every tool's output is here: the review removes what the evidence does not hold (ADFA-7340). Main thread
+     * only.
+     */
+    private val runEvidence = mutableListOf<AnswerReview.Evidence>()
+
+    /**
      * A reply of this run that holds code, for [reviewAnswer] to check once the run is done.
      *
      * @property messageId the bubble it was shown in.
      * @property displayText the bubble's text.
-     * @property historyText what the model wrote, as the transcript keeps it.
+     * @property historyText the turn the transcript keeps for it: what the model wrote, then the answer of a native
+     *   respond when the run ended on one; see [AgentLoop.Result.answerTurn].
+     * @property historyIndex where that turn was appended to the transcript.
      */
-    private data class CodeReply(val messageId: String, val displayText: String, val historyText: String)
+    private data class CodeReply(val messageId: String, val displayText: String, val historyText: String, val historyIndex: Int)
 
     /**
      * This run's reply to review ([AnswerReview.candidateAfter]): its last reviewed reply holding
@@ -371,6 +382,10 @@ class ChatViewModel(
      */
     @Volatile
     private var runCodeReply: CodeReply? = null
+
+    /** The bubble of this run's latest model turn, which [AgentLoop.Result.answerTurn] belongs to. */
+    @Volatile
+    private var runReplyMessageId: String? = null
 
     /** Whether this run changed the project; its answer then reports that, and is not reviewed. */
     @Volatile
@@ -935,7 +950,13 @@ class ChatViewModel(
 
         withContext(Dispatchers.Main) {
             results.forEachIndexed { index, result ->
-                toolCalls.getOrNull(index)?.let { runToolLog += AgentActivity.logEntry(it, result) }
+                toolCalls.getOrNull(index)?.let {
+                    runToolLog += AgentActivity.logEntry(it, result)
+                    runEvidence += AnswerReview.Evidence(
+                        AgentActivity.evidenceEntry(it, result),
+                        AgentActivity.keepsFullOutput(it, result),
+                    )
+                }
             }
             activityMessageId?.let { id ->
                 _messages.value.firstOrNull { it.id == id }?.let { putActivity(it.text, it.status) }
@@ -1116,7 +1137,9 @@ class ChatViewModel(
         activityMessageId = null
         runToolNames.clear()
         runToolLog.clear()
+        runEvidence.clear()
         runCodeReply = null
+        runReplyMessageId = null
         runChangedProject = false
         // Created here, on Main, so the retry point below names the prompt it belongs to.
         val userChatMessage = ChatMessage(
@@ -1268,6 +1291,7 @@ class ChatViewModel(
                     )
                     rollBack = false
                     if (loopResult.completed && generationEpoch.get() == epoch) {
+                        loopResult.answerTurn?.let { keepAnswerTurn(it) }
                         runCodeReply?.let { draft -> reviewAnswer(llmService, userMessage, draft, history, epoch) }
                     }
                     AgentTrace.endRun(loopResult.reason.name, loopResult.turns)
@@ -1400,6 +1424,25 @@ class ChatViewModel(
     }
 
     /**
+     * Saves the answer turn the loop stored as the last reply's bubble's history text, and as the code reply's, so a
+     * restored chat and the answer review see the turn the live history holds. Taken from the loop, not worked out
+     * again here: the loop alone knows whether it kept the answer.
+     *
+     * @param answerTurn the run's [AgentLoop.Result.answerTurn].
+     */
+    private suspend fun keepAnswerTurn(answerTurn: String) {
+        val id = runReplyMessageId ?: return
+        runCodeReply = runCodeReply?.let { if (it.messageId == id) it.copy(historyText = answerTurn) else it }
+        withContext(Dispatchers.Main) {
+            // A silent turn's bubble was removed; its turn then has no bubble to restore from.
+            val shown = _messages.value.firstOrNull { it.id == id } ?: return@withContext
+            val updated = shown.copy(historyText = answerTurn.takeIf { it != shown.text })
+            _messages.value = _messages.value.map { if (it.id == id) updated else it }
+            syncMessageToSession(updated)
+        }
+    }
+
+    /**
      * Checks [draft] in a second request and, when that returns a corrected answer, shows it in
      * the draft's bubble and keeps it in [history] in the draft's place. Every other outcome — a
      * failure, a timeout, a reply cut off before its end marker — leaves the draft as it was.
@@ -1422,7 +1465,7 @@ class ChatViewModel(
     ) {
         if (runChangedProject || currentBackendId == AiBackend.LOCAL_ID) return
         withContext(Dispatchers.Main) { setState(AgentState.Processing(str(R.string.msg_reviewing))) }
-        val evidence = withContext(Dispatchers.Main) { runToolLog.joinToString("\n\n") }
+        val evidence = withContext(Dispatchers.Main) { runEvidence.toList() }
         val started = System.currentTimeMillis()
         val response = try {
             val prompts = sharedPromptConfig.config()
@@ -1452,11 +1495,14 @@ class ChatViewModel(
         AgentTrace.stage("REVIEW", "changed=${corrected != null} ms=$ms chars=${corrected?.length ?: 0}")
         if (corrected == null || generationEpoch.get() != epoch) return
         // The draft's turn, so a follow-up question builds on the answer the user was shown.
-        val turn = history.indexOfLast {
-            it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT && it.content == draft.historyText
-        }
+        val turn = AnswerReview.draftTurnIndex(
+            history.map { if (it.role == LlmInferenceService.ChatMessage.Role.ASSISTANT) it.content else null },
+            draft.historyText,
+            draft.historyIndex,
+        )
         if (turn >= 0) {
-            history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, corrected)
+            val content = AnswerReview.correctedTurn(history[turn].content, draft.historyText, corrected)!!
+            history[turn] = LlmInferenceService.ChatMessage(LlmInferenceService.ChatMessage.Role.ASSISTANT, content)
         }
         withContext(Dispatchers.Main) {
             val shown = _messages.value.firstOrNull { it.id == draft.messageId } ?: return@withContext
@@ -1812,13 +1858,15 @@ class ChatViewModel(
                     val written = response.text.orEmpty()
                     val calls = synchronized(nativeCalls) { nativeCalls.toList() }
                     val text = withNativeCalls(written, calls)
-                    // The transcript keeps what the model wrote, never the envelopes below.
-                    val reply = AgentLoop.ModelReply(text = text, historyText = written)
+                    // The transcript keeps what the model wrote, never the envelopes below; the calls
+                    // themselves go along so each result can carry its call's id back.
+                    val reply = AgentLoop.ModelReply(text = text, historyText = written, nativeCalls = calls)
                     if (isStale()) {
                         // Already cancelled; the awaiting loop was unblocked by job cancel.
                         deferred.complete(reply)
                         return
                     }
+                    runReplyMessageId = agentMessageId
                     val durationMs = System.currentTimeMillis() - startTime
                     // Not from onModelTurn, which fires later and would order the trace wrongly.
                     AgentTrace.stage(
@@ -1863,7 +1911,7 @@ class ChatViewModel(
                         AgentReplyRenderer.showsAnswer(displayText, str(R.string.agent_no_response))
                     runCodeReply = AnswerReview.candidateAfter(
                         runCodeReply,
-                        CodeReply(agentMessageId, displayText, reply.historyText),
+                        CodeReply(agentMessageId, displayText, reply.historyText, turns.size),
                         displayText,
                         AgentReplyRenderer.addsFailureNote(toolCalls, RESPOND_TOOL, lastToolFailed),
                     )
@@ -1917,10 +1965,13 @@ class ChatViewModel(
         try {
             // Every backend takes the structured form: the last turn as the prompt, the rest as
             // history. A backend that reports no native calls simply never calls onToolCall, and
-            // its calls arrive in the reply text as TOOL_CALL_SYNTAX instead.
+            // its calls arrive in the reply text as TOOL_CALL_SYNTAX instead. Tool results stay in
+            // the history with an empty prompt: a prompt is a user turn, and would lose the call id
+            // the backend pairs a result with.
+            val endsOnResults = turns.lastOrNull()?.role == LlmInferenceService.ChatMessage.Role.TOOL
             llmService.generateStreamingWithTools(
-                turns.lastOrNull()?.content.orEmpty(),
-                turns.dropLast(1),
+                if (endsOnResults) "" else turns.lastOrNull()?.content.orEmpty(),
+                if (endsOnResults) turns else turns.dropLast(1),
                 config,
                 toolDefinitions,
                 object : LlmInferenceService.ToolStreamCallback {
@@ -2034,6 +2085,7 @@ class ChatViewModel(
         activityMessageId = null
         runToolNames.clear()
         runToolLog.clear()
+        runEvidence.clear()
     }
 
     /**
@@ -2469,8 +2521,9 @@ class ChatViewModel(
                 // Only a finished agent turn carries a duration: null is a bubble process death
                 // cut mid sentence, zero the marker Stop leaves; neither was finished saying.
                 (it.sender == Sender.USER || (it.durationMs ?: 0L) > 0L) &&
-                // Blank means the model wrote nothing, which AgentLoop skips live too, so the
-                // bubble must not stand in for it: that bubble is "the action failed".
+                // Blank means the model wrote nothing, only a native call: this rebuild keeps no
+                // tool turns, so there is no call text to show, and the bubble must not stand in
+                // for it: that bubble is "the action failed".
                 (it.historyText ?: it.text).isNotBlank()
         }
         // Newest-first, so both budgets are spent on the turns nearest the next message.

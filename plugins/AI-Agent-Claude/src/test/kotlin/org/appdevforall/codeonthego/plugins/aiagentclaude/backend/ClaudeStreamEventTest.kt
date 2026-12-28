@@ -28,7 +28,7 @@ class ClaudeStreamEventTest {
     @Test
     fun givenATextDelta_whenParsed_thenItIsReplyText() {
         assertEquals(
-            ClaudeStreamEvent.Text("Hello"),
+            ClaudeStreamEvent.Text("Hello", 0),
             parse("""{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Hello"}}""")
         )
     }
@@ -50,19 +50,27 @@ class ClaudeStreamEventTest {
     }
 
     @Test
-    fun givenAThinkingBlock_whenParsed_thenItIsCountedButNotShown() {
+    fun givenAThinkingBlock_whenParsed_thenItsTextAndSignatureAreKeptForTheBlock() {
         assertEquals(
             ClaudeStreamEvent.BlockOpened(0, "thinking"),
             parse("""{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}""")
         )
-        // Thinking text and its signature never reach the transcript.
+        // Never shown, but a call's turn is sent back with its thinking, signed as received.
         assertEquals(
-            ClaudeStreamEvent.Ignored,
+            ClaudeStreamEvent.ThinkingDelta(0, "hmm"),
             parse("""{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hmm"}}""")
         )
         assertEquals(
-            ClaudeStreamEvent.Ignored,
+            ClaudeStreamEvent.SignatureDelta(0, "abc"),
             parse("""{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"abc"}}""")
+        )
+    }
+
+    @Test
+    fun givenARedactedThinkingBlock_whenParsed_thenItsDataIsKept() {
+        assertEquals(
+            ClaudeStreamEvent.BlockOpened(2, "redacted_thinking", data = "EmwKAhgB"),
+            parse("""{"type":"content_block_start","index":2,"content_block":{"type":"redacted_thinking","data":"EmwKAhgB"}}""")
         )
     }
 

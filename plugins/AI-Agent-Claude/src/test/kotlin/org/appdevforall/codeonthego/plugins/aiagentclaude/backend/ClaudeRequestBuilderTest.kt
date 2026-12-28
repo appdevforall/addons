@@ -66,6 +66,163 @@ class ClaudeRequestBuilderTest {
         assertEquals("app/ build.gradle.kts\n\nThanks", contents(conversation.messages).last())
     }
 
+    private val savedCall = JSONArray(
+        """[{"type":"thinking","thinking":"Need the listing.","signature":"EqQB+sig/=="},""" +
+            """{"type":"redacted_thinking","data":"EmwKAhgB"},""" +
+            """{"type":"text","text":"Listing."},""" +
+            """{"type":"tool_use","id":"toolu_1","name":"list_files","input":{"path":"app"}},""" +
+            """{"type":"tool_use","id":"toolu_2","name":"respond","input":{"message":"hi"}}]"""
+    )
+
+    private val ledger = CallLedger().apply { record(savedCall) }
+
+    private val paired = listOf(
+        ChatMessage(Role.USER, "List files"),
+        ChatMessage(Role.ASSISTANT, "Listing.\n\nCalling list_files with path=app."),
+        ChatMessage.toolResult("toolu_1", "list_files", "app/ build.gradle.kts"),
+        ChatMessage.toolResult("toolu_2", "respond", "Not run."),
+    )
+
+    @Test
+    fun givenResultsTheLedgerHolds_whenMapped_thenTheSavedMessageAndToolResultsAreSentExactly() {
+        val conversation = ClaudeRequestBuilder.conversation(paired, "", null, ledger::content)
+
+        assertEquals(1, conversation.nativeHits)
+        assertJson(
+            """[{"role":"user","content":"List files"},""" +
+                """{"role":"assistant","content":[""" +
+                """{"type":"thinking","thinking":"Need the listing.","signature":"EqQB+sig/=="},""" +
+                """{"type":"redacted_thinking","data":"EmwKAhgB"},""" +
+                """{"type":"text","text":"Listing."},""" +
+                """{"type":"tool_use","id":"toolu_1","name":"list_files","input":{"path":"app"}},""" +
+                """{"type":"tool_use","id":"toolu_2","name":"respond","input":{"message":"hi"}}]},""" +
+                """{"role":"user","content":[""" +
+                """{"type":"tool_result","tool_use_id":"toolu_1","content":"app/ build.gradle.kts"},""" +
+                """{"type":"tool_result","tool_use_id":"toolu_2","content":"Not run."}]}]""",
+            conversation.messages,
+        )
+        assertEquals(
+            "user:text assistant:thinking,redacted_thinking,text,tool_use,tool_use user:tool_result,tool_result",
+            ClaudeRequestBuilder.shape(conversation.messages),
+        )
+    }
+
+    @Test
+    fun givenUserTextAfterPairedResults_whenMapped_thenItFollowsTheResultsInTheSameTurn() {
+        val conversation = ClaudeRequestBuilder.conversation(paired, "Thanks", null, ledger::content)
+
+        val last = conversation.messages.getJSONObject(2).getJSONArray("content")
+        assertEquals(listOf("tool_result", "tool_result", "text"), (0 until last.length()).map { last.getJSONObject(it).getString("type") })
+        assertEquals("Thanks", last.getJSONObject(2).getString("text"))
+    }
+
+    @Test
+    fun givenAPairedTurnBeforeALaterUserTurn_whenMapped_thenItsThinkingIsLeftOut() {
+        val history = paired + ChatMessage(Role.ASSISTANT, "Here they are.")
+        val conversation = ClaudeRequestBuilder.conversation(history, "Next question", null, ledger::content)
+
+        val assistant = conversation.messages.getJSONObject(1).getJSONArray("content")
+        assertEquals(listOf("text", "tool_use", "tool_use"), (0 until assistant.length()).map { assistant.getJSONObject(it).getString("type") })
+    }
+
+    @Test
+    fun givenAPreviousRunEndedOnResults_whenANewPromptFollows_thenOnlyTheCurrentRunsThinkingIsSent() {
+        // A run that stops on MAX_ITERATIONS or a network error leaves its results last, and the
+        // next prompt merges into that tool_result turn. The new run's system prompt carries a new
+        // time, so the old run's thinking would fail the prefix check: a 400.
+        val nextCall = JSONArray(
+            """[{"type":"thinking","thinking":"Now the build.","signature":"Ex9+sig/=="},""" +
+                """{"type":"tool_use","id":"toolu_3","name":"run_build","input":{}}]"""
+        )
+        val ledger = CallLedger().apply { record(savedCall); record(nextCall) }
+
+        val first = ClaudeRequestBuilder.conversation(paired, "Now build it", null, ledger::content)
+        assertEquals("user:text assistant:text,tool_use,tool_use user:tool_result,tool_result,text", ClaudeRequestBuilder.shape(first.messages))
+
+        val history = paired + listOf(
+            ChatMessage(Role.USER, "Now build it"),
+            ChatMessage(Role.ASSISTANT, "Calling run_build."),
+            ChatMessage.toolResult("toolu_3", "run_build", "BUILD SUCCESSFUL"),
+        )
+        val second = ClaudeRequestBuilder.conversation(history, "", null, ledger::content)
+        assertEquals(
+            "user:text assistant:text,tool_use,tool_use user:tool_result,tool_result,text assistant:thinking,tool_use user:tool_result",
+            ClaudeRequestBuilder.shape(second.messages),
+        )
+    }
+
+    @Test
+    fun givenResultsTheLedgerDoesNotHold_whenMapped_thenTheyGoAsUserTextAsBefore() {
+        val conversation = ClaudeRequestBuilder.conversation(paired, "", null, CallLedger()::content)
+
+        assertEquals(0, conversation.nativeHits)
+        assertEquals(1, conversation.nativeMisses)
+        assertEquals(listOf("user", "assistant", "user"), roles(conversation.messages))
+        assertEquals("app/ build.gradle.kts\n\nNot run.", contents(conversation.messages).last())
+    }
+
+    @Test
+    fun givenOnlySomeOfTheCallsAnswered_whenMapped_thenTheWholeGroupGoesAsText() {
+        // toolu_2 has no result: pairing toolu_1 alone would leave a call without one, a 400.
+        val conversation = ClaudeRequestBuilder.conversation(paired.dropLast(1), "", null, ledger::content)
+
+        assertEquals(0, conversation.nativeHits)
+        assertEquals("app/ build.gradle.kts", contents(conversation.messages).last())
+    }
+
+    @Test
+    fun givenAGroupWithAnIdTheLedgerLacks_whenMapped_thenTheWholeGroupGoesAsText() {
+        val history = paired.dropLast(1) + ChatMessage.toolResult("toolu_9", "respond", "Not run.")
+        val conversation = ClaudeRequestBuilder.conversation(history, "", null, ledger::content)
+
+        assertEquals(0, conversation.nativeHits)
+        assertEquals(1, conversation.nativeMisses)
+    }
+
+    @Test
+    fun givenNoAssistantTurnBeforeTheResults_whenPaired_thenTheSavedMessageIsInsertedBeforeThem() {
+        val history = listOf(paired[0], paired[2], paired[3])
+        val conversation = ClaudeRequestBuilder.conversation(history, "", null, ledger::content)
+
+        assertEquals(listOf("user", "assistant", "user"), roles(conversation.messages))
+        assertEquals(1, conversation.nativeHits)
+    }
+
+    @Test
+    fun givenNoLedger_whenMapped_thenResultsGoAsTextAndNoMissIsCounted() {
+        val conversation = ClaudeRequestBuilder.conversation(paired, "", null)
+
+        assertEquals(0, conversation.nativeMisses)
+        assertEquals(listOf("user", "assistant", "user"), roles(conversation.messages))
+    }
+
+    @Test
+    fun givenARunThatAnsweredThroughRespond_whenAFollowUpIsMapped_thenTheAnswerIsTheAssistantTurnBeforeIt() {
+        // The phone's shape (ADFA-7340): two paired calls, then respond with no prose. AI Core keeps the
+        // answer as the last ASSISTANT turn, so the follow-up is its own user turn, not merged into the results.
+        val first = JSONArray("""[{"type":"thinking","thinking":"t","signature":"s1"},""" +
+            """{"type":"tool_use","id":"toolu_a","name":"read_sql_template","input":{}}]""")
+        val second = JSONArray("""[{"type":"tool_use","id":"toolu_b","name":"search_project","input":{}}]""")
+        val ledger = CallLedger().apply { record(first); record(second) }
+        val history = listOf(
+            ChatMessage(Role.USER, "Show the SQL"),
+            ChatMessage(Role.ASSISTANT, "Calling read_sql_template."),
+            ChatMessage.toolResult("toolu_a", "read_sql_template", "{\"templates\":[]}"),
+            ChatMessage(Role.ASSISTANT, "Calling search_project."),
+            ChatMessage.toolResult("toolu_b", "search_project", "no matches"),
+            ChatMessage(Role.ASSISTANT, "There is no such template."),
+        )
+
+        val conversation = ClaudeRequestBuilder.conversation(history, "Now count the notes", null, ledger::content)
+
+        assertEquals(2, conversation.nativeHits)
+        assertEquals(
+            "user:text assistant:tool_use user:tool_result assistant:tool_use user:tool_result assistant:text user:text",
+            ClaudeRequestBuilder.shape(conversation.messages),
+        )
+        assertEquals("There is no such template.", conversation.messages.getJSONObject(5).getString("content"))
+    }
+
     @Test
     fun givenBlankTurns_whenMapped_thenTheyAreDropped() {
         // The API rejects an empty text content block outright.
@@ -300,5 +457,16 @@ class ClaudeRequestBuilderTest {
         )
 
         assertEquals("ephemeral", body.getJSONObject("cache_control").getString("type"))
+    }
+
+    /** Compares JSON as parsed: the JVM's org.json does not keep key order, the API does not care. */
+    private fun assertJson(expected: String, actual: org.json.JSONArray?) {
+        assertEquals(plain(org.json.JSONArray(expected)), plain(actual))
+    }
+
+    private fun plain(value: Any?): Any? = when (value) {
+        is org.json.JSONObject -> value.keys().asSequence().associateWith { plain(value.get(it)) }
+        is org.json.JSONArray -> (0 until value.length()).map { plain(value.get(it)) }
+        else -> value
     }
 }
