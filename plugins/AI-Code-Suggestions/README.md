@@ -38,10 +38,15 @@ an LLM for a completion at the cursor, and shows it as dimmed inline text via
 
 ## Permissions
 
-This plugin declares no `plugin.permissions` of its own — it only registers a
-content-change listener and renders ghost text. Reading the configured
-backend/model and any network access happen inside **`ai-core`**'s process,
-which declares those permissions.
+This plugin declares only `filesystem.read`. Before it shows a suggestion, it
+asks the editor where the cursor is, so that an answer for a word you have since
+moved away from is dropped, and the IDE answers that only with `filesystem.read`.
+The plugin reads no files. It registers a content-change listener and renders
+ghost text. Reading the configured backend/model and any network access happen
+inside **`ai-core`**'s process, which declares those permissions.
+
+The IDE gives the cursor position only in a file it lets plugins read. In any
+other file, no suggestion is shown.
 
 The code before the cursor (at most 500 characters) is sent to the configured
 backend to generate a completion: on-device for **AI Agent Local**, or over
