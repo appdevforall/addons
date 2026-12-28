@@ -59,6 +59,14 @@ sealed class AgentState {
     data class Processing(val message: String, val runStep: RunStep? = null) : AgentState()
 
     /**
+     * Agent is holding its next request back until the user's requests-per-minute limit allows it.
+     *
+     * @property waitMillis how long the wait lasts, from when it began.
+     * @property runStep the run's step the request belongs to; null outside the run's tool loop.
+     */
+    data class Waiting(val waitMillis: Long, val runStep: RunStep? = null) : AgentState()
+
+    /**
      * A cancellation has been requested.
      */
     object Cancelling : AgentState()
@@ -90,6 +98,7 @@ val AgentState.traceLabel: String
         is AgentState.Thinking -> "Thinking"
         is AgentState.Executing -> "Executing(step ${currentStepIndex + 1}/$totalSteps $description)"
         is AgentState.Processing -> "Processing"
+        is AgentState.Waiting -> "Waiting(${waitMillis}ms)"
         is AgentState.Cancelling -> "Cancelling"
         is AgentState.Error -> "Error"
     }
@@ -99,4 +108,4 @@ val AgentState.traceLabel: String
  * definition so the UI cannot drift from it a state at a time.
  */
 val AgentState.isRunning: Boolean
-    get() = this is AgentState.Executing || this is AgentState.Processing
+    get() = this is AgentState.Executing || this is AgentState.Processing || this is AgentState.Waiting

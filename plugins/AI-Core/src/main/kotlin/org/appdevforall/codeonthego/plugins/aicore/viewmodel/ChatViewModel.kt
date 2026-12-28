@@ -13,6 +13,7 @@ import org.appdevforall.codeonthego.plugins.aicore.logging.AgentTrace
 import org.appdevforall.codeonthego.plugins.aicore.logging.LOG_PREFIX
 import org.appdevforall.codeonthego.plugins.aicore.managers.ChatStorageManager
 import org.appdevforall.codeonthego.plugins.aicore.managers.ProjectKey
+import org.appdevforall.codeonthego.plugins.aicore.managers.RequestRateLimiter
 import org.appdevforall.codeonthego.plugins.aicore.models.AgentState
 import org.appdevforall.codeonthego.plugins.aicore.models.ChatMessage
 import org.appdevforall.codeonthego.plugins.aicore.models.ChatSession
@@ -174,6 +175,22 @@ class ChatViewModel(
         AgentTrace.stage("STATE", "${previous.traceLabel} -> ${state.traceLabel}")
     }
 
+    private suspend fun awaitRequestTurn(runStep: RunStep? = null) {
+        var held: AgentState? = null
+        requestLimiter.awaitTurn { waitMillis ->
+            withContext(Dispatchers.Main) {
+                held = _agentState.value
+                setState(AgentState.Waiting(waitMillis, runStep))
+            }
+        }
+        val resumed = held ?: return
+        withContext(Dispatchers.Main) {
+            if (_agentState.value !is AgentState.Waiting) return@withContext
+            setState(resumed)
+            if (resumed is AgentState.Executing) startStateTimer(resumed)
+        }
+    }
+
     private val _backendStatus = MutableStateFlow(BackendStatus(AiBackend.DEFAULT_ID, false))
     val isBackendAvailable: StateFlow<Boolean> = _backendStatus
         .map { it.isAvailable }
@@ -241,11 +258,16 @@ class ChatViewModel(
         logWarn = { message, error -> logWarn(message, error) },
     )
 
+    private val requestLimiter = RequestRateLimiter({
+        RequestRateLimiter.limitFrom(getContext()?.getPluginSharedPreferences(AiBackend.PREFERENCE_FILE))
+    })
+
     /** Searches the web through whichever backend the run is against; see [BackendWebSearch]. */
     private val webSearch = BackendWebSearch(
         config = sharedPromptConfig,
         backendId = { currentBackendId },
         backend = { getLlmService()?.getBackend(currentBackendId) },
+        beforeRequest = { awaitRequestTurn() },
     )
 
     /** Builds the system prompt for a run; see [SystemPromptFactory]. */
@@ -270,6 +292,7 @@ class ChatViewModel(
         logWarn = { message, error -> logWarn(message, error) },
         // Set, so a Stop while summarizing cancels the backend call and not only this coroutine.
         summarizing = { modelTurnInFlight = it },
+        beforeRequest = { awaitRequestTurn() },
     )
 
     /** This plugin's own handlers, fixed for the ViewModel's life; the contributed ones are not. */
@@ -1220,6 +1243,7 @@ class ChatViewModel(
                     val loopResult = agentLoop.run(
                         history = history,
                         generate = { turns ->
+                            awaitRequestTurn(runStep)
                             withContext(Dispatchers.Main) {
                                 setState(AgentState.Processing(str(R.string.msg_generating), runStep))
                             }
@@ -1416,6 +1440,7 @@ class ChatViewModel(
         if (runChangedProject || currentBackendId == AiBackend.LOCAL_ID) return
         withContext(Dispatchers.Main) { setState(AgentState.Processing(str(R.string.msg_reviewing))) }
         val evidence = withContext(Dispatchers.Main) { runToolLog.joinToString("\n\n") }
+        awaitRequestTurn()
         val started = System.currentTimeMillis()
         val response = try {
             val prompts = sharedPromptConfig.config()
@@ -1542,6 +1567,7 @@ class ChatViewModel(
         sessionId: String,
         userText: String,
     ) {
+        awaitRequestTurn()
         val response = try {
             // Inside the try: a config that failed to load costs the title, not the chat.
             val prompts = sharedPromptConfig.config()

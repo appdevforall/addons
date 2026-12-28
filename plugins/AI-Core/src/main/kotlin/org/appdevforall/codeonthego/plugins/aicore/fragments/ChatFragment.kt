@@ -875,6 +875,14 @@ open class ChatFragment : Fragment(), ApprovalDialogFragment.Host {
                         statusLine(state.runStep, getString(R.string.generating_response))
                     binding.agentStatusTimer.text = ""
                 }
+                is AgentState.Waiting -> {
+                    binding.agentStatusContainer.isVisible = true
+                    binding.agentStatusMessage.text = statusLine(
+                        state.runStep,
+                        getString(R.string.state_waiting_rate_limit, formatDuration(state.waitMillis)),
+                    )
+                    binding.agentStatusTimer.text = ""
+                }
                 is AgentState.Error -> {
                     binding.agentStatusContainer.isVisible = false
                     viewModel.stopStateTimer()

@@ -269,6 +269,16 @@ logs any failure, and checks `tool_descriptions.yml` against the built-in tools;
 code: a new key needs `AgentPromptConfig` and its parser, and a new name needs
 `PromptVariables`.
 
+## Requests-per-minute limit
+
+The settings screen's **Requests per minute** field (`requests_per_minute` in the
+`AgentSettings` preferences; absent means no limit) caps the Agent's own requests.
+`RequestRateLimiter` keeps a sliding 60-second window: a request past the limit
+waits until the oldest one in the window is a minute old, and the chat shows
+`AgentState.Waiting` meanwhile. Run turns, web search, the answer check, history
+compaction and chat titles all wait their turn. Requests other plugins send
+through `LlmInferenceService` are not limited.
+
 ## Key classes
 
 Every source file sits in a package named for its layer; nothing is loose at the

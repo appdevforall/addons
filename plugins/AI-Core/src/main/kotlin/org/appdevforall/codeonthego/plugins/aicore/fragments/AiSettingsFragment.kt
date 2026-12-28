@@ -7,18 +7,22 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
 import org.appdevforall.codeonthego.plugins.aicore.plugin.AiCorePlugin
 import org.appdevforall.codeonthego.plugins.aicore.R
+import org.appdevforall.codeonthego.plugins.aicore.backends.AiBackend
 import org.appdevforall.codeonthego.plugins.aicore.backends.BackendFragmentFactory
 import org.appdevforall.codeonthego.plugins.aicore.backends.BackendOption
 import org.appdevforall.codeonthego.plugins.aicore.backends.BackendRegistry
+import org.appdevforall.codeonthego.plugins.aicore.managers.RequestRateLimiter
 import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.plugins.services.IdeTooltipService
 
@@ -126,6 +130,21 @@ class AiSettingsFragment : Fragment() {
         initializeViews(view)
         setupToolbar()
         setupBackendSelector(restoring = savedInstanceState != null)
+        setupRequestLimit(view.findViewById(R.id.requests_per_minute))
+    }
+
+    private fun setupRequestLimit(field: EditText) {
+        val prefs = AiCorePlugin.getContext()?.getPluginSharedPreferences(AiBackend.PREFERENCE_FILE)
+            ?: return
+        RequestRateLimiter.limitFrom(prefs).takeIf { it > 0 }?.let { field.setText(it.toString()) }
+        field.doAfterTextChanged { text ->
+            val limit = text?.toString()?.toIntOrNull()?.takeIf { it > 0 }
+            prefs.edit().apply {
+                if (limit == null) remove(RequestRateLimiter.PREFERENCE_KEY)
+                else putInt(RequestRateLimiter.PREFERENCE_KEY, limit)
+            }.apply()
+        }
+        wireTooltip(field, AiCorePlugin.TOOLTIP_TAG_SETTINGS_REQUESTS_PER_MINUTE)
     }
 
     private fun initializeViews(view: View) {
