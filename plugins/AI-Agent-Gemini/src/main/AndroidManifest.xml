@@ -39,17 +39,15 @@
             android:name="plugin.author"
             android:value="App Dev for All" />
 
-        <!-- 26.41: the first release whose plugin-api carries the capability-tag contract;
-             this backend reports getActiveModelName() and notifyBackendChanged() (ADFA-6278), and
-             implements EmbeddingModelSelectable for Vector Search's settings screen (ADFA-6303).
-             Do not lower it. -->
+        <!-- 27.01 is the earliest Code on the Go this version supports. The IDE records the range
+             but does not enforce it. Do not lower it. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.51" />
+            android:value="27.01" />
 
         <meta-data
             android:name="plugin.max_ide_version"
-            android:value="26.99" />
+            android:value="27.99" />
 
         <!-- network.access: HTTPS calls to generativelanguage.googleapis.com. No filesystem
              or native code — the API key lives in this plugin's own SharedPreferences. -->
