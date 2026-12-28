@@ -56,6 +56,56 @@ class TurnAssemblerTest {
         assertEquals(1, turn.chunks)
     }
 
+    private fun thinkingStart(index: Int) =
+        """{"type":"content_block_start","index":$index,"content_block":{"type":"thinking","thinking":"","signature":""}}"""
+
+    private fun thinking(index: Int, text: String) =
+        """{"type":"content_block_delta","index":$index,"delta":{"type":"thinking_delta","thinking":"$text"}}"""
+
+    private fun signature(index: Int, sig: String) =
+        """{"type":"content_block_delta","index":$index,"delta":{"type":"signature_delta","signature":"$sig"}}"""
+
+    private fun redacted(index: Int, data: String) =
+        """{"type":"content_block_start","index":$index,"content_block":{"type":"redacted_thinking","data":"$data"}}"""
+
+    @Test
+    fun givenThinkingTextAndACall_whenTheTurnEnds_thenTheContentIsKeptInOrderWithSignatureAndRedactedBlock() {
+        val turn = feed(
+            thinkingStart(0), thinking(0, "Look at "), thinking(0, "a.kt."), signature(0, "EqQB+sig/=="),
+            redacted(1, "EmwKAhgBEgy3"),
+            textStart(2), text(2, "Reading it."),
+            toolStart(3, "toolu_1", "read_file"), toolInput(3, """{"file_path":"a.kt"}"""),
+            stop("tool_use"), messageStop,
+        )
+
+        val result = turn.finish() as TurnAssembler.Result.Reply
+
+        assertJson(
+            """[{"type":"thinking","thinking":"Look at a.kt.","signature":"EqQB+sig/=="},""" +
+                """{"type":"redacted_thinking","data":"EmwKAhgBEgy3"},""" +
+                """{"type":"text","text":"Reading it."},""" +
+                """{"type":"tool_use","id":"toolu_1","name":"read_file","input":{"file_path":"a.kt"}}]""",
+            result.content,
+        )
+        assertEquals("Reading it.", shown.toString())
+    }
+
+    @Test
+    fun givenATurnWithoutACall_whenItEnds_thenThereIsNoContentToSendBack() {
+        val turn = feed(textStart(0), text(0, "Done."), stop("end_turn"), messageStop)
+
+        assertEquals(null, (turn.finish() as TurnAssembler.Result.Reply).content)
+    }
+
+    @Test
+    fun givenACallWithNoId_whenTheTurnEnds_thenItsContentIsNotSentBack() {
+        val turn = feed(toolStart(0, "", "read_file"), toolInput(0, "{}"), stop("tool_use"), messageStop)
+
+        val result = turn.finish() as TurnAssembler.Result.Reply
+        assertEquals(1, result.calls.size)
+        assertEquals(null, result.content)
+    }
+
     @Test
     fun givenARefusal_whenTheTurnEnds_thenItIsRefusedAndNoCallRuns() {
         // A declined turn's partial output is not an answer, and a call inside it is not one the
@@ -138,5 +188,16 @@ class TurnAssemblerTest {
         val turn = TurnAssembler {}
         assertTrue(turn.accept(ClaudeStreamEvent.parse("data: ${text(0, "a")}")))
         assertFalse(turn.accept(ClaudeStreamEvent.parse("data: $messageStop")))
+    }
+
+    /** Compares JSON as parsed: the JVM's org.json does not keep key order, the API does not care. */
+    private fun assertJson(expected: String, actual: org.json.JSONArray?) {
+        assertEquals(plain(org.json.JSONArray(expected)), plain(actual))
+    }
+
+    private fun plain(value: Any?): Any? = when (value) {
+        is org.json.JSONObject -> value.keys().asSequence().associateWith { plain(value.get(it)) }
+        is org.json.JSONArray -> (0 until value.length()).map { plain(value.get(it)) }
+        else -> value
     }
 }

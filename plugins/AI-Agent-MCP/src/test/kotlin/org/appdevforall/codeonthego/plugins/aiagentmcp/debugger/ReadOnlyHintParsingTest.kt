@@ -70,8 +70,30 @@ class ReadOnlyHintParsingTest {
     }
 
     @Test
-    fun `the core tools are exactly these four`() {
-        assertEquals(setOf("list_databases", "get_schema", "query", "get_events"), ReadOnlyTrust.CORE_TOOLS)
+    fun `the core tools are exactly these five`() {
+        assertEquals(setOf("list_databases", "get_schema", "query", "get_events", "read_sql_template"), ReadOnlyTrust.CORE_TOOLS)
+    }
+
+    @Test
+    fun `execute is off unless writes are allowed, whatever its hint`() {
+        val tools = listOf(McpTool("query", "", readOnlyHint = true), McpTool("execute", "", readOnlyHint = true))
+        assertEquals(setOf("query"), ReadOnlyTrust.enabledTools(tools))
+        assertEquals(setOf("query", "execute"), ReadOnlyTrust.enabledTools(tools, allowWrites = true))
+        assertEquals(setOf("execute"), ReadOnlyTrust.enabledTools(listOf(McpTool("execute", "")), allowWrites = true))
+    }
+
+    @Test
+    fun `allowing writes switches on no other tool`() {
+        val tools = listOf(McpTool("get_stats", "", readOnlyHint = true), McpTool("run_sql", ""))
+        assertEquals(emptySet<String>(), ReadOnlyTrust.enabledTools(tools, allowWrites = true))
+    }
+
+    @Test
+    fun `execute is never read-only, even claiming the hint`() {
+        assertFalse(ReadOnlyTrust.isReadOnly(McpTool("execute", "", readOnlyHint = true)))
+        assertTrue(ReadOnlyTrust.isReadOnly(McpTool("query", "", readOnlyHint = true)))
+        assertFalse(ReadOnlyTrust.isReadOnly(McpTool("query", "")))
+        assertEquals(setOf("execute"), ReadOnlyTrust.WRITE_TOOLS)
     }
 
     @Test

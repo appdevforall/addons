@@ -6,6 +6,7 @@ import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ToolCal
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ToolDefinition
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * This backend's half of the native function-calling protocol: `tools[]` out, `tool_calls` in.
@@ -209,13 +210,37 @@ internal object OpenAiToolProtocol {
                     dropped++
                     continue
                 }
-                // Paired by name when the server sent no id, never by an id it would not recognise.
-                requests += ToolCallRequest(entry.id ?: name, name, args)
+                // The name alone made two calls to one tool share an id; a stand-in is never sent.
+                requests += ToolCallRequest(entry.id ?: (SYNTHETIC_PREFIX + syntheticIds.incrementAndGet()), name, args)
             }
             droppedCalls = dropped
             return requests
         }
+
+        /**
+         * The assistant turn to keep so its calls' results can go back as `tool` messages, or null
+         * when it cannot be sent back exactly: no call, a call dropped, or a call the server sent
+         * without an id, which a `tool_call_id` could not name.
+         *
+         * @param text the reply text the turn streamed, sent back as its `content`
+         * @param requests what [requests] returned for this turn
+         */
+        fun savedTurn(text: String, requests: List<ToolCallRequest>): CallLedger.SavedTurn? {
+            if (requests.isEmpty() || droppedCalls > 0 || entries.size != requests.size) return null
+            if (entries.any { it.id == null }) return null
+            val calls = entries.map { entry ->
+                // A tool called with no arguments may stream none; the protocol wants a JSON object.
+                val raw = entry.arguments.toString().takeIf { it.isNotBlank() } ?: "{}"
+                CallLedger.SavedCall(entry.id!!, entry.name!!, raw)
+            }
+            return CallLedger.SavedTurn(text, calls)
+        }
     }
+
+    /** Prefix of a stand-in call id, for a call the server sent without one. */
+    private const val SYNTHETIC_PREFIX = "openai-call-"
+
+    private val syntheticIds = AtomicLong()
 
     /**
      * Reads one call's `arguments` string.

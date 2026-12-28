@@ -25,8 +25,11 @@ class ToolResultsPrompt(
     private val budget: ToolOutputBudget = ToolOutputBudget.DEFAULT,
 ) : ToolResultsFormatter {
 
-    override suspend fun format(calls: List<ToolCall>, results: List<ToolResult>): String =
-        render(config.config(), terminalTool, budget.chars(), calls, results)
+    override suspend fun format(calls: List<ToolCall>, results: List<ToolResult>): List<String> =
+        renderEach(config.config(), terminalTool, budget.chars(), calls, results)
+
+    /** The result of a natively reported call to [tool] that did not run. */
+    suspend fun notRun(tool: String): String = renderNotRun(config.config(), terminalTool, tool)
 
     /** The turn sent after a reply that ran tools and ended without the terminal tool. */
     suspend fun unfinished(): String = renderUnfinished(config.config(), terminalTool)
@@ -36,6 +39,9 @@ class ToolResultsPrompt(
 
     /** The turn sent after a reply that re-issued the batch that had just succeeded. */
     suspend fun repeatedAfterSuccess(): String = renderRepeatedAfterSuccess(config.config(), terminalTool)
+
+    /** The model's own call in words for a native reply that called [calls]: its turn, or what follows its prose. */
+    suspend fun bareCall(calls: List<ToolCall>): String = renderBareCall(config.config(), calls)
 
     /** The turn sent after a reply that answered before calling [tool], which the run had to call first. */
     suspend fun requiredTool(tool: String): String = renderRequiredTool(config.config(), terminalTool, tool)
@@ -54,13 +60,8 @@ class ToolResultsPrompt(
         )
 
         /**
-         * Renders one batch's turn. Pure and thread-safe.
+         * Renders one batch's turn: [renderEach] joined by blank lines. Pure and thread-safe.
          *
-         * @param config the loaded prompt config.
-         * @param terminalTool the name of the tool that ends a run by answering the user.
-         * @param charLimit each result's cap; a tool in [MIN_CHAR_LIMITS] gets at least its own.
-         * @param calls the tool calls that ran.
-         * @param results their results, positionally aligned with [calls].
          * @return the turn to add to the transcript.
          */
         fun render(
@@ -69,22 +70,63 @@ class ToolResultsPrompt(
             charLimit: Int,
             calls: List<ToolCall>,
             results: List<ToolResult>,
-        ): String {
-            val responses = buildString {
-                results.forEachIndexed { index, result ->
-                    val name = calls.getOrNull(index)?.name ?: "tool"
-                    val limit = maxOf(charLimit, MIN_CHAR_LIMITS[name] ?: 0)
-                    val body = truncate(config, terminalTool, body(config, terminalTool, result), limit)
-                    append("<tool_response>\n[").append(name).append("] ").append(body)
-                    append("\n</tool_response>\n\n")
-                }
+        ): String = renderEach(config, terminalTool, charLimit, calls, results).joinToString("\n\n")
+
+        /**
+         * Renders one body per result, each in its `<tool_response>` envelope; the last also carries
+         * `layout.tool_results`' guidance for the whole batch. Joined by blank lines they are exactly
+         * the one turn a backend without native results is sent. Pure and thread-safe.
+         *
+         * @param config the loaded prompt config.
+         * @param terminalTool the name of the tool that ends a run by answering the user.
+         * @param charLimit each result's cap; a tool in [MIN_CHAR_LIMITS] gets at least its own.
+         * @param calls the tool calls that ran.
+         * @param results their results, positionally aligned with [calls].
+         * @return one body per result; a single guidance-only body for an empty batch.
+         */
+        fun renderEach(
+            config: AgentPromptConfig,
+            terminalTool: String,
+            charLimit: Int,
+            calls: List<ToolCall>,
+            results: List<ToolResult>,
+        ): List<String> {
+            val envelopes = results.mapIndexed { index, result ->
+                val name = calls.getOrNull(index)?.name ?: "tool"
+                val limit = maxOf(charLimit, MIN_CHAR_LIMITS[name] ?: 0)
+                envelope(name, truncate(config, terminalTool, body(config, terminalTool, result), limit))
             }
             val allSucceeded = results.isNotEmpty() && results.all { it.success }
-            return PromptTemplateEngine.render(
+            val last = PromptTemplateEngine.render(
                 config.layout.toolResults,
-                PromptVariables.toolResults(config, terminalTool, responses, allSucceeded),
+                PromptVariables.toolResults(
+                    config,
+                    terminalTool,
+                    envelopes.lastOrNull()?.let { it + "\n\n" }.orEmpty(),
+                    allSucceeded,
+                ),
             )
+            return envelopes.dropLast(1) + last
         }
+
+        private fun envelope(name: String, body: String) = "<tool_response>\n[$name] $body\n</tool_response>"
+
+        /**
+         * Renders the result of a natively reported call to [tool] that did not run.
+         *
+         * @param config the loaded prompt config.
+         * @param terminalTool the name of the tool that ends a run by answering the user.
+         * @param tool the call's tool.
+         * @return the result body, in its `<tool_response>` envelope.
+         */
+        fun renderNotRun(config: AgentPromptConfig, terminalTool: String, tool: String): String =
+            envelope(
+                tool,
+                PromptTemplateEngine.render(
+                    config.agentLoop.notRun,
+                    mapOf(PromptVariables.TERMINAL_TOOL to terminalTool, PromptVariables.TOOL to tool),
+                ),
+            )
 
         /**
          * Renders the turn that asks a run which ended without the terminal tool to finish it.
@@ -140,6 +182,49 @@ class ToolResultsPrompt(
             )
 
         /**
+         * Renders the call text of a native reply that called [calls]: each call by name, with its
+         * arguments as `key=value`, each value on one line and cut to [BARE_CALL_VALUE_CHARS] characters
+         * (by code point), since a file's content can be long. Past [BARE_CALL_MAX_CALLS] calls, or
+         * [BARE_CALL_MAX_ARGS] arguments in one call, the rest is counted instead of listed.
+         *
+         * @param config the loaded prompt config.
+         * @param calls the reply's calls, the terminal tool's left out.
+         * @return the text to add to the transcript as the model's own turn, after any prose it wrote.
+         */
+        fun renderBareCall(config: AgentPromptConfig, calls: List<ToolCall>): String {
+            val listed = calls.take(BARE_CALL_MAX_CALLS).map { describe(it) }
+            val more = calls.size - listed.size
+            val text = if (more > 0) (listed + "and $more more").joinToString("; ") else listed.joinToString("; ")
+            return PromptTemplateEngine.render(config.agentLoop.bareCall, mapOf(PromptVariables.CALLS to text))
+        }
+
+        private fun describe(call: ToolCall): String {
+            if (call.args.isEmpty()) return call.name
+            val listed = call.args.entries.take(BARE_CALL_MAX_ARGS).map { (key, value) ->
+                "$key=${oneShortLine(value.toString())}"
+            }
+            val more = call.args.size - listed.size
+            return call.name + " with " + (if (more > 0) listed + "and $more more" else listed).joinToString(", ")
+        }
+
+        private fun oneShortLine(value: String): String {
+            val line = value.replace(WHITESPACE, " ").trim()
+            if (line.codePointCount(0, line.length) <= BARE_CALL_VALUE_CHARS) return line
+            return line.substring(0, line.offsetByCodePoints(0, BARE_CALL_VALUE_CHARS)) + "..."
+        }
+
+        private val WHITESPACE = Regex("\\s+")
+
+        /** The most characters of one argument value a bare call's turn keeps. */
+        private const val BARE_CALL_VALUE_CHARS = 60
+
+        /** The most calls one bare call's turn lists; the rest are counted. */
+        private const val BARE_CALL_MAX_CALLS = 10
+
+        /** The most arguments of one call a bare call's turn lists; the rest are counted. */
+        private const val BARE_CALL_MAX_ARGS = 10
+
+        /**
          * Renders every turn this class words, reaching each text and section, to catch a name typo.
          *
          * @param config the loaded prompt config.
@@ -151,7 +236,9 @@ class ToolResultsPrompt(
             } + { renderUnfinished(config, CHECK_TERMINAL_TOOL) } +
                 { renderUnappliedWrite(config, CHECK_TERMINAL_TOOL) } +
                 { renderRepeatedAfterSuccess(config, CHECK_TERMINAL_TOOL) } +
-                { renderRequiredTool(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) }
+                { renderRequiredTool(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) } +
+                { renderNotRun(config, CHECK_TERMINAL_TOOL, CHECK_REQUIRED_TOOL) } +
+                { renderBareCall(config, CHECK_BATCHES.first().first) }
             return renders.mapNotNull { check ->
                 try {
                     check()

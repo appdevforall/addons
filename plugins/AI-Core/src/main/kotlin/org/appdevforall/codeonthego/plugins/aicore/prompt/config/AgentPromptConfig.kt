@@ -117,6 +117,11 @@ data class AgentPromptConfig(
      *   succeeded, asking the run to answer instead.
      * @property requiredTool the turn after a reply that answered before calling the tool the run
      *   had to call first, such as a web search before a code review.
+     * @property bareCall the model's own call in words, for a native reply that called tools:
+     *   its whole turn when it wrote nothing, or what follows its prose and a blank line. Names the
+     *   calls so the model sees it made them.
+     * @property notRun the result of a natively reported call that did not run, such as the
+     *   terminal tool called beside other tools.
      */
     data class AgentLoopText(
         val failed: PromptText,
@@ -128,6 +133,8 @@ data class AgentPromptConfig(
         val unappliedWrite: PromptText,
         val repeatedAfterSuccess: PromptText,
         val requiredTool: PromptText,
+        val bareCall: PromptText,
+        val notRun: PromptText,
     )
 
     /**
