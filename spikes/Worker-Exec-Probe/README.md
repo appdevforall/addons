@@ -1,4 +1,4 @@
-# Worker Exec Probe (ADFA-7281, spikes 1 and 2)
+# Worker Exec Probe (ADFA-7281, spikes 1 to 5)
 
 Throwaway plugin answering one question for AI-Agent-Local v2: **can a plugin start,
 talk to and supervise a native executable it ships as `lib<name>.so`, from inside
@@ -249,3 +249,39 @@ a 90 s SIGKILL deadline:
   SIGKILLs by pid is required, not optional.
 - After a run ends, a worker that hasn't exited within 5 s is SIGKILLed and recorded. No run
   needed it.
+
+## Spike 5: does the gap close without OpenMP?
+
+**Status: built, not run yet.** Run it on the Galaxy Z Fold5, so the numbers compare with spikes 3 and 4.
+
+`GGML_OPENMP` only affects ggml's CPU backend, so only the four `libggml-cpu-*` libraries are rebuilt
+with it off (`copyNoOmpCpu`; needs the llama.cpp submodule, NDK 27.0.12077973 and CMake 3.22.1). They ship
+as `libggml-cpu-noomp-*` beside the production ones. `libllama`, `libggml` and `libggml-base` are the
+production files in every mode.
+
+| Mode | CPU libraries | Threads |
+|---|---|---|
+| `worker` | production | OpenMP |
+| `worker COGO_NO_OPENMP=1` | OpenMP off | ggml starts and joins its threads **for every graph**, so for every token |
+| `worker COGO_NO_OPENMP=1 COGO_THREADPOOL=1` | OpenMP off | one ggml threadpool, attached for the whole run |
+| `in-process` | production | OpenMP, as AI-Agent-Local today |
+
+The two OpenMP-off modes are separate because the build flag alone is not a fair test: AI-Agent-Local
+attaches no threadpool today, so a worker built with the flag off would also need code to create one.
+
+**Control check.** Rebuilding the production variants with the same settings and OpenMP on gives the same
+instruction sequence as the AAR's (checked for `armv8.0_1` and `armv8.6_1`; only addresses differ). So OpenMP
+is the only difference between the two sets.
+
+**New in the report**
+- `PASS every run used the CPU library its mode names`, from the backend's own feature list.
+- CPU time and context switches for the whole process. Spike 4's per-thread counts miss threads that have
+  exited, which is all of them in the no-pool mode. For `in-process` these include the rest of the IDE.
+- `idle cpu`: CPU time burned in 1 s with the model loaded and nothing to do. This was the objection to
+  `OMP_WAIT_POLICY=active`.
+
+**To run:** put `Qwen2.5-0.5B.Q4_K_M.gguf` in `Download/`, install the plugin, and run the bench that includes
+the in-process mode from its menu. It takes about 2 minutes.
+
+**What decides it:** if the pooled mode's median is within thermal noise of `in-process`, with low idle CPU and
+identical output, build the worker with `GGML_OPENMP=OFF` and a threadpool.

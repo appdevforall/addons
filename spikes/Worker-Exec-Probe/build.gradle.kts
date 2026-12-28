@@ -21,8 +21,8 @@ android {
         applicationId = "org.appdevforall.spikes.execprobe"
         minSdk = 28
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.4.1"
+        versionCode = 11
+        versionName = "0.5.0"
         ndk { abiFilters += listOf("arm64-v8a") }
     }
 
@@ -131,7 +131,52 @@ val buildBenchJni = registerBenchBinary(
     listOf("-fPIC", "-shared"), listOf("bench_core.cpp", "bench_jni.cpp"),
 )
 
-tasks.named("preBuild") { dependsOn(buildExecProbe, buildBenchWorker, buildBenchJni) }
+// Spike 5. GGML_OPENMP only affects the CPU backend, so only those four libraries are rebuilt, with
+// llama-impl's NDK, CMake version and flags. They get their own file names (the production ones ship too).
+val cpuVariants = listOf("8.0_1", "8.2_1", "8.2_2", "8.6_1")
+val noOmpDir = layout.buildDirectory.dir("noomp")
+val sdkDir = androidComponents.sdkComponents.sdkDirectory
+val llamaNdk = "27.0.12077973"
+
+val configureNoOmpCpu by tasks.registering(Exec::class) {
+    inputs.property("ndk", llamaNdk)
+    inputs.file(llamaSrc.file("ggml/CMakeLists.txt"))
+    outputs.file(noOmpDir.map { it.file("build.ninja") })
+    doFirst {
+        val cmakeBin = sdkDir.get().dir("cmake/3.22.1/bin")
+        executable = cmakeBin.file("cmake").asFile.absolutePath
+        args(
+            "-S", llamaSrc.asFile, "-B", noOmpDir.get().asFile, "-G", "Ninja",
+            "-DCMAKE_MAKE_PROGRAM=${cmakeBin.file("ninja")}",
+            "-DCMAKE_TOOLCHAIN_FILE=${sdkDir.get().file("ndk/$llamaNdk/build/cmake/android.toolchain.cmake")}",
+            "-DANDROID_ABI=arm64-v8a", "-DANDROID_PLATFORM=android-33",
+            "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON", "-DCMAKE_BUILD_TYPE=Release",
+            "-DLLAMA_CURL=OFF", "-DLLAMA_BUILD_TESTS=OFF", "-DLLAMA_BUILD_TOOLS=OFF", "-DLLAMA_BUILD_EXAMPLES=OFF",
+            "-DLLAMA_BUILD_SERVER=OFF", "-DGGML_LLAMAFILE=OFF", "-DBUILD_SHARED_LIBS=ON",
+            "-DGGML_BACKEND_DL=ON", "-DGGML_CPU_ALL_VARIANTS=ON",
+            "-DGGML_OPENMP=OFF",
+        )
+    }
+}
+
+val compileNoOmpCpu by tasks.registering(Exec::class) {
+    dependsOn(configureNoOmpCpu)
+    inputs.dir(llamaSrc.dir("ggml/src"))
+    outputs.files(cpuVariants.map { v -> noOmpDir.map { it.file("bin/libggml-cpu-android_armv$v.so") } })
+    doFirst {
+        executable = sdkDir.get().file("cmake/3.22.1/bin/cmake").asFile.absolutePath
+        args(listOf("--build", noOmpDir.get().asFile.absolutePath, "--target") + cpuVariants.map { "ggml-cpu-android_armv$it" })
+    }
+}
+
+val copyNoOmpCpu by tasks.registering(Copy::class) {
+    dependsOn(compileNoOmpCpu)
+    from(noOmpDir.map { it.dir("bin") }) { include("libggml-cpu-android_armv*.so") }
+    rename("libggml-cpu-(.*)", "libggml-cpu-noomp-$1")
+    into(jniLibsDir)
+}
+
+tasks.named("preBuild") { dependsOn(buildExecProbe, buildBenchWorker, buildBenchJni, copyNoOmpCpu) }
 
 tasks.matching {
     it.name.contains("checkDebugAarMetadata") || it.name.contains("checkReleaseAarMetadata")

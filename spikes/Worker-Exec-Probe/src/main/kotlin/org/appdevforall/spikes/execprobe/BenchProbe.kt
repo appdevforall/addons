@@ -39,7 +39,13 @@ object BenchJni {
  *
  * Both sides run the same bench_core.cpp against the same production llama.cpp libraries (copied
  * from AI-Agent-Local's AAR), with the same model, prompt, context, threads and greedy sampling.
- * Three modes, repeated [ROUNDS] times after one warm-up:
+ * Spike 5 compares four modes, repeated [ROUNDS] times after one warm-up:
+ *  - `worker`: the production CPU libraries, which use OpenMP
+ *  - `worker COGO_NO_OPENMP=1`: the same libraries built with GGML_OPENMP=OFF
+ *  - `... COGO_THREADPOOL=1`: also with one ggml threadpool attached for the whole run
+ *  - `in-process`: the production libraries over JNI
+ *
+ * Spike 3 compared:
  *  - `worker+stream`: spawn the worker, send the model fd, stream every token back over the socket
  *  - `worker`:        the same, but no per-token traffic (isolates the IPC cost)
  *  - `in-process`:    bench_core over JNI with a per-token callback, as LLamaAndroid works today
@@ -81,8 +87,8 @@ internal class BenchProbe(private val ctx: PluginContext) {
         // first in each round. Rotate the order every round instead.
         val modes = mutableListOf<() -> Run>(
             { runWorker(worker, nativeDir, model, stream = false) },
-            { runWorker(worker, nativeDir, model, stream = false, env = mapOf("OMP_WAIT_POLICY" to "active")) },
-            { runWorker(worker, nativeDir, model, stream = false, env = mapOf("KMP_USE_YIELD" to "0")) },
+            { runWorker(worker, nativeDir, model, stream = false, env = mapOf("COGO_NO_OPENMP" to "1")) },
+            { runWorker(worker, nativeDir, model, stream = false, env = mapOf("COGO_NO_OPENMP" to "1", "COGO_THREADPOOL" to "1")) },
         )
         if (inProcess) modes += { runInProcess(model) }
         repeat(ROUNDS) { round ->
@@ -102,13 +108,14 @@ internal class BenchProbe(private val ctx: PluginContext) {
                 continue
             }
             line(
-                "%-32s load %6s ms  ctx %5s ms  prompt %3s tok %6s ms  first %6s ms  gen %3s tok %6s tok/s  wall %7.1f ms%s".format(
+                "%-44s load %6s ms  ctx %5s ms  prompt %3s tok %6s ms  first %6s ms  gen %3s tok %6s tok/s  wall %7.1f ms%s".format(
                     r.mode, s["load_ms"], s["ctx_ms"], s["prompt_tokens"], s["prompt_ms"], s["first_token_ms"],
                     s["gen_tokens"], s["tok_per_s"], r.wallMs,
                     (r.spawnToHelloMs?.let { "  spawn->hello %.1f ms".format(it) } ?: "") +
                         (r.firstTokenWallMs?.let { "  first token (wall) %.1f ms".format(it) } ?: "") +
                         (r.startTempC?.let { "  start %.1f C".format(it) } ?: "") +
-                        "  csw vol ${s["gen_vcsw"]} invol ${s["gen_nvcsw"]}" + (s["exit_hang"]?.let { "  EXIT HANG: $it" } ?: ""),
+                        "  openmp ${s["openmp"]} pool ${s["pool"]}  gen cpu ${s["gen_cpu_ms"]} ms  proc csw vol ${s["proc_vcsw"]} invol ${s["proc_nvcsw"]}" +
+                        (if (s["idle_ms"] == "0") "" else "  idle cpu ${s["idle_cpu_ms"]} ms in ${s["idle_ms"]} ms") + (s["exit_hang"]?.let { "  EXIT HANG: $it" } ?: ""),
                 ),
             )
         }
@@ -120,12 +127,14 @@ internal class BenchProbe(private val ctx: PluginContext) {
             val wall = rs.map { it.wallMs }.sorted()
             if (rs.isEmpty()) continue
             val first = rs.mapNotNull { it.firstTokenWallMs }.sorted()
-            val vcsw = rs.mapNotNull { it.stats["gen_vcsw"]?.toLongOrNull() }.sorted()
+            val invol = rs.mapNotNull { it.stats["proc_nvcsw"]?.toDoubleOrNull() }.sorted()
+            val idle = rs.filter { it.stats["idle_ms"] != "0" }.mapNotNull { it.stats["idle_cpu_ms"]?.toDoubleOrNull() }.sorted()
             line(
-                "%-32s median of %d: load %.1f ms, gen %.2f tok/s (range %.1f-%.1f), wall %.1f ms%s".format(
+                "%-44s median of %d: load %.1f ms, gen %.2f tok/s (range %.1f-%.1f), wall %.1f ms%s".format(
                     mode, rs.size, load.median(), tps.median(), tps.first(), tps.last(), wall.median(),
                     (if (first.isEmpty()) "" else ", first token (wall) %.1f ms".format(first.median())) +
-                        (if (vcsw.isEmpty()) "" else ", voluntary switches during gen %d".format(vcsw[vcsw.size / 2])),
+                        (if (invol.isEmpty()) "" else ", involuntary switches (process) %.0f".format(invol.median())) +
+                        (if (idle.isEmpty()) "" else ", idle cpu %.0f ms/s".format(idle.median() * 1000 / IDLE_MS)),
                 ),
             )
         }
@@ -143,6 +152,9 @@ internal class BenchProbe(private val ctx: PluginContext) {
         }
         runs.firstOrNull { it.mode == "worker" }?.stats?.get("vm_hwm_kb")?.let { line("worker peak RSS (VmHWM): $it kB, all of it outside the IDE process") }
         runs.firstOrNull { it.mode == "in-process" }?.ideRssDuringKb?.let { line("IDE VmRSS while generating in-process: $it kB") }
+        // A mode that silently loaded the other library would make the comparison meaningless.
+        val wrong = runs.filter { it.stats["ok"] == "true" && (it.stats["openmp"] == "true") == ("COGO_NO_OPENMP" in it.mode) }
+        line(if (wrong.isEmpty()) "PASS  every run used the CPU library its mode names" else "FAIL  wrong CPU library in: ${wrong.map { it.mode }.distinct()}")
         val hashes = runs.mapNotNull { it.stats["text_hash"] }.toSet()
         line(if (hashes.size == 1) "PASS  all ${runs.size} runs produced identical text (hash ${hashes.single()})" else "FAIL  outputs differ: $hashes")
         return out.toString()
@@ -163,6 +175,7 @@ internal class BenchProbe(private val ctx: PluginContext) {
         val pb = ProcessBuilder(worker.absolutePath, "--bench", name)
         pb.environment()["LD_LIBRARY_PATH"] = nativeDir.absolutePath
         if (resetAffinity) pb.environment()["COGO_RESET_AFFINITY"] = "1"
+        pb.environment()["COGO_IDLE_MS"] = IDLE_MS.toString()
         pb.environment().putAll(env)
         pb.redirectErrorStream(true)
         Log.i(ExecProbePlugin.TAG, "bench: run start: $mode")
@@ -233,7 +246,8 @@ internal class BenchProbe(private val ctx: PluginContext) {
             runCatching { server.close() }
             runCatching { pfd.close() }
         }
-        val wall = (System.nanoTime() - t0) / 1e6
+        // The deliberate idle period at the end of the run is not part of its cost.
+        val wall = (System.nanoTime() - t0) / 1e6 - (stats["idle_ms"]?.toDoubleOrNull() ?: 0.0)
         // The worker has nothing left to do once it has sent its stats. One that does not exit
         // promptly is itself a finding (an OpenMP team that keeps spinning at exit, say).
         var exitHangMs: Double? = null
@@ -321,6 +335,7 @@ internal class BenchProbe(private val ctx: PluginContext) {
         const val ROUNDS = 4
         const val RUN_TIMEOUT_MS = 90_000L
         const val EXIT_GRACE_MS = 5_000L
+        const val IDLE_MS = 1_000
         const val N_CTX = 1024
         const val N_PREDICT = 128
         const val PROMPT =

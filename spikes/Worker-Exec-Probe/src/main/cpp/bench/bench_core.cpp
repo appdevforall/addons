@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <mutex>
@@ -9,10 +10,12 @@
 
 #include <dirent.h>
 #include <sched.h>
+#include <sys/resource.h>
 #include <unistd.h>
 #include <cerrno>
 
 #include "ggml-backend.h"
+#include "ggml-cpu.h"
 #include "llama.h"
 
 int64_t bench_now_ns() {
@@ -51,18 +54,26 @@ static double ms_since(int64_t t0) { return (bench_now_ns() - t0) / 1e6; }
 
 // Same list and order as AI-Agent-Local's llama-android.cpp (CPU_VARIANTS).
 static const char *const CPU_VARIANTS[] = {
-    "libggml-cpu-android_armv8.6_1.so",
-    "libggml-cpu-android_armv8.2_2.so",
-    "libggml-cpu-android_armv8.2_1.so",
-    "libggml-cpu-android_armv8.0_1.so",
+    "android_armv8.6_1.so",
+    "android_armv8.2_2.so",
+    "android_armv8.2_1.so",
+    "android_armv8.0_1.so",
 };
+
+static bool env_is_1(const char *name) {
+    const char *v = getenv(name);
+    return v && strcmp(v, "1") == 0;
+}
 
 std::string bench_load_backend() {
     static std::once_flag once;
     static std::string loaded;
     std::call_once(once, [] {
-        for (const char *v : CPU_VARIANTS) {
-            if (ggml_backend_load(v) != nullptr) {
+        // Spike 5: the same variants built with GGML_OPENMP=OFF ship under another file name.
+        const std::string prefix = env_is_1("COGO_NO_OPENMP") ? "libggml-cpu-noomp-" : "libggml-cpu-";
+        for (const char *variant : CPU_VARIANTS) {
+            const std::string v = prefix + variant;
+            if (ggml_backend_load(v.c_str()) != nullptr) {
                 loaded = v;
                 break;
             }
@@ -70,6 +81,30 @@ std::string bench_load_backend() {
         llama_backend_init();
     });
     return loaded;
+}
+
+static ggml_backend_reg_t cpu_reg() {
+    return ggml_backend_dev_backend_reg(ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU));
+}
+
+// Whether the loaded CPU backend says it was built with OpenMP: checks the mode is what it claims.
+static bool backend_has_openmp() {
+    auto get = (ggml_backend_get_features_t) ggml_backend_reg_get_proc_address(cpu_reg(), "ggml_backend_get_features");
+    if (!get) return false;
+    for (ggml_backend_feature *f = get(cpu_reg()); f && f->name; f++) {
+        if (strcmp(f->name, "OPENMP") == 0) return true;
+    }
+    return false;
+}
+
+// Whole-process CPU time in ms and context switches. Unlike /proc/self/task, this includes threads
+// that have exited, which is every ggml thread when no threadpool is attached.
+static void process_usage(double *cpu_ms, long *vol, long *invol) {
+    rusage u{};
+    getrusage(RUSAGE_SELF, &u);
+    *cpu_ms = (u.ru_utime.tv_sec + u.ru_stime.tv_sec) * 1e3 + (u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e3;
+    *vol = u.ru_nvcsw;
+    *invol = u.ru_nivcsw;
 }
 
 // VmHWM (peak resident set) of this process, in kB, or -1.
@@ -156,6 +191,28 @@ std::string bench_run(const BenchParams &p, TokenSink sink, void *user) {
         llama_model_free(model);
         return error_json("llama_init_from_model failed");
     }
+    // Without OpenMP and without this, ggml starts and joins its threads for every graph.
+    ggml_threadpool_t pool = nullptr;
+    if (env_is_1("COGO_THREADPOOL")) {
+        auto pool_new = (decltype(ggml_threadpool_new) *) ggml_backend_reg_get_proc_address(cpu_reg(), "ggml_threadpool_new");
+        ggml_threadpool_params tpp = ggml_threadpool_params_default(n_threads);
+        pool = pool_new ? pool_new(&tpp) : nullptr;
+        if (!pool) {
+            llama_free(ctx);
+            llama_model_free(model);
+            return error_json("threadpool create failed");
+        }
+        llama_attach_threadpool(ctx, pool, nullptr);
+    }
+    // The context must go first: it still points at the pool.
+    auto release = [&] {
+        llama_free(ctx);
+        if (pool) {
+            auto pool_free = (decltype(ggml_threadpool_free) *) ggml_backend_reg_get_proc_address(cpu_reg(), "ggml_threadpool_free");
+            if (pool_free) pool_free(pool);
+        }
+        llama_model_free(model);
+    };
     const double ctx_ms = ms_since(t_ctx);
 
     const llama_vocab *vocab = llama_model_get_vocab(model);
@@ -174,8 +231,7 @@ std::string bench_run(const BenchParams &p, TokenSink sink, void *user) {
     const int64_t t_prompt = bench_now_ns();
     if (llama_decode(ctx, llama_batch_get_one(toks.data(), (int32_t) toks.size())) != 0) {
         llama_sampler_free(smpl);
-        llama_free(ctx);
-        llama_model_free(model);
+        release();
         return error_json("prompt decode failed");
     }
     const double prompt_ms = ms_since(t_prompt);
@@ -195,6 +251,9 @@ std::string bench_run(const BenchParams &p, TokenSink sink, void *user) {
     }
     long vol0, invol0;
     ctx_switches(self_comm[0] ? self_comm : nullptr, &vol0, &invol0);
+    double cpu0, cpu1;
+    long pvol0, pinvol0, pvol1, pinvol1;
+    process_usage(&cpu0, &pvol0, &pinvol0);
     const int64_t t_gen = bench_now_ns();
     char piece[256];
     for (; n_gen < p.n_predict; n_gen++) {
@@ -212,23 +271,42 @@ std::string bench_run(const BenchParams &p, TokenSink sink, void *user) {
         if (llama_decode(ctx, llama_batch_get_one(&tok, 1)) != 0) break;
     }
     const double gen_ms = ms_since(t_gen);
+    process_usage(&cpu1, &pvol1, &pinvol1);
     long vol1, invol1;
     ctx_switches(self_comm[0] ? self_comm : nullptr, &vol1, &invol1);
     const long hwm = vm_hwm_kb();
+    const double total_ms = ms_since(t_start);
+
+    // CPU time the process burns while the loaded model sits idle, as a resident worker does
+    // between requests.
+    const char *idle_env = getenv("COGO_IDLE_MS");
+    const int idle_ms = idle_env ? atoi(idle_env) : 0;
+    double idle_cpu_ms = 0;
+    if (idle_ms > 0) {
+        double c0, c1;
+        long v, i;
+        process_usage(&c0, &v, &i);
+        usleep((useconds_t) idle_ms * 1000);
+        process_usage(&c1, &v, &i);
+        idle_cpu_ms = c1 - c0;
+    }
 
     llama_sampler_free(smpl);
-    llama_free(ctx);
-    llama_model_free(model);
+    release();
 
-    char buf[1024];
+    char buf[1536];
     snprintf(buf, sizeof buf,
              "{\"ok\":true,\"variant\":\"%s\",\"threads\":%d,\"load_ms\":%.1f,\"ctx_ms\":%.1f,"
              "\"prompt_tokens\":%d,\"prompt_ms\":%.1f,\"first_token_ms\":%.1f,\"gen_tokens\":%d,"
              "\"gen_ms\":%.1f,\"tok_per_s\":%.2f,\"sink_ms\":%.2f,\"total_ms\":%.1f,"
-             "\"vm_hwm_kb\":%ld,\"text_hash\":\"%016llx\",\"affinity\":\"%s\",\"affinity_after\":\"%s\",\"gen_vcsw\":%ld,\"gen_nvcsw\":%ld}",
+             "\"vm_hwm_kb\":%ld,\"text_hash\":\"%016llx\",\"affinity\":\"%s\",\"affinity_after\":\"%s\",\"gen_vcsw\":%ld,\"gen_nvcsw\":%ld,"
+             "\"openmp\":%s,\"pool\":%s,\"gen_cpu_ms\":%.0f,\"proc_vcsw\":%ld,\"proc_nvcsw\":%ld,"
+             "\"idle_ms\":%d,\"idle_cpu_ms\":%.1f}",
              variant.c_str(), n_threads, load_ms, ctx_ms, (int) toks.size(), prompt_ms,
              first_token_ms, n_gen, gen_ms, n_gen > 0 ? n_gen / (gen_ms / 1000.0) : 0.0, sink_ms,
-             ms_since(t_start), hwm, (unsigned long long) fnv1a(text), affinity.c_str(),
-             bench_affinity().c_str(), vol1 - vol0, invol1 - invol0);
+             total_ms, hwm, (unsigned long long) fnv1a(text), affinity.c_str(),
+             bench_affinity().c_str(), vol1 - vol0, invol1 - invol0,
+             backend_has_openmp() ? "true" : "false", pool ? "true" : "false", cpu1 - cpu0,
+             pvol1 - pvol0, pinvol1 - pinvol0, idle_ms, idle_cpu_ms);
     return buf;
 }
