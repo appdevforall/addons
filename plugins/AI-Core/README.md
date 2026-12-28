@@ -116,7 +116,10 @@ Four rules the store applies, each of which was a bug before it was a rule:
   to the system prompt, because the local backend reuses its work on an unchanged
   prompt. The grammar is rebuilt for each turn after a lookup
   (`AgentTools.grammarAllowing`), so a tool is callable once it has been described
-  and not before. What was found lasts for one run; the next message looks again.
+  and not before. What was found stays callable for as long as the
+  lookup's answer is in the chat, and has to be looked up again once compaction or a
+  restart drops it. The server entries spell tool names as words (`list pulls`),
+  because a name the grammar forbids steers the model into a similar built-in.
 - **The grammar can spell every argument name, and typed values are restored.** It
   allows `[a-z_]+` plus each other name the offered tools declare, such as
   `repoName`. It writes every value as a string, so `ContributedArgs` turns `"5"`

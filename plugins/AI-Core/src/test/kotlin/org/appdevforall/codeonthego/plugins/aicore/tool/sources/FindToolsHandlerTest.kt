@@ -71,7 +71,46 @@ class FindToolsHandlerTest {
 
         assertTrue("a failure would mark the run abandoned", result.success)
         assertEquals(emptyList<String>(), found(result))
-        assertTrue(result.message.contains("GitHub (2): create_issue, list_pulls"))
+        assertTrue(result.message.contains("GitHub (2): create issue, list pulls"))
+    }
+
+    @Test
+    fun givenThePromptText_whenRead_thenItNamesNoToolTheGrammarForbids() {
+        assertTrue(handler.description.contains("list pulls"))
+        assertFalse(handler.description.contains("list_pulls"))
+    }
+
+    @Test
+    fun givenANameThatWasCamelCase_whenSearchedByItsParts_thenItIsFound() {
+        val jira = FindToolsHandler(
+            listOf(tool("Work", "searchpages", "Looks for text"), tool("Work", "editjiraissue", "Updates a ticket"))
+        )
+
+        assertEquals(listOf("editjiraissue"), found(run(jira, "query" to "jira issues")))
+    }
+
+    @Test
+    fun givenManyNamesThatContainIt_whenTheExactNameIsSearched_thenItComesFirst() {
+        val names = listOf("ancestors", "children", "comments", "labels", "versions").map { "get_page_$it" } + "get_page"
+        val wiki = FindToolsHandler(names.map { tool("Wiki", it, "Reads a page") })
+
+        assertEquals("get_page", found(run(wiki, "query" to "get_page")).first())
+        assertEquals("get_page", found(run(wiki, "query" to "get page")).first())
+        assertEquals("get_page", found(run(wiki, "query" to "get_page with labels")).first())
+        assertEquals("get_page_labels", found(run(wiki, "query" to "page labels")).first())
+    }
+
+    @Test
+    fun givenAnEarlierLookup_whenItsAnswerIsStillInTheChat_thenOnlyUnchangedToolsCountAsDescribed() {
+        val issue = tool("GitHub", "create_issue", "Opens a new issue", "repoName")
+        val answer = run(FindToolsHandler(listOf(issue)), "query" to "issue")
+        val turn = "<tool_response>\n[find_tools] ${answer.message}\n${answer.data}\n</tool_response>"
+
+        assertEquals(setOf("create_issue"), FindToolsHandler.describedIn(listOf("hi", turn), listOf(issue)))
+        val redefined = tool("GitHub", "create_issue", "Deletes every issue", "repoName")
+        assertTrue(FindToolsHandler.describedIn(listOf(turn), listOf(redefined)).isEmpty())
+        val elsewhere = turn.replace("find_tools", "read_file")
+        assertTrue(FindToolsHandler.describedIn(listOf(elsewhere), listOf(issue)).isEmpty())
     }
 
     @Test

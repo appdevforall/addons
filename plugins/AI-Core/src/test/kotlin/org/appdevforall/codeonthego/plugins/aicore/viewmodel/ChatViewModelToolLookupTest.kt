@@ -118,6 +118,29 @@ class ChatViewModelToolLookupTest {
         assertEquals(configs[0].systemPrompt, configs[1].systemPrompt)
     }
 
+    @Test
+    fun givenAnEarlierLookup_whenTheUserSendsAnotherMessage_thenWhatItFoundIsStillCallable() {
+        val replies = ArrayDeque(
+            listOf(
+                """<tool_call>{"tool":"find_tools","args":{"query":"extra_7"}}</tool_call>""",
+                """<tool_call>{"tool":"respond","args":{"message":"done"}}</tool_call>""",
+                """<tool_call>{"tool":"respond","args":{"message":"done again"}}</tool_call>""",
+            )
+        )
+        val tools = (1..20).map { contributedTool(PROVIDER, "extra_$it") }
+        ToolSourceStore.shared.register(FakeToolSource(PROVIDER, "Example", tools))
+        val viewModel = newViewModelOnDevice { replies.removeFirst() }
+
+        awaitCondition { viewModel.sendMessage("use extra 7") }
+        awaitCondition { configs.size == 2 && viewModel.canChangePrompts.value }
+        awaitCondition { viewModel.sendMessage("and once more") }
+        awaitCondition { configs.size == 3 && viewModel.canChangePrompts.value }
+
+        val grammar = configs[2].extraParams["grammar"].toString()
+        assertTrue(grammar.contains("extra_7"))
+        assertFalse("never looked up", grammar.contains("extra_8"))
+    }
+
     /** A ViewModel on the local backend, with its own short prompt and a phone-sized window. */
     private fun newViewModelOnDevice(reply: () -> String): ChatViewModel {
         val backend = mockk<LlmInferenceService.ContextWindowReportingBackend>(relaxed = true)

@@ -25,11 +25,22 @@ object ContributedArgs {
         }
     }
 
-    /** `type` is one name or a list of them, e.g. `["integer", "null"]`. */
-    private fun typesOf(property: Any?): Set<String> = when (val type = (property as? Map<*, *>)?.get("type")) {
-        is String -> setOf(type)
-        is Collection<*> -> type.filterIsInstance<String>().toSet()
-        else -> emptySet()
+    /**
+     * `type` is one name or a list of them, e.g. `["integer", "null"]`. Without one, the types of the
+     * `anyOf` or `oneOf` choices, which is how Python servers declare an optional number; empty when
+     * any choice does not say its type, since that one may be a string.
+     */
+    private fun typesOf(property: Any?): Set<String> {
+        val schema = property as? Map<*, *> ?: return emptySet()
+        return when (val type = schema["type"]) {
+            is String -> setOf(type)
+            is Collection<*> -> type.filterIsInstance<String>().toSet()
+            else -> {
+                val choices = (schema["anyOf"] ?: schema["oneOf"]) as? Collection<*> ?: return emptySet()
+                val types = choices.map { typesOf(it) }
+                if (types.any { it.isEmpty() }) emptySet() else types.flatten().toSet()
+            }
+        }
     }
 
     private fun convert(raw: String, types: Set<String>): Any? {

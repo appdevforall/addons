@@ -1206,8 +1206,10 @@ class ChatViewModel(
                 }
                 requiredTool?.let { AgentTrace.stage("VERIFY", "required=$it on the first turn") }
                 var firstTurn = true
-                // What this run's lookups have found, which the grammar allows from the next turn on.
-                val foundTools = mutableSetOf<String>()
+                // What lookups have found, which the grammar allows from the next turn on; starts with
+                // what earlier messages' lookups left in the chat.
+                val foundTools = FindToolsHandler
+                    .describedIn(history.map { it.content }, tools.contributedHandlers).toMutableSet()
                 // The step the loop announced last, for the status line.
                 var runStep: RunStep? = null
                 // Whether the run's turns are dropped; only a Stop, so a failure keeps the tool calls that ran.

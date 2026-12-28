@@ -196,6 +196,12 @@
       server can advertise ninety tools, which would fill the whole context window
       on its own, so the agent describes the first twelve to the model. Enable the
       few you actually want in the providing plugin's settings.</li>
+    <li><b>A model on the device looks tools up.</b> It has less room, so with more
+      than four of these tools it is not shown them. It calls <code>find_tools</code>
+      to search them by words, then calls one that was found. That takes an extra
+      step, so requests are quicker with four or fewer switched on. The search uses
+      the lists already loaded, not the network. This applies while the backend's own
+      short prompt is on.</li>
   </ul>
 
   <h2>Attaching context files</h2>

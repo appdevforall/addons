@@ -171,7 +171,7 @@ class CompactToolSetTest {
         val definition = PromptToolCatalog.definitions(compactWith(90), "respond", shippedConfig)
             .single { it.name == FindToolsHandler.TOOL_NAME }
 
-        assertTrue(definition.description, definition.description.contains("Many (90): extra_1, extra_2"))
+        assertTrue(definition.description, definition.description.contains("Many (90): extra 1, extra 2"))
         assertTrue(
             "${definition.description.length} characters",
             definition.description.length <
