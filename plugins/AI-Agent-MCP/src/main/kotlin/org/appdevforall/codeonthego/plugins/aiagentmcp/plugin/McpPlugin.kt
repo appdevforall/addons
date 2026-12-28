@@ -43,8 +43,10 @@ private const val TAG = "$LOG_PREFIX.McpPlugin"
  * Connects the Agent to Model Context Protocol servers.
  *
  * Deliberately a plugin of its own rather than part of AI Core: everything here is network work,
- * so it declares `network.access`, plus `debugger.endpoints` to read the SQLite debugger endpoints
- * Code on the Go stores, and nothing else, while AI Core declares the filesystem, shell and project
+ * so it declares `network.access`, plus `debugger.endpoints`, and nothing else. That permission reads the
+ * SQLite debugger endpoints Code on the Go stores and, for `read_sql_template` only, lets Code on the Go list
+ * and render the project's `*.sql.peb` templates and read its Room schemas for the plugin, which opens no
+ * file itself. AI Core declares the filesystem, shell and project
  * permissions its own tools need and no network at all.
  */
 class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
@@ -146,6 +148,7 @@ class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
         const val TOOLTIP_TAG_HEADER_VALUE = "mcp_header_value"
         const val TOOLTIP_TAG_HEADER_REMOVE = "mcp_header_remove"
         const val TOOLTIP_TAG_BACK = "mcp_back"
+        const val TOOLTIP_TAG_ALLOW_DATABASE_WRITES = "mcp_allow_database_writes"
 
         /**
          * Logs a failure that escaped a coroutine of [newScope]. Platform logging, not
@@ -646,12 +649,14 @@ class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
                 add-on, you must also install AI Core. Then go to <b>Preferences → MCP
                 servers</b> and add a server. Each tool stays off until you turn it
                 on.<br><br>The one exception is the SQLite debugger entry that CoGo adds
-                for an app you build with the SQLite debugger: four of its read-only tools
-                start on (list databases, get schema, query, and get events). This version
-                doesn't list that entry on the MCP servers screen.<br><br>The Agent asks for
-                your approval every time it uses a tool. For those four, you can choose
-                Always Allow, which lasts for the rest of the chat (needs AI Core 3.6.0 or
-                later).
+                for an app you build with the SQLite debugger: up to five of its read-only tools
+                start on (list databases, get schema, query, get events, and read SQL template when the debugger offers it). This version
+                doesn't list that entry on the MCP servers screen. Its tool that changes the
+                app's database, execute, stays off until you turn on <b>Let the Agent change
+                app databases</b> on that screen.<br><br>The Agent asks for your approval
+                every time it uses a tool. For those, you can choose Always Allow,
+                which lasts for the rest of the chat (needs AI Core 3.6.0 or later). Never
+                for execute.
             """.trimIndent(),
             buttons = listOf(
                 PluginTooltipButton(
@@ -687,6 +692,27 @@ class McpPlugin : IPlugin, SettingsExtension, DocumentationExtension {
                 Each tool has its own switch. The tool list comes from the last time CoGo
                 connected to the server. If the list is empty, tap <b>Connect</b>. The
                 server may not have been reachable when CoGo started.
+            """.trimIndent(),
+            buttons = listOf(
+                PluginTooltipButton(
+                    description = "Learn more",
+                    uri = "i/ai-addons-other.html#mcp",
+                    order = 0,
+                    directPath = true,
+                ),
+            ),
+        ),
+        PluginTooltipEntry(
+            tag = TOOLTIP_TAG_ALLOW_DATABASE_WRITES,
+            summary = "Lets the Agent change the databases of apps you build with the SQLite debugger. It asks you before every change.",
+            detail = """
+                When this is on, each app's SQLite debugger entry offers its execute tool,
+                which runs one SQL statement that changes data or the schema. The Agent asks
+                for your approval every time, and Always Allow is never offered for it.<br><br>
+                A change is saved at once and can't be undone. For an app that uses Room, a
+                first change that doesn't say the Agent knows about Room is refused, and the
+                Agent has to send it again, which asks you again. Room doesn't notice the
+                change, so the app can show old data until it reads the database again.
             """.trimIndent(),
             buttons = listOf(
                 PluginTooltipButton(

@@ -99,6 +99,9 @@ class ClaudeBackend(
      */
     private val activeStreams = ConcurrentHashMap.newKeySet<ActiveStream>()
 
+    /** The messages this backend's calls came from; see [CallLedger]. */
+    private val ledger = CallLedger()
+
     companion object {
         /** Backend id, as persisted by AI Core when the user selects this backend. */
         const val BACKEND_ID = "claude"
@@ -364,31 +367,54 @@ class ClaudeBackend(
             try {
                 val startTime = System.currentTimeMillis()
                 val model = getModelName()
-                val conversation =
-                    ClaudeRequestBuilder.conversation(history, prompt, config.systemPrompt)
-                val body = ClaudeRequestBuilder.body(
-                    conversation, model, stream = true, config, tools, knownCapabilities(model)
-                )
-                Log.i(
-                    TAG,
-                    "REQUEST | model=$model turns=${conversation.messages.length()} " +
-                        "tools=${tools.size} " + tools.joinToString(",") { it.name }
-                )
+                // Only a request that declares tools may carry tool_use blocks.
+                val saved = if (tools.isEmpty()) null else ledger::content
+                val paired = ClaudeRequestBuilder.conversation(history, prompt, config.systemPrompt, saved)
 
-                var attempt: TurnAssembler? = null
-                val turn = TransientRetry.run(
-                    delivered = { (attempt?.chunks ?: 0) > 0 },
-                    onRetry = { e, retry, wait ->
-                        context.logger.warn(
-                            "ClaudeBackend: ${(e as? ClaudeHttpException)?.statusCode} from the API; " +
-                                "retry $retry of ${TransientRetry.MAX_RETRIES} in ${wait}ms"
-                        )
+                val turn = CallLedger.pairedOrText(
+                    paired = paired.nativeHits > 0,
+                    onFallback = { e ->
+                        Log.w(TAG, "NATIVE_HISTORY | refused (${(e as? ClaudeHttpException)?.statusCode}); retrying as text")
                     },
-                ) {
-                    // A fresh assembler per attempt, so a retried turn cannot report a call twice.
-                    TurnAssembler { chunk -> callback.onToken(chunk) }.also { assembler ->
-                        attempt = assembler
-                        streamOnce(body, ClaudeRequestBuilder.betas(model), stream, assembler)
+                ) { useLedger ->
+                    val conversation = if (useLedger || paired.nativeHits == 0) {
+                        paired
+                    } else {
+                        ClaudeRequestBuilder.conversation(history, prompt, config.systemPrompt)
+                    }
+                    val body = ClaudeRequestBuilder.body(
+                        conversation, model, stream = true, config, tools, knownCapabilities(model)
+                    )
+                    Log.i(
+                        TAG,
+                        "REQUEST | model=$model turns=${conversation.messages.length()} " +
+                            "tools=${tools.size} " + tools.joinToString(",") { it.name }
+                    )
+                    // Roles and block types only: never a key, never content.
+                    if (conversation.nativeHits + conversation.nativeMisses > 0 || conversation !== paired) {
+                        Log.i(
+                            TAG,
+                            "NATIVE_HISTORY | ${if (conversation.nativeHits > 0) "hit" else "miss"} " +
+                                "paired=${conversation.nativeHits} text=${conversation.nativeMisses} " +
+                                ClaudeRequestBuilder.shape(conversation.messages)
+                        )
+                    }
+
+                    var attempt: TurnAssembler? = null
+                    TransientRetry.run(
+                        delivered = { (attempt?.chunks ?: 0) > 0 },
+                        onRetry = { e, retry, wait ->
+                            context.logger.warn(
+                                "ClaudeBackend: ${(e as? ClaudeHttpException)?.statusCode} from the API; " +
+                                    "retry $retry of ${TransientRetry.MAX_RETRIES} in ${wait}ms"
+                            )
+                        },
+                    ) {
+                        // A fresh assembler per attempt, so a retried turn cannot report a call twice.
+                        TurnAssembler { chunk -> callback.onToken(chunk) }.also { assembler ->
+                            attempt = assembler
+                            streamOnce(body, ClaudeRequestBuilder.betas(model), stream, assembler)
+                        }
                     }
                 }
                 val result = turn.finish()
@@ -415,6 +441,8 @@ class ClaudeBackend(
                     }
 
                     is TurnAssembler.Result.Reply -> {
+                        // Saved before the calls are reported, so their results can pair with it.
+                        result.content?.let(ledger::record)
                         // Reported after the stream, so a call is never acted on before it is complete.
                         for (call in result.calls) {
                             Log.i(

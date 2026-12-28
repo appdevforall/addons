@@ -31,6 +31,7 @@ object McpServerStore {
     private const val KEY_SERVERS = "servers"
     private const val KEY_TOKEN_PREFIX = "token_"
     private const val KEY_HEADERS_PREFIX = "headers_"
+    private const val KEY_ALLOW_DATABASE_WRITES = "allowDatabaseWrites"
 
     private const val FIELD_ID = "id"
     private const val FIELD_NAME = "name"
@@ -267,6 +268,48 @@ object McpServerStore {
             upsertLocked(server.copy(enabled = enabled))
         }
         fireChanged()
+    }
+
+    /**
+     * Whether the SQLite debugger entries offer their tools that change an app's database
+     * (`ReadOnlyTrust.WRITE_TOOLS`, ADFA-7300). Off unless the user switched it on; every call of
+     * such a tool still asks, and none is read-only, so "Always Allow" never covers one.
+     *
+     * Read under [lock], as [setAllowDatabaseWrites] stores it: a failed commit leaves its value in
+     * SharedPreferences' memory until the rollback, and a read in between offered the write tools on
+     * a switch that was never stored. Nothing run under [lock] waits for a lock that its holder may
+     * hold while waiting for [lock], so a caller holding its own may read this. It waits for the
+     * write in flight: a save of the switch holds [lock] for its commit, and for a rollback when the
+     * commit fails.
+     */
+    fun allowDatabaseWrites(): Boolean = synchronized(lock) {
+        prefs()?.getBoolean(KEY_ALLOW_DATABASE_WRITES, false) ?: false
+    }
+
+    /**
+     * Switches [allowDatabaseWrites], then tells the listeners, so the Agent's tool list follows.
+     *
+     * @return false when the value could not be stored, and the switch is then unchanged. A failed
+     *   commit still leaves the new value in SharedPreferences' memory, where it would hold until the
+     *   app restarts and then turn back, so it is put back to the stored one.
+     */
+    fun setAllowDatabaseWrites(allow: Boolean): Boolean {
+        val prefs = prefs() ?: return false
+        // The read, the commit and the rollback are one step under [lock]: interleaved with another
+        // thread's save, a failed one put back the value from before that save, undoing it.
+        val stored = synchronized(lock) {
+            val before = prefs.getBoolean(KEY_ALLOW_DATABASE_WRITES, false)
+            if (prefs.edit().putBoolean(KEY_ALLOW_DATABASE_WRITES, allow).commit()) {
+                true
+            } else {
+                Log.w(TAG, "Could not store the database-writes switch")
+                prefs.edit().putBoolean(KEY_ALLOW_DATABASE_WRITES, before).commit()
+                false
+            }
+        }
+        // Outside the lock, as every listener call: a listener may read the store.
+        if (stored) fireChanged()
+        return stored
     }
 
     /**

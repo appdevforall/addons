@@ -15,8 +15,14 @@ internal sealed interface ClaudeStreamEvent {
     /** `message_start`: names the model actually serving the turn, which a fallback can change. */
     data class Started(val model: String?) : ClaudeStreamEvent
 
-    /** A `text_delta`: reply text, shown as it arrives. */
-    data class Text(val text: String) : ClaudeStreamEvent
+    /** A `text_delta` for the block at [index]: reply text, shown as it arrives. */
+    data class Text(val text: String, val index: Int = -1) : ClaudeStreamEvent
+
+    /** A `thinking_delta` for the block at [index]; kept to send the block back, never shown. */
+    data class ThinkingDelta(val index: Int, val thinking: String) : ClaudeStreamEvent
+
+    /** A `signature_delta` for the thinking block at [index]; sent back exactly as received. */
+    data class SignatureDelta(val index: Int, val signature: String) : ClaudeStreamEvent
 
     /** A `tool_use` block opened at [index]; its input follows as [ToolInput] fragments. */
     data class ToolStart(val index: Int, val id: String, val name: String) : ClaudeStreamEvent
@@ -30,9 +36,12 @@ internal sealed interface ClaudeStreamEvent {
      * block is never shown, but is proof the model was working when a turn ends with no text.
      *
      * @property type the block's `type`
-     * @property text text the block opened with, which for a `text` block is reply text
+     * @property text text the block opened with, which for a `text` block is reply text and for a
+     *   `thinking` block its thinking
+     * @property data a `redacted_thinking` block's encrypted data, which arrives whole here
      */
-    data class BlockOpened(val index: Int, val type: String, val text: String = "") : ClaudeStreamEvent
+    data class BlockOpened(val index: Int, val type: String, val text: String = "", val data: String = "") :
+        ClaudeStreamEvent
 
     /**
      * A `fallback` block at [index]: a safety classifier declined the requested model and the
@@ -53,7 +62,7 @@ internal sealed interface ClaudeStreamEvent {
      */
     data class Failure(val errorType: String?, val message: String?) : ClaudeStreamEvent
 
-    /** A line with nothing to act on: framing, `ping`, block stops, signatures, usage. */
+    /** A line with nothing to act on: framing, `ping`, block stops, usage. */
     data object Ignored : ClaudeStreamEvent
 
     /** A `data:` payload that is not the JSON it should be. */
@@ -126,6 +135,8 @@ internal sealed interface ClaudeStreamEvent {
                 )
 
                 // A text block can open with text already in it; every one seen so far is empty.
+                "thinking" -> BlockOpened(index, "thinking", block.optString("thinking"))
+                "redacted_thinking" -> BlockOpened(index, "redacted_thinking", data = block.optString("data"))
                 else -> BlockOpened(index, block.optString("type"), block.optString("text"))
             }
         }
@@ -134,9 +145,14 @@ internal sealed interface ClaudeStreamEvent {
         private fun blockDelta(json: JSONObject): ClaudeStreamEvent {
             val delta = json.optJSONObject("delta") ?: return Malformed("block delta without delta")
             return when (delta.optString("type")) {
-                "text_delta" -> delta.optString("text").takeIf { it.isNotEmpty() }?.let(::Text) ?: Ignored
+                "text_delta" ->
+                    delta.optString("text").takeIf { it.isNotEmpty() }?.let { Text(it, json.optInt("index", -1)) }
+                        ?: Ignored
                 "input_json_delta" -> ToolInput(json.optInt("index", -1), delta.optString("partial_json"))
-                // thinking_delta, signature_delta, citations_delta: nothing the transcript shows.
+                // Not shown, but a tool call's turn is sent back with its thinking, signed as received.
+                "thinking_delta" -> ThinkingDelta(json.optInt("index", -1), delta.optString("thinking"))
+                "signature_delta" -> SignatureDelta(json.optInt("index", -1), delta.optString("signature"))
+                // citations_delta: nothing the transcript shows.
                 else -> Ignored
             }
         }
