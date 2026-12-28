@@ -33,8 +33,8 @@ object LintHelp {
                 summary = "Adds lint's libraries to the phone.",
                 detail =
                     """
-                    <p>Uses about 110 MB of storage, and about 300 MB more while it installs. No connection is
-                    needed.</p>
+                    <p>Needs about 450 MB of free storage while it installs. Afterwards, lint uses about 110 MB.
+                    No connection is needed.</p>
                     <p>An update of Code on the Go can remove the libraries. If it does, install them again
                     here.</p>
                     """.trimIndent(),
