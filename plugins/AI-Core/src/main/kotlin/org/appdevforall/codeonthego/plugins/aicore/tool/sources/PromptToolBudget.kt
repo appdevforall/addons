@@ -59,10 +59,11 @@ object PromptToolBudget {
     )
 
     /**
-     * Contributed tools admitted when the built-ins are [COMPACT_BUILT_INS], in place of
+     * Contributed tools described when the built-ins are [COMPACT_BUILT_INS], in place of
      * [MAX_CONTRIBUTED_TOOLS]. Twelve contributed descriptions at [MAX_DESCRIPTION_CHARS] each can run
      * to more text than the whole compact built-in list, so without this a user with several tool
-     * sources would read the saving back as prompt.
+     * sources would read the saving back as prompt. With more than this many, none is described and
+     * the model looks them up through [FindToolsHandler] instead.
      */
     const val COMPACT_MAX_CONTRIBUTED_TOOLS = 4
 
@@ -117,6 +118,8 @@ object PromptToolBudget {
      * @param builtIns the built-in tool names to keep, or null for every one.
      * @param maxContributed how many contributed tools to admit; [MAX_CONTRIBUTED_TOOLS] unless the
      *   caller is offering [COMPACT_BUILT_INS], when it is [COMPACT_MAX_CONTRIBUTED_TOOLS].
+     *   [FindToolsHandler], when present, is offered whatever [builtIns] says, and then no
+     *   contributed tool is described or counted as dropped: the model can look every one up.
      * @return the definitions to send plus what the budget cost.
      */
     fun apply(
@@ -128,10 +131,11 @@ object PromptToolBudget {
         val dropped = mutableListOf<String>()
         var admitted = 0
         var truncated = 0
+        val lookedUp = handlers.any { it is FindToolsHandler }
 
         for (handler in handlers) {
             if (handler !is ContributedToolHandler) {
-                if (builtIns != null && handler.toolName !in builtIns) continue
+                if (builtIns != null && handler.toolName !in builtIns && handler !is FindToolsHandler) continue
                 definitions += LlmInferenceService.ToolDefinition(
                     handler.toolName,
                     handler.description,
@@ -140,27 +144,45 @@ object PromptToolBudget {
                 continue
             }
 
+            if (lookedUp) continue
             if (admitted >= maxContributed) {
                 dropped += handler.toolName
                 continue
             }
             admitted++
 
-            val flattened = ContributedText.flatten(handler.description)
-            val description = if (flattened.length > MAX_DESCRIPTION_CHARS) {
-                truncated++
-                flattened.take(MAX_DESCRIPTION_CHARS).trimEnd() + "…"
-            } else {
-                flattened
-            }
+            val described = describe(handler)
+            if (described.truncated) truncated++
             definitions += LlmInferenceService.ToolDefinition(
                 handler.toolName,
-                description + argumentHint(handler.parametersSchema),
+                described.text,
                 handler.parametersSchema,
             )
         }
 
         return Budgeted(definitions, dropped, truncated)
+    }
+
+    /**
+     * A contributed tool as the model reads it.
+     * @property text its description on one line, capped, and the argument names it takes.
+     * @property truncated whether the cap shortened the description.
+     */
+    data class Described(val text: String, val truncated: Boolean)
+
+    /**
+     * Words one contributed tool for the model, the same whether the prompt lists it or
+     * [FindToolsHandler] answers with it.
+     *
+     * @param handler the tool.
+     * @return its text.
+     */
+    fun describe(handler: ContributedToolHandler): Described {
+        val flattened = ContributedText.flatten(handler.description)
+        val truncated = flattened.length > MAX_DESCRIPTION_CHARS
+        val description =
+            if (truncated) flattened.take(MAX_DESCRIPTION_CHARS).trimEnd() + "…" else flattened
+        return Described(description + argumentHint(handler.parametersSchema), truncated)
     }
 
     /**

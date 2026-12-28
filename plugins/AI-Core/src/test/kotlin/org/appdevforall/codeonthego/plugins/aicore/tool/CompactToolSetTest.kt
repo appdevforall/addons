@@ -5,10 +5,12 @@ import org.appdevforall.codeonthego.plugins.aicore.prompt.PromptToolCatalog
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.shippedConfig
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FakeToolSource
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FindToolsHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.PromptToolBudget
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.contributedTool
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
@@ -117,29 +119,70 @@ class CompactToolSetTest {
         }
     }
 
-    @Test
-    fun givenSeveralContributedTools_whenTheCompactSetIsChosen_thenOnlyTheFirstFewAreOffered() {
-        // Twelve contributed descriptions can outweigh the whole compact built-in list.
+    private fun compactWith(count: Int, schema: Map<String, Any> = emptyMap()): AgentTools {
         val provider = "com.example.manytools"
-        val store = ToolSourceStore().apply {
-            register(FakeToolSource(provider, tools = (1..6).map { contributedTool(provider, "extra_$it") }))
-        }
-        val withSources =
-            AgentTools.build(builtIns, store, ToolApprovalManager({ shippedConfig }), terminalTool = "respond")
-        val compactWithSources = withSources.forBackend(callsToolsNatively = false, hasOwnPrompt = true, contextWindowTokens = 16_384)
+        val offered = (1..count).map { contributedTool(provider, "extra_$it").copy(parametersSchema = schema) }
+        val store = ToolSourceStore().apply { register(FakeToolSource(provider, "Many", offered)) }
+        return AgentTools.build(builtIns, store, ToolApprovalManager({ shippedConfig }), terminalTool = "respond")
+            .forBackend(callsToolsNatively = false, hasOwnPrompt = true, contextWindowTokens = 16_384)
+    }
 
-        fun contributedOffered(tools: AgentTools): Int {
-            val contributed = tools.contributedHandlers.map { it.toolName }.toSet()
-            return namesIn(tools).count { it in contributed }
-        }
+    private fun contributedOffered(tools: AgentTools): Int =
+        namesIn(tools).count { name -> tools.contributedHandlers.any { it.toolName == name } }
 
-        assertEquals(6, contributedOffered(withSources))
-        assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, contributedOffered(compactWithSources))
-        assertEquals(
-            "what the cap left out must be nameable",
-            6 - PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS,
-            compactWithSources.promptTools.droppedTools.size,
+    @Test
+    fun givenAsManyContributedToolsAsFit_whenTheCompactSetIsChosen_thenTheyAreDescribedDirectly() {
+        // A lookup costs a whole turn, so it is not asked for when the tools fit in the prompt.
+        val tools = compactWith(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
+
+        assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, contributedOffered(tools))
+        assertFalse(FindToolsHandler.TOOL_NAME in namesIn(tools))
+        assertFalse(grammarAllows(tools, FindToolsHandler.TOOL_NAME))
+    }
+
+    @Test
+    fun givenMoreContributedToolsThanFit_whenTheCompactSetIsChosen_thenOneLookupToolStandsInForAll() {
+        val tools = compactWith(90)
+
+        assertEquals(0, contributedOffered(tools))
+        assertTrue(FindToolsHandler.TOOL_NAME in namesIn(tools))
+        assertTrue(grammarAllows(tools, FindToolsHandler.TOOL_NAME))
+        assertFalse("not described yet, so not callable yet", grammarAllows(tools, "extra_7"))
+        assertEquals("every tool can still be reached", emptyList<String>(), tools.promptTools.droppedTools)
+    }
+
+    @Test
+    fun givenALookup_whenTheNextTurnsGrammarIsBuilt_thenItAllowsWhatWasFoundAndItsArguments() = runBlocking {
+        val tools = compactWith(20, mapOf("properties" to mapOf("repoName" to mapOf("type" to "string"))))
+        val call = ToolCall(FindToolsHandler.TOOL_NAME, mapOf("query" to "extra_7"))
+
+        val results = tools.executor.execute(listOf(call))
+        val grammar = tools.grammarAllowing(FindToolsHandler.foundBy(listOf(call), results))
+
+        assertTrue(grammar.contains("\\\"extra_7\\\""))
+        assertTrue(grammar.contains("[a-z_]+ | \"repoName\""))
+        assertTrue("the built-ins stay callable", grammar.contains("\\\"read_file\\\""))
+        assertTrue(grammar.contains("\\\"respond\\\""))
+        assertFalse("the run's first turn is unchanged", grammarAllows(tools, "extra_7"))
+    }
+
+    @Test
+    fun givenManyTools_whenThePromptIsWorded_thenTheLookupNamesTheServerAndCostsLessThanFourTools() {
+        val definition = PromptToolCatalog.definitions(compactWith(90), "respond", shippedConfig)
+            .single { it.name == FindToolsHandler.TOOL_NAME }
+
+        assertTrue(definition.description, definition.description.contains("Many (90): extra_1, extra_2"))
+        assertTrue(
+            "${definition.description.length} characters",
+            definition.description.length <
+                PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS * PromptToolBudget.MAX_DESCRIPTION_CHARS,
         )
+    }
+
+    @Test
+    fun givenAFullToolSet_whenItIsBuilt_thenTheLookupToolIsNotOffered() {
+        assertFalse(FindToolsHandler.TOOL_NAME in namesIn(full))
+        assertFalse(grammarAllows(full, FindToolsHandler.TOOL_NAME))
     }
 
     private companion object {

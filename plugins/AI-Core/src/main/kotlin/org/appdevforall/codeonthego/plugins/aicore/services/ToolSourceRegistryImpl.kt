@@ -132,8 +132,24 @@ class ToolSourceRegistryImpl(
         override val displayName: String,
     ) : ContributedToolSource {
 
-        override fun listTools(): List<ContributedTool> =
-            delegate.listTools().orEmpty().mapNotNull(::toContributedTool)
+        override fun listTools(): List<ContributedTool> {
+            val groups = groupNamesByTool()
+            return delegate.listTools().orEmpty().mapNotNull { toContributedTool(it, groups) }
+        }
+
+        /**
+         * Which group each tool is in, by the tool's own name; empty when the source has no groups
+         * or fails describing them, which costs the names and not the tools.
+         */
+        private fun groupNamesByTool(): Map<String, String> = try {
+            (delegate as? ToolSourceRegistry.GroupedToolSource)?.toolGroups.orEmpty()
+                .filterNotNull()
+                .flatMap { group -> group.toolNames.orEmpty().map { it.trim() to group.displayName.orEmpty() } }
+                .toMap()
+        } catch (e: Throwable) {
+            Log.w(TAG, "Source '$providerId' threw listing its groups", e)
+            emptyMap()
+        }
 
         override fun invoke(
             callId: String,
@@ -151,9 +167,13 @@ class ToolSourceRegistryImpl(
         /**
          * Copies a host spec across, or drops it.
          * @param spec the provider's tool spec.
+         * @param groups the group name of each tool that has one.
          * @return the internal tool, or null when the spec is unusable.
          */
-        private fun toContributedTool(spec: ToolSourceRegistry.ToolSpec?): ContributedTool? {
+        private fun toContributedTool(
+            spec: ToolSourceRegistry.ToolSpec?,
+            groups: Map<String, String>,
+        ): ContributedTool? {
             val name = spec?.name?.trim().orEmpty()
             if (spec == null || name.isEmpty()) {
                 Log.w(TAG, "Source '$providerId' offered a tool with no name; dropping it")
@@ -166,6 +186,7 @@ class ToolSourceRegistryImpl(
                 parametersSchema = spec.parametersSchema.orEmpty(),
                 requiresApproval = spec.requiresApproval(),
                 readOnly = spec.isReadOnly,
+                group = groups[name]?.takeIf { it.isNotBlank() },
             )
         }
 

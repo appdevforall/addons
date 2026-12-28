@@ -13,6 +13,7 @@ package org.appdevforall.codeonthego.plugins.aicore.tool.sources
  * @property requiresApproval what the source declared; carried for a host-side allowlist to honour
  *   one day, but not honoured today — see [ContributedToolHandler.requiresApproval].
  * @property readOnly whether the tool is free of side effects.
+ * @property group the group its source lists it in, e.g. the MCP server's name; null when it has none.
  */
 data class ContributedTool(
     val providerId: String,
@@ -21,6 +22,7 @@ data class ContributedTool(
     val parametersSchema: Map<String, Any> = emptyMap(),
     val requiresApproval: Boolean = true,
     val readOnly: Boolean = false,
+    val group: String? = null,
 )
 
 /**

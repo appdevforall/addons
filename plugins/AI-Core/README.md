@@ -107,6 +107,21 @@ Four rules the store applies, each of which was a bug before it was a rule:
   advertise ninety tools; the cap lives here because every backend renders the
   tool list itself, including backends written elsewhere. Drops are logged once
   per rebuild.
+- **A small on-device model looks tools up instead.** Its compact prompt describes
+  up to 4 contributed tools. With more than that it describes none, and offers
+  `find_tools` (`FindToolsHandler`) with one short entry per server. The model
+  searches by words or server, gets at most 5 tools back with their argument names,
+  and calls one on its next turn. The search reads the lists already cached at
+  startup, so it never uses the network. The answer is a tool result, not a change
+  to the system prompt, because the local backend reuses its work on an unchanged
+  prompt. The grammar is rebuilt for each turn after a lookup
+  (`AgentTools.grammarAllowing`), so a tool is callable once it has been described
+  and not before. What was found lasts for one run; the next message looks again.
+- **The grammar can spell every argument name, and typed values are restored.** It
+  allows `[a-z_]+` plus each other name the offered tools declare, such as
+  `repoName`. It writes every value as a string, so `ContributedArgs` turns `"5"`
+  back into a number (or a boolean) where the tool's schema asks for one. Array and
+  object arguments are still sent as text.
 - **A provider's failure costs one tool call, never the run.** A source that
   throws while listing is skipped whole; one that throws, hangs or completes with
   nothing while invoking yields a failed `ToolResult`, and stopping the run

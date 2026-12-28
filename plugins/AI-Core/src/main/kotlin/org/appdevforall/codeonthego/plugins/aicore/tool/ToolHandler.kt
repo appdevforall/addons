@@ -13,7 +13,8 @@ interface ToolHandler {
 
     /**
      * What this tool does, for a contributed tool, which brings its own. Empty for a built-in: its
-     * wording, arguments included, is `tool_descriptions.yml`'s; see `ToolDescriptions`.
+     * wording, arguments included, is `tool_descriptions.yml`'s; see `ToolDescriptions`. A built-in
+     * that sets it has it added after that wording, for what only the code knows.
      */
     val description: String
         get() = ""

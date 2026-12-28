@@ -99,7 +99,7 @@ object ToolDescriptions {
             "${config.builtInTools.label}.$name is missing; every built-in tool needs a description"
         }
 
-    /** The definition with [text]'s wording; the argument shape stays as the code declared it. */
+    /** The definition with [text]'s wording, before any the tool adds itself; the argument shape stays as the code declared it. */
     private fun describe(
         definition: ToolDefinition,
         text: ToolText,
@@ -121,7 +121,11 @@ object ToolDescriptions {
         } else {
             schema + ("properties" to describeArguments(properties, text, terminalTool))
         }
-        return ToolDefinition(definition.name, render(text.description, terminalTool), described)
+        // Blank for every built-in but find_tools, whose list of servers no config can word.
+        val description = listOf(render(text.description, terminalTool), definition.description.orEmpty())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        return ToolDefinition(definition.name, description, described)
     }
 
     /** Each argument's schema with its description added, in the order the code declared them. */

@@ -46,6 +46,8 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.ToolExecutionTracker
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolOutputBudget
 import org.appdevforall.codeonthego.plugins.aicore.tool.pathsIn
+import org.appdevforall.codeonthego.plugins.aicore.tool.withExtraParam
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FindToolsHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.PathGuard
@@ -525,6 +527,7 @@ class ChatViewModel(
         approvalManager = approvalManager,
         toolExecutionTracker = toolExecutionTracker,
         terminalTool = RESPOND_TOOL,
+        toolOutputBudget = toolOutputBudget,
     ).also(::logPromptBudget)
 
     /**
@@ -1203,6 +1206,8 @@ class ChatViewModel(
                 }
                 requiredTool?.let { AgentTrace.stage("VERIFY", "required=$it on the first turn") }
                 var firstTurn = true
+                // What this run's lookups have found, which the grammar allows from the next turn on.
+                val foundTools = mutableSetOf<String>()
                 // The step the loop announced last, for the status line.
                 var runStep: RunStep? = null
                 // Whether the run's turns are dropped; only a Stop, so a failure keeps the tool calls that ran.
@@ -1223,12 +1228,21 @@ class ChatViewModel(
                             withContext(Dispatchers.Main) {
                                 setState(AgentState.Processing(str(R.string.msg_generating), runStep))
                             }
+                            val runConfig = if (foundTools.isEmpty()) config else {
+                                config.withExtraParam(EXTRA_PARAM_GRAMMAR, tools.grammarAllowing(foundTools))
+                            }
                             val turnConfig = requiredTool?.takeIf { firstTurn }
-                                ?.let { VerificationPolicy.requiring(config, it) } ?: config
+                                ?.let { VerificationPolicy.requiring(runConfig, it) } ?: runConfig
                             firstTurn = false
                             runModelTurn(llmService, turns, turnConfig, toolDefinitions, epoch)
                         },
-                        executeTools = { calls -> executeToolCalls(tools, calls, runStep) },
+                        executeTools = { calls ->
+                            executeToolCalls(tools, calls, runStep).also { results ->
+                                val found = FindToolsHandler.foundBy(calls, results)
+                                if (found.isNotEmpty()) AgentTrace.stage("TOOLS", "looked up: ${found.joinToString(", ")}")
+                                foundTools += found
+                            }
+                        },
                         // Read through the handler, so a path spelled `path` or left to a default
                         // still names the file a re-read of it should count as new again.
                         pathsOf = { call ->
