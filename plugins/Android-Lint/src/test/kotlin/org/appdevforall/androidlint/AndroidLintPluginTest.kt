@@ -46,12 +46,12 @@ class AndroidLintPluginTest {
         fileService.refuses = { !it.path.startsWith(allowed.path) }
 
         val home = File(allowed, "files/home")
-        val tmp = File(allowed, "files/tmp").apply { mkdirs() }
+        val data = File(allowed, "files/home/.cg/plugins/lint/data").apply { mkdirs() }
         repository = File(home, "maven/localMvnRepository")
         File(repository, "com/android/tools/lint/lint-model/1.0").mkdirs()
 
         val environment =
-            fake<IdeEnvironmentService>("getAndroidHomeDirectory" to { File(home, "android-sdk") }, "getTmpDirectory" to { tmp })
+            fake<IdeEnvironmentService>("getAndroidHomeDirectory" to { File(home, "android-sdk") }, "getPluginDataDirectory" to { data })
         val services = mapOf(
             IdeEnvironmentService::class.java to environment,
             IdeArchiveService::class.java to FakeArchiveService,
@@ -104,6 +104,23 @@ class AndroidLintPluginTest {
         fileService.failOn = null
         plugin.install()
         assertNull(ready().failure)
+    }
+
+    @Test
+    fun `the reason that a removal failed goes away once the removal is finished`() {
+        ready()
+        plugin.install()
+        ready()
+        fileService.keeps = "lint-gradle-1.0.jar"
+        plugin.remove()
+        assertTrue(ready().failure is IOException)
+
+        plugin.refresh()
+        assertTrue(ready().failure is IOException)
+
+        fileService.keeps = null
+        plugin.refresh()
+        assertEquals(LintStatus.Ready(LintState.NOT_INSTALLED), ready())
     }
 
     @Test

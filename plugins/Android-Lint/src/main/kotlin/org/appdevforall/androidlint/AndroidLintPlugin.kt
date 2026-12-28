@@ -56,9 +56,12 @@ class AndroidLintPlugin :
     private var job: Job? = null
     private var installer: LintInstaller? = null
 
-    /** Why the last install or removal did not work. Kept until the next one starts. */
+    /**
+     * Why the last install did not work. Kept until the next install or removal starts. Not kept for
+     * a removal: the next [refresh] finishes it, or fails for a reason of its own.
+     */
     @Volatile
-    private var lastFailure: Throwable? = null
+    private var installFailure: Throwable? = null
 
     private val mutableStatus = MutableStateFlow<LintStatus>(LintStatus.Checking)
     val status: StateFlow<LintStatus> = mutableStatus.asStateFlow()
@@ -86,7 +89,7 @@ class AndroidLintPlugin :
         scope?.cancel()
         scope = null
         job = null
-        lastFailure = null
+        installFailure = null
         runCatching { installer().remove() }
             .onFailure { context.logger.error("Android Lint: cannot remove the lint libraries", it) }
         return true
@@ -116,7 +119,7 @@ class AndroidLintPlugin :
     ) {
         val scope = scope ?: return
         if (job != null) return
-        if (busy != LintStatus.Checking) lastFailure = null
+        if (busy != LintStatus.Checking) installFailure = null
         mutableStatus.value = busy
         job = scope.launch {
             var failure: Throwable? = null
@@ -125,7 +128,7 @@ class AndroidLintPlugin :
                     val installer = installer()
                     failure = runInterruptible { runCatching { work(installer) }.exceptionOrNull() }
                     failure?.let { context.logger.error("Android Lint: ${it.message}", it) }
-                    LintStatus.Ready(installer.state(), failure ?: lastFailure)
+                    LintStatus.Ready(installer.state(), failure ?: installFailure)
                 } catch (e: IOException) {
                     context.logger.error("Android Lint: cannot start", e)
                     LintStatus.Broken(e)
@@ -133,7 +136,7 @@ class AndroidLintPlugin :
             synchronized(this@AndroidLintPlugin) {
                 // Not after deactivate(), which cancels this and removes the libraries.
                 ensureActive()
-                if (failure != null) lastFailure = failure
+                if (busy == LintStatus.Unpacking) installFailure = failure
                 // Before the status, so that a tap right after it is not taken for a second one.
                 job = null
                 mutableStatus.value = status
@@ -147,7 +150,8 @@ class AndroidLintPlugin :
             // Not from getAppFilesDir(): that is /data/user/0/..., and the IDE only lets plugins write
             // to /data/data/.... Both are the same folder, but by a mount that canonicalPath can't see.
             repository = service(IdeEnvironmentService::class.java).getAndroidHomeDirectory().resolveSibling("maven/localMvnRepository"),
-            tmp = service(IdeEnvironmentService::class.java).getTmpDirectory(),
+            // Not getTmpDirectory(): closing the terminal empties that folder, also during an install.
+            tmp = service(IdeEnvironmentService::class.java).getPluginDataDirectory(),
             files = LintFile.parse(asset(INDEX).use { it.readBytes().decodeToString() }),
             archiveService = service(IdeArchiveService::class.java),
             fileService = service(IdeFileService::class.java),
