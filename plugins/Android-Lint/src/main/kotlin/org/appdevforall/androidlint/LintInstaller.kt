@@ -46,17 +46,21 @@ class NotEnoughSpaceException(
 /**
  * Adds lint's libraries to the IDE's offline Maven repository, and removes them.
  *
- * [record] lists the files this plugin added, so that [remove] never deletes one that the IDE came
- * with. Its first line says whether that install finished.
+ * A record lists the files this plugin added, so that [remove] never deletes one that the IDE came
+ * with. Its first line says whether that install finished. It is in the repository itself: an app
+ * update that replaces the repository then also deletes the record, which would no longer be true.
  */
 class LintInstaller(
     private val repository: File,
-    private val record: File,
     private val tmp: File,
     private val files: List<LintFile>,
     private val archiveService: IdeArchiveService,
     private val fileService: IdeFileService,
 ) {
+    private val record = File(repository, RECORD)
+    private val zip = File(tmp, "android-lint.zip")
+    private val jar = File(tmp, "android-lint.jar")
+
     // Gradle looks for a library's POM first. Written last and deleted first, a POM never stands
     // beside a missing jar, which would fail an online build instead of downloading the library.
     private val jarsFirst = files.sortedBy { it.path.endsWith(".pom") }
@@ -98,7 +102,6 @@ class LintInstaller(
 
         val alreadyAdded = readRecord().second
         val toAdd = jarsFirst.filter { it.path in alreadyAdded || !File(repository, it.path).exists() }
-        val zip = File(tmp, "android-lint.zip")
         try {
             writeRecord(finished = false, toAdd)
             archiveService.extract(archive, ArchiveFormat.XZ, zip).let { if (it is ExtractResult.Failure) throw it.error }
@@ -114,13 +117,21 @@ class LintInstaller(
             remove()
             throw e
         } finally {
-            fileService.delete(zip)
+            deleteTemporaryFiles()
         }
+    }
+
+    /** Undoes an install that the app did not live to finish. Leaves a finished one alone. */
+    @Synchronized
+    fun recover() {
+        if (!readRecord().first) remove()
     }
 
     /** Removes the files that this plugin added. Does nothing if there are none. */
     @Synchronized
     fun remove() {
+        deleteTemporaryFiles()
+        if (!record.exists()) return
         val added = readRecord().second
         val left = added.sortedBy { !it.endsWith(".pom") }.filterNot { fileService.delete(File(repository, it)) }
         if (left.isNotEmpty()) throw IOException("could not delete ${left.first()}")
@@ -130,8 +141,10 @@ class LintInstaller(
                 .takeWhile { it != repository && it.list()?.isEmpty() == true }
                 .forEach { fileService.delete(it) }
         }
-        record.delete()
+        if (!fileService.delete(record)) throw IOException("could not delete ${record.name}")
     }
+
+    private fun deleteTemporaryFiles() = listOf(zip, jar).filter { it.exists() }.forEach { fileService.delete(it) }
 
     private fun add(
         libraries: ZipFile,
@@ -143,20 +156,12 @@ class LintInstaller(
             libraries.getInputStream(entry).use { write(target, it) }
             return
         }
-        val jar = File(tmp, "android-lint.jar")
-        try {
-            libraries.getInputStream(entry).use { compress(it, jar) }
-            jar.inputStream().use { write(target, it) }
-        } finally {
-            jar.delete()
-        }
+        libraries.getInputStream(entry).use { compress(it) }
+        jar.inputStream().use { write(target, it) }
     }
 
     /** The plugin carries jars without compression, so that xz packs them better. */
-    private fun compress(
-        storedJar: InputStream,
-        jar: File,
-    ) {
+    private fun compress(storedJar: InputStream) {
         ZipOutputStream(jar.outputStream().buffered()).use { output ->
             ZipInputStream(storedJar.buffered()).use { input ->
                 generateSequence { input.nextEntry }.forEach { entry ->
@@ -185,11 +190,20 @@ class LintInstaller(
         finished: Boolean,
         added: List<LintFile>,
     ) {
-        record.writeText((listOf(if (finished) FINISHED else "installing") + added.map { it.path }).joinToString("\n"))
+        val text = (listOf(if (finished) FINISHED else "installing") + added.map { it.path }).joinToString("\n")
+        // Renamed into place: a write that fails halfway must not lose the list of files to remove.
+        val new = File(repository, "$RECORD.new")
+        try {
+            write(new, text.byteInputStream())
+            if (!new.renameTo(record)) throw IOException("could not write ${record.name}")
+        } finally {
+            if (new.exists()) fileService.delete(new)
+        }
     }
 
     private companion object {
         const val LINT_MODEL = "com/android/tools/lint/lint-model"
+        const val RECORD = ".android-lint-plugin"
         const val PERMISSION_PROBE = ".android-lint-plugin-probe"
         const val FINISHED = "installed"
     }

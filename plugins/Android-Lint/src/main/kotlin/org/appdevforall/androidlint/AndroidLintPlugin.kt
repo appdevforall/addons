@@ -20,7 +20,6 @@ import org.appdevforall.codeonthego.plugins.extensions.SettingsExtension
 import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
 import org.appdevforall.codeonthego.plugins.services.IdeEnvironmentService
 import org.appdevforall.codeonthego.plugins.services.IdeFileService
-import java.io.File
 import java.io.IOException
 
 /** What the Preferences screen shows. */
@@ -57,6 +56,10 @@ class AndroidLintPlugin :
     private var job: Job? = null
     private var installer: LintInstaller? = null
 
+    /** Why the last install or removal did not work. Kept until the next one starts. */
+    @Volatile
+    private var lastFailure: Throwable? = null
+
     private val mutableStatus = MutableStateFlow<LintStatus>(LintStatus.Checking)
     val status: StateFlow<LintStatus> = mutableStatus.asStateFlow()
 
@@ -74,14 +77,16 @@ class AndroidLintPlugin :
     }
 
     /**
-     * Also runs when the user disables or uninstalls the plugin. The libraries go with it: nothing
-     * else in the IDE could remove them.
+     * Also runs when the user disables, updates or uninstalls the plugin. The libraries go with it:
+     * nothing else in the IDE could remove them, and the plugin can't tell an update apart.
      */
     @Synchronized
     override fun deactivate(): Boolean {
         // Interrupts an install, which then undoes itself; remove() waits for that.
         scope?.cancel()
         scope = null
+        job = null
+        lastFailure = null
         runCatching { installer().remove() }
             .onFailure { context.logger.error("Android Lint: cannot remove the lint libraries", it) }
         return true
@@ -91,8 +96,8 @@ class AndroidLintPlugin :
         if (instance === this) instance = null
     }
 
-    /** Looks at the library folder again: an app update can empty it. */
-    fun refresh() = run(LintStatus.Checking) { }
+    /** Looks at the library folder again: an app update can empty it, and an install can be cut off. */
+    fun refresh() = run(LintStatus.Checking) { it.recover() }
 
     fun install() =
         run(LintStatus.Unpacking) { installer ->
@@ -110,22 +115,29 @@ class AndroidLintPlugin :
         work: (LintInstaller) -> Unit,
     ) {
         val scope = scope ?: return
-        if (job?.isActive == true) return
+        if (job != null) return
+        if (busy != LintStatus.Checking) lastFailure = null
         mutableStatus.value = busy
         job = scope.launch {
-            val result =
+            var failure: Throwable? = null
+            val status =
                 try {
                     val installer = installer()
-                    val failure = runInterruptible { runCatching { work(installer) }.exceptionOrNull() }
-                    if (failure != null) context.logger.error("Android Lint: ${failure.message}", failure)
-                    LintStatus.Ready(installer.state(), failure)
+                    failure = runInterruptible { runCatching { work(installer) }.exceptionOrNull() }
+                    failure?.let { context.logger.error("Android Lint: ${it.message}", it) }
+                    LintStatus.Ready(installer.state(), failure ?: lastFailure)
                 } catch (e: IOException) {
                     context.logger.error("Android Lint: cannot start", e)
                     LintStatus.Broken(e)
                 }
-            // Not after deactivate(), which cancels this and removes the libraries.
-            ensureActive()
-            mutableStatus.value = result
+            synchronized(this@AndroidLintPlugin) {
+                // Not after deactivate(), which cancels this and removes the libraries.
+                ensureActive()
+                if (failure != null) lastFailure = failure
+                // Before the status, so that a tap right after it is not taken for a second one.
+                job = null
+                mutableStatus.value = status
+            }
         }
     }
 
@@ -135,7 +147,6 @@ class AndroidLintPlugin :
             // Not from getAppFilesDir(): that is /data/user/0/..., and the IDE only lets plugins write
             // to /data/data/.... Both are the same folder, but by a mount that canonicalPath can't see.
             repository = service(IdeEnvironmentService::class.java).getAndroidHomeDirectory().resolveSibling("maven/localMvnRepository"),
-            record = File(context.getPluginDataDir().apply { mkdirs() }, "added-libraries.txt"),
             tmp = service(IdeEnvironmentService::class.java).getTmpDirectory(),
             files = LintFile.parse(asset(INDEX).use { it.readBytes().decodeToString() }),
             archiveService = service(IdeArchiveService::class.java),

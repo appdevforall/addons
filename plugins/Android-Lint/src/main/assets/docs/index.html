@@ -39,15 +39,18 @@
 <h2>Remove lint</h2>
 <p>
   Tap <b>Remove lint</b>. Your projects still build. Without a connection, builds then skip lint and
-  say so. Turning the plugin off, or uninstalling it, also removes lint.
+  say so. Turning the plugin off, updating it or uninstalling it also removes lint.
 </p>
 
 <h2>If something is wrong</h2>
 <ul>
   <li><b>Lint is gone after an update.</b> An update of Code on the Go can replace its library
-      folder. Install lint again.</li>
+      folder, and an update of this plugin removes lint. Install lint again.</li>
+  <li><b>The install stopped.</b> Android can close Code on the Go while it is in the background.
+      Open this screen again: the plugin deletes what is left of the install. Then install lint
+      again.</li>
   <li><b>"This plugin does not match your version of Code on the Go."</b> Each version of Code on the
-      Go needs one version of lint. Update the plugin.</li>
+      Go needs one version of lint. Update the plugin, then install lint again.</li>
   <li><b>A project still skips lint.</b> The project uses another version of the Android Gradle
       Plugin than Code on the Go does. Lint then needs a connection the first time.</li>
 </ul>

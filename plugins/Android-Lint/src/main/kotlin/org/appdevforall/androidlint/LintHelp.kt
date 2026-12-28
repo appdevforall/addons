@@ -46,7 +46,7 @@ object LintHelp {
                 detail =
                     """
                     <p>Frees about 110 MB. Your projects still build. Lint then needs a connection.</p>
-                    <p>Turning this plugin off, or uninstalling it, also deletes them.</p>
+                    <p>Turning this plugin off, updating it or uninstalling it also deletes them.</p>
                     """.trimIndent(),
                 buttons = guide,
             ),

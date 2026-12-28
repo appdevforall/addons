@@ -14,7 +14,7 @@
     <string name="lint_installed">Lint is installed. It runs without a connection.</string>
     <string name="lint_not_installed">Lint is not installed. Without a connection, builds skip it.</string>
     <string name="lint_included">This version of Code on the Go includes lint. You do not need this plugin.</string>
-    <string name="lint_wrong_version">This plugin does not match your version of Code on the Go. Update the plugin.</string>
+    <string name="lint_wrong_version">This plugin does not match your version of Code on the Go. Update the plugin, then install lint again.</string>
     <string name="lint_no_repository">Code on the Go has not finished its setup. Let it finish, then open this screen again.</string>
     <string name="lint_broken">The plugin could not start.</string>
 

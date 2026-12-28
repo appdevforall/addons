@@ -1,9 +1,5 @@
 package org.appdevforall.androidlint
 
-import org.appdevforall.codeonthego.plugins.services.ArchiveFormat
-import org.appdevforall.codeonthego.plugins.services.ExtractResult
-import org.appdevforall.codeonthego.plugins.services.IdeArchiveService
-import org.appdevforall.codeonthego.plugins.services.IdeFileService
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,17 +9,10 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.tukaani.xz.LZMA2Options
-import org.tukaani.xz.XZInputStream
-import org.tukaani.xz.XZOutputStream
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.lang.reflect.Proxy
-import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 class LintInstallerTest {
     @get:Rule
@@ -48,7 +37,7 @@ class LintInstallerTest {
     fun setUp() {
         repository = folder.newFolder("repository")
         tmp = folder.newFolder("tmp")
-        record = File(folder.root, "record")
+        record = file(".android-lint-plugin")
         ship("com/android/tools/lint/lint-model/1.0/lint-model-1.0.jar")
     }
 
@@ -143,9 +132,76 @@ class LintInstallerTest {
     }
 
     @Test
+    fun `the next start undoes an install that the app did not live to finish`() {
+        val before = tree()
+        installer().install(archive()) { _, _ -> }
+        record.writeText(record.readText().replaceFirst("installed", "installing"))
+        File(tmp, "android-lint.zip").writeText("half a zip")
+        File(tmp, "android-lint.jar").writeText("half a jar")
+
+        installer().recover()
+
+        assertEquals(before, tree())
+        assertEquals(emptyList<String>(), tmp.list()!!.toList())
+    }
+
+    @Test
+    fun `the next start keeps a finished install`() {
+        installer().install(archive()) { _, _ -> }
+
+        installer().recover()
+
+        assertEquals(LintState.INSTALLED, installer().state())
+    }
+
+    @Test
+    fun `the next start touches nothing where lint was never installed`() {
+        service.refuses = { true }
+
+        installer().recover()
+
+        assertEquals(LintState.NOT_INSTALLED, installer().state())
+    }
+
+    @Test
+    fun `a failure to note that the install finished leaves nothing behind`() {
+        val before = tree()
+        service.failOnText = "installed"
+
+        assertThrows(IOException::class.java) { installer().install(archive()) { _, _ -> } }
+
+        assertEquals(before, tree())
+        assertEquals(LintState.NOT_INSTALLED, installer().state())
+    }
+
+    @Test
+    fun `files that an app update ships are the IDE's, even if this plugin added them before`() {
+        val shipped = listOf("org/groovy/groovy/3.0/groovy-3.0.jar", "org/groovy/groovy/3.0/groovy-3.0.pom")
+        installer().install(archive()) { _, _ -> }
+        updateApp(shipped)
+
+        installer().install(archive()) { _, _ -> }
+        installer().remove()
+
+        shipped.forEach { assertEquals("shipped", file(it).readText()) }
+    }
+
+    @Test
+    fun `lint that an app update ships is the IDE's, even if this plugin added it before`() {
+        installer().install(archive()) { _, _ -> }
+        updateApp(files.map { it.path })
+        val before = tree()
+
+        assertEquals(LintState.INCLUDED, installer().state())
+        installer().remove()
+
+        assertEquals(before, tree())
+    }
+
+    @Test
     fun `a POM is written after every jar and deleted before every jar`() {
         installer().install(archive()) { _, _ -> }
-        assertEquals(listOf("jar", "jar", "pom", "pom"), service.written.map { it.extension })
+        assertEquals(listOf("jar", "jar", "pom", "pom"), service.written.map { it.extension }.filter { it in setOf("jar", "pom") })
 
         service.deleted.clear()
         installer().remove()
@@ -154,7 +210,7 @@ class LintInstallerTest {
 
     @Test
     fun `an IDE that refuses the write is told apart, before anything is unpacked`() {
-        service.refuse = true
+        service.refuses = { true }
         var opened = false
         val archive = object : InputStream() {
             override fun read(): Int = -1.also { opened = true }
@@ -192,72 +248,19 @@ class LintInstallerTest {
     }
 
     // A new one each time, as after a restart of the IDE.
-    private fun installer() = LintInstaller(repository, record, tmp, files, FakeArchiveService, service.proxy)
+    private fun installer() = LintInstaller(repository, tmp, files, FakeArchiveService, service.proxy)
 
     private fun file(path: String) = File(repository, path)
 
     private fun ship(path: String) = file(path).apply { parentFile!!.mkdirs() }.writeText("shipped")
 
+    /** The IDE deletes the whole repository, then unpacks the new one. */
+    private fun updateApp(shipped: List<String>) {
+        repository.deleteRecursively()
+        (shipped + "com/android/tools/lint/lint-model/1.0/lint-model-1.0.jar").forEach(::ship)
+    }
+
     private fun tree() = repository.walk().map { it.relativeTo(repository).path }.toSet()
 
-    private fun archive(): InputStream {
-        val bytes = ByteArrayOutputStream()
-        XZOutputStream(bytes, LZMA2Options(0)).use { it.write(zip(content)) }
-        return bytes.toByteArray().inputStream()
-    }
-
-    private fun zip(entries: Map<String, ByteArray>): ByteArray {
-        val bytes = ByteArrayOutputStream()
-        ZipOutputStream(bytes).use { zip ->
-            zip.setLevel(0)
-            entries.forEach { (name, content) ->
-                zip.putNextEntry(ZipEntry(name))
-                zip.write(content)
-            }
-        }
-        return bytes.toByteArray()
-    }
-
-    private object FakeArchiveService : IdeArchiveService {
-        override fun extract(
-            source: InputStream,
-            format: ArchiveFormat,
-            destination: File,
-            onProgress: ((bytesProcessed: Long, currentEntry: String?) -> Unit)?,
-        ): ExtractResult {
-            assertEquals(ArchiveFormat.XZ, format)
-            val written = destination.outputStream().use { XZInputStream(source).copyTo(it) }
-            return ExtractResult.Success(written, 1)
-        }
-    }
-
-    /** Behaves like the IDE's: a failure is a return value, and a refusal is a SecurityException. */
-    private class FakeFileService {
-        val written = mutableListOf<File>()
-        val deleted = mutableListOf<File>()
-        var failOn: String? = null
-        var refuse = false
-
-        // A proxy, so that the test does not have to name the methods that the installer never calls.
-        val proxy =
-            Proxy.newProxyInstance(javaClass.classLoader, arrayOf(IdeFileService::class.java)) { _, method, args ->
-                if (refuse) throw SecurityException("no access")
-                val file = args[0] as File
-                when (method.name) {
-                    "writeStream" -> write(file, args[1] as InputStream)
-                    "delete" -> file.deleteRecursively().also { deleted += file }
-                    else -> throw UnsupportedOperationException(method.name)
-                }
-            } as IdeFileService
-
-        private fun write(
-            file: File,
-            content: InputStream,
-        ): Long {
-            file.parentFile!!.mkdirs()
-            written += file
-            val count = file.outputStream().use { content.copyTo(it) }
-            return if (file.name == failOn) -1 else count
-        }
-    }
+    private fun archive() = xz(zip(content))
 }
