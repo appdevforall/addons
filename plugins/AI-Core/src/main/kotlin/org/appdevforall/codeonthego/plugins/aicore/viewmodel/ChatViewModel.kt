@@ -364,7 +364,11 @@ class ChatViewModel(
      */
     private data class CodeReply(val messageId: String, val displayText: String, val historyText: String)
 
-    /** This run's last reply holding code; written on the stream's thread, read after the loop. */
+    /**
+     * This run's reply to review ([AnswerReview.candidateAfter]): its last reviewed reply holding
+     * code since the last failed tool call, which clears it. Written on the stream's thread,
+     * read after the loop.
+     */
     @Volatile
     private var runCodeReply: CodeReply? = null
 
@@ -925,6 +929,9 @@ class ChatViewModel(
 
         // Record whether this batch's last tool failed (read by runModelTurn).
         lastToolFailedThisRun = results.lastOrNull()?.success == false
+        // A failure supersedes an earlier code reply: its corrected draft would rewrite a bubble
+        // above the failure. Cleared here, once, so an answer after the failure can still be chosen.
+        if (lastToolFailedThisRun) runCodeReply = null
 
         withContext(Dispatchers.Main) {
             results.forEachIndexed { index, result ->
@@ -1854,9 +1861,12 @@ class ChatViewModel(
                     )
                     proseTurnShowedAnswer = toolCalls.isEmpty() &&
                         AgentReplyRenderer.showsAnswer(displayText, str(R.string.agent_no_response))
-                    if (AnswerReview.holdsCode(displayText)) {
-                        runCodeReply = CodeReply(agentMessageId, displayText, reply.historyText)
-                    }
+                    runCodeReply = AnswerReview.candidateAfter(
+                        runCodeReply,
+                        CodeReply(agentMessageId, displayText, reply.historyText),
+                        displayText,
+                        AgentReplyRenderer.addsFailureNote(toolCalls, RESPOND_TOOL, lastToolFailed),
+                    )
                     // An unreadable call usually parses on a second try, so its bubble carries Retry.
                     val unparsed = toolCalls.isEmpty() && ToolCallExtractor.diagnoseUnparsedReply(text) != null
                     viewModelScope.launch(Dispatchers.Main) {
