@@ -29,7 +29,7 @@
              them refuses to install a plugin that declares keymap.write. -->
         <meta-data
             android:name="plugin.min_ide_version"
-            android:value="26.51" />
+            android:value="26.52" />
         <meta-data
             android:name="plugin.max_ide_version"
             android:value="99.0.0" />
