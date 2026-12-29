@@ -395,11 +395,23 @@ class TestImportRecoveryTest {
     }
 
     @Test
-    fun aDataFolderWithAPackagesNameAlsoStopsTheInstall() {
-        // The documented rule: any file or folder with the name may be the student's, so pip doesn't run.
-        val root = project("requests\n")
-        write(root, "docs/requests/notes.txt")
-        assertEquals(listOf("Can't import requests. Check its name and folder."), recoverWithoutInstall(root, "requests"))
+    fun aDataFolderWithAPackagesNameDoesNotStopTheInstall() {
+        val root = project("pandas\n")
+        write(root, "data/pandas/sales.csv")
+        recovery().recover(error("pandas"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Dependencies installed. Tap Run tests again.", messages.last())
+    }
+
+    @Test
+    fun aNamespaceFolderHoldingPythonStopsTheInstall() {
+        for (path in listOf("lib/shop/cart.py", "lib/shop/cart/__init__.py")) {
+            messages.clear()
+            val root = project()
+            write(root, path)
+            assertEquals(listOf("Can't import shop. Check its name and folder."), recoverWithoutInstall(root, "shop"))
+        }
     }
 
     @Test

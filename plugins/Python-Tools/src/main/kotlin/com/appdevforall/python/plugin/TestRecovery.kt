@@ -164,19 +164,24 @@ internal object TestRecovery {
         dir.list()?.contains("__init__.py") == true && File(dir, "__init__.py").isFile
 
     /**
+     * [dir] is a folder Python could import: a regular package or, outside the skipped folders, one that holds a `.py`
+     * file or a regular package (a namespace package).
+     */
+    private fun holdsPython(dir: File): Boolean =
+        isRegularPackage(dir) || !skipped(dir) && dir.list()?.let { entries ->
+            // A .py file by its name first; then a subpackage, among a few folders only, so a data folder of
+            // thousands of entries costs one listing.
+            entries.any { it.endsWith(".py") && File(dir, it).isFile } ||
+                entries.sorted().asSequence().filter { '.' !in it }.take(MAX_SUBPACKAGE_CHECKS).any { isRegularPackage(File(dir, it)) }
+        } == true
+
+    /**
      * [child] is a `.py` file or a folder Python could import whose name is [name] in another case. A `.PY` ending
-     * doesn't count: Python looks for `.py` exactly. A folder counts when it is a regular package or, outside the
-     * skipped folders, holds a `.py` file or a regular package (a namespace package).
+     * doesn't count: Python looks for `.py` exactly.
      */
     private fun isCaseVariant(child: File, name: String, isDir: Boolean): Boolean =
         if (isDir) {
-            child.name != name && child.name.equals(name, ignoreCase = true) &&
-                (isRegularPackage(child) || !skipped(child) && child.list()?.let { entries ->
-                    // A .py file by its name first; then a subpackage, among a few folders only, so a data folder of
-                    // thousands of entries costs one listing.
-                    entries.any { it.endsWith(".py") && File(child, it).isFile } ||
-                        entries.sorted().asSequence().filter { '.' !in it }.take(MAX_SUBPACKAGE_CHECKS).any { isRegularPackage(File(child, it)) }
-                } == true)
+            child.name != name && child.name.equals(name, ignoreCase = true) && holdsPython(child)
         } else {
             child.name.endsWith(".py") && child.name != "$name.py" &&
                 child.name.dropLast(".py".length).equals(name, ignoreCase = true) && child.isFile
@@ -205,8 +210,8 @@ internal object TestRecovery {
     class Search(val matches: List<File>, val incomplete: Boolean, val caseMatches: List<File> = emptyList())
 
     /**
-     * Every `<name>.py` file and `<name>` folder in the project, at most [MAX_DEPTH] levels down, outside virtual
-     * environments and build folders; such a folder is itself a match only when it holds `__init__.py`. Symlinked
+     * Every `<name>.py` file and `<name>` folder Python could import (see [holdsPython]; a data folder isn't one) in the
+     * project, at most [MAX_DEPTH] levels down, outside virtual environments and build folders. Symlinked
      * folders are not entered, so a link to an ancestor can't loop. After [maxEntries] entries are visited the walk
      * stops. The result is marked [Search.incomplete] when the walk stopped, or a folder it would enter couldn't be
      * listed, was too deep, or was a link.
@@ -238,9 +243,7 @@ internal object TestRecovery {
                 val isDir = child.isDirectory
                 // A skipped folder matches only as a regular package: build/ holding output isn't the student's code, but
                 // build/ with an __init__.py is, and resolve() needs it found to say which part is missing.
-                if (child.name == "$name.py" && child.isFile ||
-                    child.name == name && isDir && (!skipped(child) || isRegularPackage(child))
-                ) {
+                if (child.name == "$name.py" && child.isFile || child.name == name && isDir && holdsPython(child)) {
                     found += child
                 } else if (depth == 0 && isCaseVariant(child, name, isDir)) {
                     caseFound += child
@@ -257,7 +260,7 @@ internal object TestRecovery {
 
     private const val MAX_DEPTH = 12
 
-    /** Folders in a case match looked into for a subpackage; a folder with more is judged by its first ones by name. */
+    /** Folders in a folder with the name looked into for a subpackage; a folder with more is judged by its first ones by name. */
     private const val MAX_SUBPACKAGE_CHECKS = 50
 
     /** Entries visited before the project-tree search gives up and the answer is "unsure". */
@@ -303,7 +306,7 @@ internal object TestRecovery {
     }
 
     /**
-     * When no file or folder in the project has the module's name and installing requirements.txt can't help: there is
+     * When no `.py` file or folder holding Python in the project has the module's name and installing requirements.txt can't help: there is
      * none, or its install didn't provide the module. Both causes are named, because a module the student renamed
      * looks the same as a package missing from requirements.txt, and a line in requirements.txt for the student's own
      * module would fetch an unrelated package of that name.
@@ -323,8 +326,8 @@ internal object TestRecovery {
     fun templateFileMessage(module: String): String = "Can't find $module.py. Check the file name."
 
     /**
-     * When a file or folder elsewhere in the project has the module's top name: under `src/`, in another test folder, a
-     * namespace folder, or a data folder that happens to share a package's name. Which one is meant can't be told.
+     * When a `.py` file or a folder holding Python elsewhere in the project has the module's top name: under `src/`, in
+     * another test folder, or a namespace folder. Which one is meant can't be told.
      */
     fun elsewhereMessage(module: String): String =
         "Can't import ${ellipsize(module, MAX_MESSAGE - "Can't import . Check its name and folder.".length)}. Check its name and folder."

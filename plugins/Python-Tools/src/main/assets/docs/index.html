@@ -96,8 +96,8 @@ instead of failing; when there is a test file but pytest found no test functions
 instead. If pytest cannot load a test file or <code>conftest.py</code> because a module is missing, Run tests
 first looks in your project folder, following the dotted name the way Python does (<code>app.models</code> is
 <code>app/models.py</code>). If that file is there, it says so, and the error above tells you more. If the
-<code>app</code> package is there but <code>models.py</code> is missing, it names the missing file. When a file or
-folder with the module's name is somewhere else in the project, for example under <code>src</code> or in another test
+<code>app</code> package is there but <code>models.py</code> is missing, it names the missing file. When a Python
+file, or a folder of Python files, with the module's name is somewhere else in the project, for example under <code>src</code> or in another test
 folder, it asks you to check the module's name and folder, and nothing is installed. If the missing name has
 capital letters and a Python file or folder in the project folder has it with different ones (<code>utils.py</code>
 for <code>import Utils</code>), it names that file or folder and asks you to match the case, because Python reads

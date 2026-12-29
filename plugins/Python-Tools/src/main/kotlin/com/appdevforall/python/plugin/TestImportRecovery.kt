@@ -72,7 +72,7 @@ internal class TestImportRecovery(
     /**
      * Acts on a missing module found while collecting tests in [root]. Only three cases name a path: the module's path
      * exists in the project folder, a submodule of a package there is missing, or it is there with its name in another
-     * case. Nothing is installed when something in the project has the module's top name, or for the templates' `main`,
+     * case. Nothing is installed when a `.py` file or a folder holding Python has the module's top name, or for the templates' `main`,
      * `app` and `config`. A top name that the project folder has only in another case is still installed for first,
      * since a package can have it, and named if the module is still missing or the install failed. One install runs per project, module and
      * requirements.txt content: a module pip didn't provide isn't installed again until requirements.txt changes, and an
@@ -86,8 +86,8 @@ internal class TestImportRecovery(
             null -> Unit
         }
         val search = TestRecovery.locations(root, error.module.substringBefore('.'))
-        // Something in the project has the name and may be the student's own, so nothing is installed. Which match is
-        // meant can't be told (src/, another test folder, a data folder), so no path is named.
+        // Python code in the project has the name and may be the student's own, so nothing is installed. Which match is
+        // meant can't be told (src/, another test folder), so no path is named.
         if (search.matches.isNotEmpty()) return notify(TestRecovery.elsewhereMessage(error.module))
         // `from Utils import f` with only utils.py: Python matches names exactly. pytest names the first part Python
         // couldn't find, so this is for a name without a dot (shop.Cart, in the student's own shop package, is resolve()'s).
