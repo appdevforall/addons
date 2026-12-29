@@ -10,6 +10,7 @@
     <string name="ke_unavailable">Code on the Go could not open its keymap: %1$s</string>
     <string name="ke_no_permission">This plugin lacks the keymap.write permission, so it cannot save changes.</string>
     <string name="ke_file_problems">Your keybindings.json has entries Code on the Go cannot read. Saving from here drops them. First problem: %1$s</string>
+    <string name="ke_file_broken">Code on the Go cannot read your keybindings.json, so you cannot change shortcuts here. Fix the file first, then come back to this screen. Problem: %1$s</string>
     <string name="ke_hardware_keyboard_note">Shortcuts need a hardware keyboard. You can also type a shortcut, such as ctrl+shift+e.</string>
 
     <string name="ke_no_shortcut">No shortcut</string>

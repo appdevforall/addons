@@ -19,6 +19,7 @@ import org.appdevforall.codeonthego.plugins.base.PluginWindows
 import org.appdevforall.codeonthego.plugins.services.KeymapBinding
 import org.appdevforall.codeonthego.plugins.services.KeymapContext
 import org.appdevforall.codeonthego.plugins.services.KeymapParameter
+import org.appdevforall.codeonthego.plugins.services.UserKeymap
 import org.appdevforall.keymapeditor.KeymapEditorHelp
 import org.appdevforall.keymapeditor.R
 import org.appdevforall.keymapeditor.model.ArgumentEdit
@@ -30,7 +31,8 @@ import org.appdevforall.keymapeditor.model.editArguments
 
 /**
  * Adds a binding to [row], or changes [shown]. Stays open until the IDE accepts the change, so a
- * key the IDE rejects is reported where the user can fix it.
+ * key the IDE rejects is reported where the user can fix it. [loaded] is the keymap [model] was
+ * built from: the screen may reload while this is open, and saving must still notice that edit.
  */
 internal class BindingDialog(
     private val fragment: KeymapEditorFragment,
@@ -38,6 +40,7 @@ internal class BindingDialog(
     private val row: TargetRow,
     private val shown: ShownBinding?,
     private val model: KeymapModel,
+    private val loaded: UserKeymap?,
 ) {
     private val view: View = inflater.inflate(R.layout.dialog_edit_binding, null, false)
     private val keyField: EditText = view.findViewById(R.id.keKeyField)
@@ -256,6 +259,7 @@ internal class BindingDialog(
         setSaving(true)
         fragment.save(
             model.entriesWith(shown, binding),
+            expected = loaded,
             onProblems = { problems ->
                 setSaving(false)
                 showError(fragment.text(R.string.ke_save_failed, problems.joinToString("\n") { it.message }))

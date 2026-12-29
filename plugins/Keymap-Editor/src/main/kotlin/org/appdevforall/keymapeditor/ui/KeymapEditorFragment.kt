@@ -14,6 +14,7 @@ import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
@@ -32,9 +33,12 @@ import org.appdevforall.keymapeditor.R
 import org.appdevforall.keymapeditor.model.BindingSource
 import org.appdevforall.keymapeditor.model.KeyNotation
 import org.appdevforall.keymapeditor.model.KeymapModel
+import org.appdevforall.keymapeditor.model.SaveOutcome
 import org.appdevforall.keymapeditor.model.ShownBinding
 import org.appdevforall.keymapeditor.model.TargetGroup
 import org.appdevforall.keymapeditor.model.TargetRow
+import org.appdevforall.keymapeditor.model.fileProblem
+import org.appdevforall.keymapeditor.model.saveIfUnchanged
 
 /**
  * The Preferences screen: every command and action with its shortcuts, a search field, and the
@@ -53,6 +57,7 @@ class KeymapEditorFragment : Fragment() {
     private var loadedKeymap: UserKeymap? = null
     private var query = ""
     private var saving = false
+    private var loadJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +100,14 @@ class KeymapEditorFragment : Fragment() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             },
         )
+        // A new view starts empty, so the load in onResume must fill it even if nothing changed.
+        model = null
+        loadedKeymap = null
+    }
+
+    // Also picks up edits made to the file while the user was away, such as in the terminal.
+    override fun onResume() {
+        super.onResume()
         load()
     }
 
@@ -118,18 +131,28 @@ class KeymapEditorFragment : Fragment() {
             showNotice(text(R.string.ke_unavailable, "this version of Code on the Go has no keymap service"))
             return
         }
-        listView()?.let { it.removeAllViews(); it.addView(message(text(R.string.ke_loading))) }
-        viewLifecycleOwner.lifecycleScope.launch {
+        // A save in progress reads the file itself, and notices an outside edit.
+        if (saving) return
+        if (model == null) listView()?.let { it.removeAllViews(); it.addView(message(text(R.string.ke_loading))) }
+        loadJob?.cancel()
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
             val loaded =
                 withContext(Dispatchers.IO) {
                     runCatching { Triple(service.getBindableTargets(), service.getDefaultBindings(), service.getUserKeymap()) }
                 }
             loaded
                 .onSuccess { (targets, defaults, user) ->
+                    // Redrawing an unchanged list would lose the scroll position.
+                    val unchanged =
+                        model != null && user == loadedKeymap &&
+                            targets == this@KeymapEditorFragment.targets && defaults == this@KeymapEditorFragment.defaults
+                    if (unchanged) return@onSuccess
                     this@KeymapEditorFragment.targets = targets
                     this@KeymapEditorFragment.defaults = defaults
                     showUserKeymap(user)
                 }.onFailure {
+                    model = null
+                    loadedKeymap = null
                     listView()?.removeAllViews()
                     showNotice(text(R.string.ke_unavailable, it.message ?: it.javaClass.simpleName))
                 }
@@ -139,8 +162,13 @@ class KeymapEditorFragment : Fragment() {
     private fun showUserKeymap(user: UserKeymap) {
         loadedKeymap = user
         model = KeymapModel(targets, defaults, user.entries)
+        val fileProblem = user.fileProblem
         val first = user.problems.firstOrNull()
-        if (first != null) showNotice(text(R.string.ke_file_problems, first.message)) else hideNotice()
+        when {
+            fileProblem != null -> showNotice(text(R.string.ke_file_broken, fileProblem.message))
+            first != null -> showNotice(text(R.string.ke_file_problems, first.message))
+            else -> hideNotice()
+        }
         render()
     }
 
@@ -179,9 +207,13 @@ class KeymapEditorFragment : Fragment() {
         val bindings = view.findViewById<LinearLayout>(R.id.keBindings)
         if (row.bindings.isEmpty()) bindings.addView(message(text(R.string.ke_no_shortcut)))
         row.bindings.forEach { bindings.addView(bindingView(bindings, row, it, model)) }
-        view.findViewById<Button>(R.id.keAdd).setOnClickListener { openEditor(row, null, model) }
+        view.findViewById<Button>(R.id.keAdd).apply {
+            allowOnlyIfSavable()
+            setOnClickListener { openEditor(row, null, model) }
+        }
         view.findViewById<Button>(R.id.keReset).apply {
             visibility = if (row.isCustomized) View.VISIBLE else View.GONE
+            allowOnlyIfSavable()
             setOnClickListener {
                 save(model.entriesResetting(row.id)) { text(R.string.ke_reset_done, row.title) }
             }
@@ -200,11 +232,26 @@ class KeymapEditorFragment : Fragment() {
         view.findViewById<TextView>(R.id.keBindingKey).text = KeyNotation.displayOf(binding.key)
         view.findViewById<TextView>(R.id.keBindingDetail).text = detailOf(shown)
         help(view.findViewById(R.id.keBindingKey), KeymapEditorHelp.TAG_BINDING)
-        view.findViewById<Button>(R.id.keEdit).setOnClickListener { openEditor(row, shown, model) }
-        view.findViewById<Button>(R.id.keRemove).setOnClickListener {
-            save(model.entriesWithout(shown)) { text(R.string.ke_removed, KeyNotation.displayOf(binding.key)) }
+        view.findViewById<Button>(R.id.keEdit).apply {
+            allowOnlyIfSavable()
+            setOnClickListener { openEditor(row, shown, model) }
+        }
+        view.findViewById<Button>(R.id.keRemove).apply {
+            allowOnlyIfSavable()
+            setOnClickListener {
+                save(model.entriesWithout(shown)) { text(R.string.ke_removed, KeyNotation.displayOf(binding.key)) }
+            }
         }
         return view
+    }
+
+    /**
+     * Disables this button while the file is broken as a whole: a save would erase entries nobody
+     * could read. Dims it too, because the button style's text color is the same when disabled.
+     */
+    private fun Button.allowOnlyIfSavable() {
+        isEnabled = loadedKeymap?.fileProblem == null
+        alpha = if (isEnabled) 1f else DISABLED_ALPHA
     }
 
     private fun detailOf(shown: ShownBinding): String {
@@ -224,7 +271,7 @@ class KeymapEditorFragment : Fragment() {
         model: KeymapModel,
     ) {
         if (saving) return
-        BindingDialog(this, layoutInflater, row, shown, model).show()
+        BindingDialog(this, layoutInflater, row, shown, model, loadedKeymap).show()
     }
 
     /**
@@ -232,12 +279,14 @@ class KeymapEditorFragment : Fragment() {
      * reports the first problem. [onProblems], when given, receives the problems instead, so the
      * edit dialog can show them and stay open.
      *
-     * Saves nothing when the file no longer matches what this screen loaded, since [entries] would
-     * overwrite that edit: shows the current file and calls [onStale] instead. The IDE offers no
-     * compare-and-write, so an edit landing between this check and the write is still lost.
+     * Saves nothing when the file no longer matches [expected], the keymap [entries] was made from,
+     * since that would overwrite an outside edit: shows the current file and calls [onStale]
+     * instead. The IDE offers no compare-and-write, so an edit landing between this check and the
+     * write is still lost.
      */
     fun save(
         entries: List<KeymapUserEntry>,
+        expected: UserKeymap? = loadedKeymap,
         onProblems: ((List<KeymapIssue>) -> Unit)? = null,
         onStale: () -> Unit = {},
         done: () -> String,
@@ -245,11 +294,12 @@ class KeymapEditorFragment : Fragment() {
         val service = service ?: return
         if (saving) return
         saving = true
-        val expected = loadedKeymap
+        // It may have read the file before this save, and would then show the old entries.
+        loadJob?.cancel()
         viewLifecycleOwner.lifecycleScope.launch {
             val result =
                 try {
-                    withContext(Dispatchers.IO) { runCatching { writeIfUnchanged(service, expected, entries) } }
+                    withContext(Dispatchers.IO) { runCatching { service.saveIfUnchanged(expected, entries) } }
                 } finally {
                     // Also when the view is destroyed mid-save: this instance can be shown again.
                     saving = false
@@ -283,34 +333,6 @@ class KeymapEditorFragment : Fragment() {
                     }
                 }
         }
-    }
-
-    private fun writeIfUnchanged(
-        service: IdeKeymapService,
-        expected: UserKeymap?,
-        entries: List<KeymapUserEntry>,
-    ): SaveOutcome {
-        val current = service.getUserKeymap()
-        if (current != expected) return SaveOutcome.Stale(current)
-        val written = service.writeUserEntries(entries)
-        return if (written.saved) SaveOutcome.Saved(service.getUserKeymap()) else SaveOutcome.Rejected(written.problems)
-    }
-
-    private sealed interface SaveOutcome {
-        /** Written; [keymap] is the file as reloaded. */
-        data class Saved(
-            val keymap: UserKeymap,
-        ) : SaveOutcome
-
-        /** Not written, because the file now holds [keymap] rather than what the screen loaded. */
-        data class Stale(
-            val keymap: UserKeymap,
-        ) : SaveOutcome
-
-        /** Not saved, because of [problems]. */
-        data class Rejected(
-            val problems: List<KeymapIssue>,
-        ) : SaveOutcome
     }
 
     fun help(
@@ -375,6 +397,7 @@ class KeymapEditorFragment : Fragment() {
 
     companion object {
         private const val SMALL_TEXT_SP = 13f
+        private const val DISABLED_ALPHA = 0.38f
 
         /** The string naming [context] for the user. */
         fun contextLabel(context: KeymapContext): Int =
