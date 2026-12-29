@@ -41,8 +41,9 @@ data class ChatMessage(
     val timestamp: Long = System.currentTimeMillis(),
     val durationMs: Long? = null,
     /**
-     * What the model actually wrote, when that differs from [text] (which holds the rendered
-     * bubble, e.g. a localized "the action failed"). Null on a message stored before this
+     * The turn the model's history keeps for this bubble, when that differs from [text] (which
+     * holds the rendered bubble, e.g. a localized "the action failed"): what the model wrote, then
+     * the answer of a native respond that ended the run. Null on a message stored before this
      * existed, and on every turn the two agree on.
      */
     val historyText: String? = null,
