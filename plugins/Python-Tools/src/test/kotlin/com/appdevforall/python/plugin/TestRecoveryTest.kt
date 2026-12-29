@@ -749,6 +749,40 @@ class TestRecoveryTest {
         assertTrue(msg, msg.startsWith("Install failed: "))
     }
 
+    /** pip 25.3's stderr for [requirement] after five failed retries, with [versions] found in the wheel folder or on the page. */
+    private fun pipNotFoundAfterLastRetry(pkg: String, requirement: String, versions: String) =
+        (4 downTo 0).joinToString("") { pipRetry(it, noConnection(), pkg) } +
+            "ERROR: Could not find a version that satisfies the requirement $requirement (from versions: $versions)\n" +
+            "ERROR: No matching distribution found for $requirement\n"
+
+    private val wheels = listOf("flask-3.1.3-py3-none-any.whl", "markupsafe-3.0.3.tar.gz", "typing_extensions-4.16.0-py3-none-any.whl")
+
+    @Test
+    fun offlineWithABundledPackageAtAnotherVersionIsOffline() {
+        // With no index page, pip still lists the wheel folder's version.
+        for ((pkg, requirement, version) in listOf(
+            Triple("flask", "flask==3.0.0", "3.1.3"),
+            Triple("markupsafe", "MarkupSafe==2.0.0", "3.0.3"),
+            Triple("typing-extensions", "typing_extensions==4.0.0", "4.16.0"),
+        )) {
+            val stderr = pipNotFoundAfterLastRetry(pkg, requirement, version)
+            assertEquals(
+                "No internet. Connect, then tap Run tests again.",
+                TestRecovery.installFailureMessage(1, null, stderr, "Run tests", bundled = wheels),
+            )
+        }
+    }
+
+    @Test
+    fun aLastRetryThatLoadedABundledPackagesPageIsNotOffline() {
+        // 3.0.2 isn't bundled, so it came from the index page: the last try worked, and the version is wrong.
+        val stderr = pipNotFoundAfterLastRetry("flask", "flask==3.0.0", "3.0.2, 3.1.3")
+        assertEquals(
+            "Can't find flask==3.0.0. Check requirements.txt.",
+            TestRecovery.installFailureMessage(1, null, stderr, "Run tests", bundled = wheels),
+        )
+    }
+
     @Test
     fun theIndexNameMatchesPipsSpelling() {
         // pip's URL for "Flask_SQLAlchemy>=3" is /simple/flask-sqlalchemy/.
@@ -763,6 +797,54 @@ class TestRecoveryTest {
         val stderr = "ERROR: Could not install packages due to an OSError: HTTPSConnectionPool(host='files.pythonhosted.org', " +
             "port=443): Max retries exceeded with url: /packages/x.whl (Caused by ${noConnection()})\n"
         assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+    }
+
+    @Test
+    fun aDownloadCutOffPartwayIsOffline() {
+        // pip 25.3, for a connection closed partway and (with the "timed out" lines) for one that stalled.
+        for (stalled in listOf("", "  WARNING: Connection timed out while downloading.\n")) {
+            val stderr = (1..5).joinToString("") {
+                "$stalled  WARNING: Attempting to resume incomplete download (1000 kB/3.0 MB, attempt $it)\n"
+            } + stalled + """
+                error: incomplete-download
+
+                × Download failed after 6 attempts because not enough bytes were received (1000 kB/3.0 MB)
+                ╰─> URL: https://files.pythonhosted.org/packages/flask-3.0.2-py3-none-any.whl
+
+                note: This is an issue with network connectivity, not pip.
+                hint: Use --resume-retries to configure resume attempt limit.
+            """.trimIndent()
+            assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+        }
+    }
+
+    /** pip 25.3's stderr when an exception it doesn't handle ends it: a traceback (shortened here), then [last]. */
+    private fun pipCrash(last: String) = """
+        ERROR: Exception:
+        Traceback (most recent call last):
+          File "/usr/lib/python3.12/site-packages/pip/_internal/cli/base_command.py", line 107, in _run_wrapper
+            status = _inner_run()
+          File "/usr/lib/python3.12/site-packages/pip/_vendor/urllib3/response.py", line 455, in _error_catcher
+            raise ProtocolError("Connection broken: %r" % e, e)
+    """.trimIndent() + "\n$last\n"
+
+    @Test
+    fun aConnectionResetDuringADownloadIsOffline() {
+        val reset = "(\"Connection broken: ConnectionResetError(104, 'Connection reset by peer')\", " +
+            "ConnectionResetError(104, 'Connection reset by peer'))"
+        for (stderr in listOf(
+            pipCrash("pip._vendor.urllib3.exceptions.ProtocolError: $reset"),
+            // The same while an index page loads.
+            "ERROR: Could not install packages due to an OSError: $reset\n",
+        )) {
+            assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(2, null, stderr, "Run tests"))
+        }
+    }
+
+    @Test
+    fun aCrashThatIsNotTheNetworkShowsItsLastLine() {
+        val msg = TestRecovery.installFailureMessage(2, null, pipCrash("AssertionError: bad state"), "Run tests")
+        assertEquals("Install failed: AssertionError: bad state", msg)
     }
 
     @Test

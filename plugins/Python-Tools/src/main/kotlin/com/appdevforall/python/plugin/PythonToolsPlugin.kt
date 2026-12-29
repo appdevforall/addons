@@ -627,7 +627,9 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Success -> InstallOutcome.Success
             is CommandResult.Failure -> {
                 Log.e(TAG, "Recovery install failed (exit ${result.exitCode}): ${result.error} ${result.stderr.take(2000)}")
-                InstallOutcome.Failure(result.exitCode, result.error, result.stderr, result.stdout)
+                InstallOutcome.Failure(
+                    result.exitCode, result.error, result.stderr, result.stdout, wheelhouseDir().list().orEmpty().toList(),
+                )
             }
             is CommandResult.Cancelled, null -> InstallOutcome.Cancelled
         }

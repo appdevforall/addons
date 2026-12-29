@@ -88,6 +88,23 @@ class TestImportRecoveryTest {
     }
 
     @Test
+    fun aFailedInstallsBundledWheelsReachTheMessage() {
+        installOutcome = InstallOutcome.Failure(
+            1,
+            null,
+            "WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection " +
+                "broken by 'NewConnectionError('Failed to establish a new connection')': /simple/flask/\n" +
+                "ERROR: Could not find a version that satisfies the requirement flask==3.0.0 (from versions: 3.1.3)\n" +
+                "ERROR: No matching distribution found for flask==3.0.0\n",
+            "",
+            listOf("flask-3.1.3-py3-none-any.whl"),
+        )
+        recovery().installRequirements(project(), "Run tests", error()) { }
+        runQueued()
+        assertEquals("No internet. Connect, then tap Run tests again.", messages.last())
+    }
+
+    @Test
     fun finishRunsOnceAndIsKeptAsTriedWhenTheProbeIsUnsettled() {
         probeResult = null
         val finished = mutableListOf<TestRecovery.Outcome?>()
@@ -381,11 +398,23 @@ class TestImportRecoveryTest {
     }
 
     @Test
-    fun aDataFolderWithAPackagesNameAlsoStopsTheInstall() {
-        // The documented rule: any file or folder with the name may be the student's, so pip doesn't run.
-        val root = project("requests\n")
-        write(root, "docs/requests/notes.txt")
-        assertEquals(listOf("Can't import requests. Check its name and folder."), recoverWithoutInstall(root, "requests"))
+    fun aDataFolderWithAPackagesNameDoesNotStopTheInstall() {
+        val root = project("pandas\n")
+        write(root, "data/pandas/sales.csv")
+        recovery().recover(error("pandas"), root, "Run tests")
+        runQueued()
+        assertEquals(1, installs)
+        assertEquals("Dependencies installed. Tap Run tests again.", messages.last())
+    }
+
+    @Test
+    fun aNamespaceFolderHoldingPythonStopsTheInstall() {
+        for (path in listOf("lib/shop/cart.py", "lib/shop/cart/__init__.py")) {
+            messages.clear()
+            val root = project()
+            write(root, path)
+            assertEquals(listOf("Can't import shop. Check its name and folder."), recoverWithoutInstall(root, "shop"))
+        }
     }
 
     @Test
