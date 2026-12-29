@@ -115,10 +115,16 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
             return
         }
 
+        val resDir = resolveResDirectory(file)
+        if (resDir == null) {
+            context.logger.warn("Layout Editor could not resolve res directory for ${file.absolutePath}")
+            return
+        }
+
         editorService.saveCurrentFile()
 
         LayoutEditorState.set(
-            filePath = file.absolutePath.substringBefore("layout"),
+            filePath = resDir.absolutePath,
             layoutFileName = file.name.substringBefore("."),
         )
         uiService.openPluginScreen(PLUGIN_ID, LayoutEditorFragment::class.java.name, "Layout Editor")
@@ -272,5 +278,8 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
     companion object {
         const val PLUGIN_ID = "org.appdevforall.codeonthego.layouteditor"
         private const val PREVIEW_LAYOUT_ORDER = 7
+
+        internal fun resolveResDirectory(layoutFile: File): File? =
+            layoutFile.absoluteFile.parentFile?.parentFile
     }
 }

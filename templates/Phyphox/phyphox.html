@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phyphox</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #111111;
+    --muted: #555555;
+    --accent: #0553b1;
+    --accent-light: #eaf2fc;
+    --border: #d0d7de;
+    --code-bg: #f4f6f8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    line-height: 1.6;
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 1.2rem; margin-bottom: 2rem; }
+  header h1 { font-size: 2rem; color: var(--accent); }
+  header p.subtitle { color: var(--muted); margin-top: 0.3rem; }
+  header .meta { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+  section { margin-bottom: 2.5rem; }
+  h2 { font-size: 1.4rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; margin-bottom: 1rem; }
+  h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; }
+  p, li { margin-bottom: 0.5rem; }
+  ul, ol { padding-left: 1.4rem; }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    background: var(--code-bg);
+    padding: 0.15em 0.35em;
+    border-radius: 3px;
+    font-size: 0.9em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 0.8rem 0 1rem;
+  }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0.8rem 0 1rem; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.55rem 0.8rem; border: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--accent-light); font-weight: 600; }
+  .callout {
+    background: var(--accent-light);
+    border-left: 4px solid var(--accent);
+    padding: 0.8rem 1rem;
+    border-radius: 0 6px 6px 0;
+    margin: 1rem 0;
+  }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Phyphox</h1>
+  <p class="subtitle">The full source of the phyphox physics experiments app, ready to build offline in Code on the Go</p>
+  <div class="meta">Version 1.0.0 &middot; Author: James Turner &middot; Template bundle: <code>org.appdevforall.codeonthego.phyphox</code></div>
+</header>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>
+    <a href="https://phyphox.org">Phyphox</a> turns a phone's sensors into physics experiments. This
+    template adds its complete source, version 1.3.0, to the New Project screen. Build it, change it,
+    or borrow from it for your own sensor, camera, Bluetooth or audio app.
+  </p>
+  <ul>
+    <li>The built-in experiments and the remote-access web interface are included.</li>
+    <li>The libraries that Code on the Go does not bundle come with the project, so it builds offline.</li>
+    <li>Your app gets the name and package name you type, so it installs beside the store version.</li>
+  </ul>
+</section>
+
+<section id="requirements">
+  <h2>Requirements</h2>
+  <ul>
+    <li>Code on the Go 26.51 or later.</li>
+    <li><strong>The NDK-Installer plugin.</strong> Phyphox contains native code. Without the plugin the
+      build fails at the CMake step.</li>
+  </ul>
+</section>
+
+<section id="usage">
+  <h2>Usage</h2>
+  <ol>
+    <li>Download <code>phyphox.cgt</code> from the add-on gallery.</li>
+    <li>In Code on the Go, open <em>Preferences &rarr; Add-ons Manager</em> and switch to the
+      <strong>Templates</strong> tab.</li>
+    <li>Tap <strong>+</strong>, select the downloaded file and tap <strong>Install</strong>.</li>
+    <li>Open <strong>New Project</strong>, pick <strong>Phyphox</strong>, enter a name and a package
+      name, and tap <strong>Create</strong>.</li>
+    <li>Run the debug build. The first build compiles several thousand C files, so it takes a while.</li>
+  </ol>
+</section>
+
+<section id="limitations">
+  <h2>Limitations</h2>
+  <ul>
+    <li>The source files stay in the package <code>de.rwth_aachen.phyphox</code>, because the native code refers to it.</li>
+    <li>Phyphox's own tests are not included.</li>
+  </ul>
+</section>
+
+<section id="licence">
+  <h2>License</h2>
+  <p>
+    Phyphox is free software under the GNU General Public License, version 3. An app you share that is
+    based on it must use the same license. &ldquo;phyphox&rdquo; and &ldquo;RWTH Aachen University&rdquo;
+    are registered trademarks, so give your own version another name. RWTH Aachen University does not
+    endorse this template.
+  </p>
+</section>
+
+<footer>
+  Phyphox &middot; Version 1.0.0 &middot; org.appdevforall.codeonthego.phyphox
+</footer>
+
+</body>
+</html>
