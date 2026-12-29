@@ -213,7 +213,7 @@ internal object TestRecovery {
     class Search(val matches: List<File>, val incomplete: Boolean, val caseMatches: List<File> = emptyList())
 
     /**
-     * Every `<name>.py` file and `<name>` folder Python could import (see [holdsPython]; a data folder isn't one) in the
+     * Every `<name>.py` file and `<name>` folder holding Python at any depth (a data folder doesn't) in the
      * project, at most [MAX_DEPTH] levels down, outside virtual environments and build folders. Symlinked
      * folders are not entered, so a link to an ancestor can't loop. After [maxEntries] entries are visited the walk
      * stops. The result is marked [Search.incomplete] when the walk stopped, or a folder it would enter couldn't be
@@ -229,12 +229,13 @@ internal object TestRecovery {
         val caseFound = mutableListOf<File>()
         var visited = 0
         var incomplete = false
-        val pending = ArrayDeque<Pair<File, Int>>()
-        pending.addLast(root to 0)
+        // Each folder to list, its depth, and the folders with the module's name it is in.
+        val pending = ArrayDeque<Triple<File, Int, List<File>>>()
+        pending.addLast(Triple(root, 0, emptyList()))
         fun result(stopped: Boolean) =
             Search(found, stopped, caseFound.sortedBy { it.name })
         while (pending.isNotEmpty()) {
-            val (dir, depth) = pending.removeLast()
+            val (dir, depth, named) = pending.removeLast()
             // null when the folder can't be read, which isn't the same as an empty one.
             val listed = dir.listFiles()
             if (listed == null) {
@@ -251,10 +252,12 @@ internal object TestRecovery {
                 } else if (depth == 0 && isCaseVariant(child, name, isDir)) {
                     caseFound += child
                 }
+                // A .py file at any depth makes a folder with the name the student's: shop/ holding only cart/views/home.py.
+                if (child.name.endsWith(".py") && child.isFile) found += named.filter { it !in found }
                 if (isDir && !skipped(child)) {
                     // A linked folder isn't entered (a link to an ancestor would loop), so it wasn't searched either.
                     val link = java.nio.file.Files.isSymbolicLink(child.toPath())
-                    if (!link && depth + 1 < MAX_DEPTH) pending.addLast(child to depth + 1) else incomplete = true
+                    if (!link && depth + 1 < MAX_DEPTH) pending.addLast(Triple(child, depth + 1, if (child.name == name) named + child else named)) else incomplete = true
                 }
             }
         }
