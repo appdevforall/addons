@@ -91,7 +91,7 @@
 <header>
   <h1>Python Tools</h1>
   <p class="subtitle">Python and Flask project templates with a native run experience for Code on the Go</p>
-  <div class="meta">Version 2.3.0 &middot; Author: App Dev For All &middot; Package: <code>com.appdevforall.python.plugin</code></div>
+  <div class="meta">Version 2.3.1 &middot; Author: App Dev For All &middot; Package: <code>com.appdevforall.python.plugin</code></div>
 </header>
 
 <nav>
@@ -175,9 +175,14 @@
         <code>input()</code> works. Other commands run with
         <code>PYTHONUNBUFFERED=1</code>, so pip and pytest output streams
         into the build panel instead of appearing only at exit.</li>
-    <li><strong>Auto-install on a missing import.</strong> If a run fails with
-        <code>ModuleNotFoundError</code> or <code>ImportError</code>, the plugin
-        notifies the user and runs <code>pip install -r requirements.txt</code>.</li>
+    <li><strong>Auto-install on a missing import.</strong> If a program run
+        with Run app or Run current file stops on a <code>ModuleNotFoundError</code>
+        it didn't catch (or on <code>cannot import name</code> from a package
+        listed in <code>requirements.txt</code>), the plugin runs
+        <code>pip install -r requirements.txt</code> and asks for another tap.
+        Only the traceback the output ends with counts, so a missing module the
+        program caught and printed doesn't start an install unless that
+        traceback is the last thing it shows.</li>
     <li><strong>Ctrl+C at <code>input()</code>.</strong> On Android, Python
         only wakes from <code>input()</code> on Ctrl+C when the
         <code>readline</code> module is loaded, and a script doesn't load it. So
@@ -337,7 +342,7 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
 </section>
 
 <footer>
-  Python Tools Plugin Documentation &middot; Version 2.3.0 &middot; com.appdevforall.python.plugin
+  Python Tools Plugin Documentation &middot; Version 2.3.1 &middot; com.appdevforall.python.plugin
 </footer>
 
 </body>

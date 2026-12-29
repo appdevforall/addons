@@ -31,8 +31,9 @@ installed (reinstalled if it is already listed but damaged). apt first simulates
 upgrade or remove Python the plugin skips it, so your installed packages are kept. It says so once each time
 Code on the Go starts; to fix pip in that case, update Python from the Terminal. If Python is installed
 but won't start, it is reinstalled, which needs internet. If another install is already running, a message says the plugin is
-waiting for it. A run that fails while Python is still installing says so only when the failure is the missing
-Python; any other failure shows its own message. If the install fails, the message gives the reason from
+waiting for it. If Run tests or Install requirements fails while Python is still installing, it says so only when
+the failure is the missing Python; any other failure shows its own message. Run app and Run current file show the
+Terminal's own error. If the install fails, the message gives the reason from
 apt, such as no internet connection, a package server that did not answer, or too little storage.</p>
 
 <h2>The commands</h2>
@@ -71,8 +72,10 @@ Cancel button: tap it to stop the process.</p>
 and a Flask request log appear as they happen. A Flask app keeps running until you press Ctrl+C or
 tap Run again; open the port it prints (<code>5000</code> by default) in a browser on the device to
 use the app.</p>
-<p>If the run fails because a module is missing and the project has a <code>requirements.txt</code>,
-the plugin installs the dependencies for you, then asks you to tap Run again.</p>
+<p>If the program stops because a module is missing (an error it did not catch) and the project has
+a <code>requirements.txt</code>, the plugin installs the dependencies for you, then asks you to tap
+Run again. A missing module your program catches and handles itself does not start an install, unless the
+traceback it prints is the last thing the program shows.</p>
 
 <h3 id="run-current-file">Run current file</h3>
 <p>Appears only while a <code>.py</code> file is open, and runs exactly that file in the Terminal.

@@ -25,9 +25,9 @@ internal object PythonToolsDocumentation {
                 <p>The program runs in the <b>Terminal</b>, where you can answer its
                 <code>input()</code> questions. Press <b>Ctrl+C</b> to stop it, or tap Run again to
                 stop it and start a new run.</p>
-                <p>If the run fails because a module is missing and the project has a
-                <code>requirements.txt</code>, the dependencies are installed for you and you are asked
-                to tap Run again.</p>
+                <p>If the program stops because a module is missing (an error it did not catch) and
+                the project has a <code>requirements.txt</code>, the dependencies are installed for you
+                and you are asked to tap Run again.</p>
             """.trimIndent(),
             buttons = buttons("run-app"),
         ),
