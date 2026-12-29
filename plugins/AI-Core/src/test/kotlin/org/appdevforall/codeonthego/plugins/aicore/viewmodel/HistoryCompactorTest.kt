@@ -219,6 +219,33 @@ class HistoryCompactorTest {
     }
 
     @Test
+    fun givenANativeToolResultLast_whenCutToFirstAndLast_thenItStaysAToolResultWithItsCallId() {
+        // Not an enveloped body, as a repeat's prompt is not, so no tool exchange is dropped first.
+        val turns = listOf(
+            ChatMessage(Role.USER, "the goal " + "g".repeat(40)),
+            ChatMessage.toolResult("toolu_1", "read_file", "x".repeat(100) + " latest"),
+        )
+
+        val kept = HistoryCompactor.summarizerInput(turns, maxChars = 60)
+
+        assertEquals(listOf(Role.USER, Role.TOOL), kept.map { it.role })
+        assertEquals("toolu_1", kept.last().toolCallId)
+        assertEquals("read_file", kept.last().toolName)
+        assertTrue(kept.last().content.endsWith(" latest"))
+    }
+
+    @Test
+    fun givenOneNativeToolResultOverTheBudget_whenCut_thenItStaysAToolResult() {
+        val turns = listOf(ChatMessage.toolResult("toolu_1", "read_file", "x".repeat(50) + " latest"))
+
+        val kept = HistoryCompactor.summarizerInput(turns, maxChars = 20).single()
+
+        assertEquals(Role.TOOL, kept.role)
+        assertEquals("toolu_1", kept.toolCallId)
+        assertEquals(20, kept.content.length)
+    }
+
+    @Test
     fun givenOneTurnOverTheBudget_whenPreparingTheSummarizerInput_thenItKeepsItsEnd() {
         val turns = listOf(ChatMessage(Role.USER, "old start " + "x".repeat(50) + " latest request"))
 

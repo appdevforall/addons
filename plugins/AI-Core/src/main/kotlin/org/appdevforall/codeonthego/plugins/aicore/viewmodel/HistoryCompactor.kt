@@ -182,17 +182,21 @@ internal object HistoryCompactor {
      */
     private fun firstAndLast(kept: List<ChatMessage>, maxChars: Int): List<ChatMessage> {
         val last = kept.last()
-        if (kept.size == 1) return listOf(ChatMessage(last.role, last.content.orEmpty().takeLast(maxChars)))
+        if (kept.size == 1) return listOf(last.withContent(last.content.orEmpty().takeLast(maxChars)))
         val first = kept.first()
         val firstLength = first.content.orEmpty().length
         val firstShare = minOf(firstLength, maxChars / FIRST_TURN_SHARE)
         val lastChars = minOf(last.content.orEmpty().length, maxChars - firstShare)
         val firstChars = minOf(firstLength, maxChars - lastChars)
         return listOf(
-            ChatMessage(first.role, first.content.orEmpty().take(firstChars)),
-            ChatMessage(last.role, last.content.orEmpty().takeLast(lastChars)),
+            first.withContent(first.content.orEmpty().take(firstChars)),
+            last.withContent(last.content.orEmpty().takeLast(lastChars)),
         )
     }
+
+    /** This turn with [content]; a TOOL turn keeps its call id, and its constructor refuses that role. */
+    private fun ChatMessage.withContent(content: String): ChatMessage =
+        if (role == ChatMessage.Role.TOOL) ChatMessage.toolResult(toolCallId!!, toolName!!, content) else ChatMessage(role, content)
 
     /**
      * The oldest turns of [turns] that fit [maxChars], never all of them, and never ending on a call
