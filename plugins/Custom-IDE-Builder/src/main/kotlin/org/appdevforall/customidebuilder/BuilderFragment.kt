@@ -93,6 +93,7 @@ class BuilderFragment : Fragment() {
     }
     private val pickKeystore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            keepKeystoreReadable(uri)
             Session.keystoreUri = uri
             Session.keystoreName = AndroidBits.displayName(requireContext(), uri) ?: uri.lastPathSegment
             Session.aliases = emptyList()
@@ -101,6 +102,31 @@ class BuilderFragment : Fragment() {
             refresh()
         }
     }
+
+    /**
+     * The access a pick gives ends with this screen's activity, but [Session] keeps the keystore while the plugin runs,
+     * so ask for access that lasts (ADFA-7241). It is a signing key: only the last one picked stays readable.
+     */
+    private fun keepKeystoreReadable(uri: Uri) {
+        val resolver = requireContext().contentResolver
+        val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        val previous = prefs.getString(PREF_KEYSTORE, null)
+        if (previous != null && previous != uri.toString()) {
+            try {
+                resolver.releasePersistableUriPermission(Uri.parse(previous), read)
+            } catch (e: SecurityException) {
+                // Already gone: the file was deleted, or its app was uninstalled.
+            }
+        }
+        try {
+            resolver.takePersistableUriPermission(uri, read)
+            prefs.edit().putString(PREF_KEYSTORE, uri.toString()).apply()
+        } catch (e: SecurityException) {
+            // This app's files cannot be kept: they are readable until the screen closes, then readBytes asks for a new pick.
+            prefs.edit().remove(PREF_KEYSTORE).apply()
+        }
+    }
+
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -687,6 +713,7 @@ class BuilderFragment : Fragment() {
     private companion object {
         const val PREF_WARNED = "warned_same_key"
         const val PREF_TREE = "output_tree_uri"
+        const val PREF_KEYSTORE = "keystore_uri"
 
         /** Contact details are not secret, so they are kept beside the output folder. */
         const val PREF_CONTACT_PREFIX = "contact_"

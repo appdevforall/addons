@@ -89,8 +89,14 @@ object AndroidBits {
         }
     }
 
+    /** What [uri] holds, at most [limit] bytes. Throws [IOException], also when the access its pick gave has ended. */
     fun readBytes(context: Context, uri: Uri, limit: Int): ByteArray {
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open $uri")
+        val input =
+            try {
+                context.contentResolver.openInputStream(uri)
+            } catch (e: SecurityException) {
+                throw IOException("Access to the file has ended. Choose it again.", e)
+            } ?: throw IOException("Cannot open $uri")
         input.use { source ->
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)
