@@ -88,6 +88,9 @@ class OpenAiBackend(
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
+    /** The assistant turns this backend's calls came from; see [CallLedger]. */
+    private val ledger = CallLedger()
+
     private val http = OpenAiHttpClient()
 
     /** For [checkServer]: a server that is up answers `/models` at once, so it waits far less. */
@@ -641,12 +644,19 @@ class OpenAiBackend(
         tools: List<ToolDefinition>,
         callback: ToolStreamCallback
     ) {
-        streamMessages(
-            OpenAiRequestBuilder.messages(history, prompt, config.systemPrompt),
-            config,
-            tools,
-            callback
-        )
+        // Only a request that declares tools may carry tool_calls and tool messages.
+        val paired = OpenAiRequestBuilder.paired(history, prompt, config.systemPrompt, ledger::turn.takeIf { tools.isNotEmpty() })
+        if (paired.nativeHits + paired.nativeMisses > 0) {
+            // Roles only: never a key, never content.
+            Log.i(
+                TAG,
+                "NATIVE_HISTORY | ${if (paired.nativeHits > 0) "hit" else "miss"} " +
+                    "paired=${paired.nativeHits} text=${paired.nativeMisses} " + OpenAiRequestBuilder.shape(paired.messages)
+            )
+        }
+        // A server found to refuse tools is retried with none, so it needs the text form too.
+        val text = if (paired.nativeHits > 0) OpenAiRequestBuilder.messages(history, prompt, config.systemPrompt) else paired.messages
+        streamMessages(paired.messages, config, tools, callback, text)
     }
 
     /**
@@ -670,12 +680,14 @@ class OpenAiBackend(
      * @param config sampling settings for this request
      * @param tools the tools to declare, or empty to stream plain text
      * @param callback receives tokens, tool calls, completion, and errors
+     * @param textMessages [messages] with every tool result as text, sent when no tools are declared
      */
     private fun streamMessages(
         messages: JSONArray,
         config: LlmConfig,
         tools: List<ToolDefinition>,
-        callback: ToolStreamCallback
+        callback: ToolStreamCallback,
+        textMessages: JSONArray = messages,
     ) {
         currentJob = scope.launch {
             val keyStamp = storedKeyStamp()
@@ -693,8 +705,9 @@ class OpenAiBackend(
                         fullText.clear()
                         chunkCount = 0
                         val accumulator = OpenAiToolProtocol.CallAccumulator()
+                        val sent = if (declared.isEmpty()) textMessages else messages
                         val body = OpenAiRequestBuilder.body(
-                            messages,
+                            sent,
                             getModelName(),
                             stream = true,
                             config = config,
@@ -703,7 +716,7 @@ class OpenAiBackend(
                         )
                         Log.i(
                             TAG,
-                            "REQUEST | model=${getModelName()} turns=${messages.length()} " +
+                            "REQUEST | model=${getModelName()} turns=${sent.length()} " +
                                 "tools=${declared.size} " +
                                 declared.joinToString(",") { it.name }
                         )
@@ -714,6 +727,8 @@ class OpenAiBackend(
                         }
                         calls = accumulator.requests()
                         outcome.droppedCalls = accumulator.droppedCalls
+                        // Kept before the calls are reported, so their results can pair with it.
+                        if (declared.isNotEmpty()) accumulator.savedTurn(fullText.toString(), calls)?.let(ledger::record)
                     }
                 }
 

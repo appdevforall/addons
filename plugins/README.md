@@ -148,7 +148,11 @@ A plugin is an Android *application* module (despite installing as a library) wi
 
 Available permission strings (declared comma-separated in `plugin.permissions`):
 `filesystem.read`, `filesystem.write`, `network.access`, `system.commands`, `ide.settings`,
-`project.structure`.
+`project.structure`, `native.code`, `ide.environment.write`, `debugger.endpoints`. An IDE rejects
+a manifest that names a permission it does not know (`PluginSecurityManager.validatePlugin`, before
+the loader's warn-and-drop of unknown keys is reached), so a plugin declaring `debugger.endpoints`
+cannot install on 26.48 or older; 26.49 was the first release with the permission. A plugin built
+against the renamed plugin API already needs `plugin.min_ide_version` 26.51 or later.
 
 ---
 
@@ -264,8 +268,7 @@ Debug a mismatch against the on-device store (`adb root` first):
 `sqlite3 /data/data/org.appdevforall.codeonthego/databases/documentation.db "SELECT c.category,
 t.tag, substr(t.summary,1,40) FROM Tooltips t JOIN TooltipCategories c ON c.id=t.categoryId
 WHERE c.category LIKE 'plugin_%'"`. If the row is present but the tooltip still shows `n/a`,
-the bug is the **lookup** (step 1 or 3), not registration. (The unused `ide_tooltip_table` is
-a red herring — plugin entries live in `Tooltips` + `TooltipCategories`.)
+the bug is the **lookup** (step 1 or 3), not registration.
 
 ---
 

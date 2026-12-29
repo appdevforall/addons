@@ -43,12 +43,21 @@ single editable dropdown: type any id, or pick one the key can use.
 `ClaudeRequestBuilder` owns it. Most rules below exist because the alternative is
 a 400:
 
-- **History is text.** AI Core hands tool results back as user text and never the
-  assistant `tool_use` block they answer, so they are sent as user text rather
-  than `tool_result` blocks, which the API rejects without a matching call.
-  Consecutive same-role turns are merged and blank turns dropped; `SYSTEM` turns
-  join the top-level `system`. Because no thinking block is ever replayed, the
-  preserved-thinking history check never applies.
+- **Tool results go back as real pairs when the backend can.** AI Core's history
+  holds text and call ids only, so `CallLedger` keeps each assistant message this
+  backend reported calls from, as received (thinking with its signature,
+  `redacted_thinking`, text, `tool_use`), keyed by `tool_use` id. A run of `TOOL`
+  turns whose ids are all in it, from one message that made exactly those calls,
+  is sent as that message in place of AI Core's text of the call, then a user turn
+  of `tool_result` blocks with any user text after them (ADFA-7340). Any other
+  run (a restored chat, process death, another backend, compaction) goes as user
+  text, as before. Thinking goes back only for the turn in progress, the calls
+  after the last plain user turn: the system prompt carries the time and changes
+  between runs, which the preserved-thinking prefix check refuses. A 400 naming
+  `tool_use`, `tool_result` or `thinking` is retried once as text. Only a request
+  that declares tools pairs anything. Logcat `NATIVE_HISTORY` says hit or miss,
+  with roles and block types only. Consecutive same-role text turns are merged
+  and blank turns dropped; `SYSTEM` turns join the top-level `system`.
 - **Two kinds of turn.** A streamed turn is the agent's: it asks for
   `thinking: {type: "adaptive"}` where the model takes it (on Opus 4.x and
   Sonnet 4.6 an omitted `thinking` means none), effort `high`, and a 64K
@@ -172,6 +181,7 @@ Only `ClaudePromptConfig`, its mapping in `ClaudePromptConfigParser`, and `share
 - `backend/ClaudeStreamEvent.kt` — one line of the event stream (pure)
 - `backend/TurnAssembler.kt` — folds a stream into a turn and decides how it ends (pure)
 - `backend/ClaudeToolProtocol.kt` — `tools[]` declaration and `tool_use` accumulation (pure)
+- `backend/CallLedger.kt` — the call messages kept to pair results with, and the text retry
 - `backend/TransientRetry.kt` — the retry schedule (pure)
 - `backend/ClaudeModelCatalog.kt` — reads `GET /v1/models` (pure)
 - `backend/ClaudeHttpClient.kt` — sockets, headers and timeouts

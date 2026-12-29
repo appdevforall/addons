@@ -70,8 +70,7 @@ class OpenAiRequestBuilderTest {
 
     @Test
     fun givenAToolResult_whenBuildingMessages_thenItRidesInAsAUserTurn() {
-        // A `tool` role is only legal after an assistant turn carrying the matching `tool_calls`,
-        // which ChatMessage gives the assistant turn no way to hold.
+        // With no ledger nothing holds the matching `tool_calls`, and a `tool` role is only legal after them.
         val history = listOf(ChatMessage.toolResult("call_1", "read_file", "file contents"))
         val messages = OpenAiRequestBuilder.messages(history, "next", null)
 
