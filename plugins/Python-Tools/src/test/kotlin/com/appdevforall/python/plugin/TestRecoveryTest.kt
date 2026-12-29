@@ -800,6 +800,54 @@ class TestRecoveryTest {
     }
 
     @Test
+    fun aDownloadCutOffPartwayIsOffline() {
+        // pip 25.3, for a connection closed partway and (with the "timed out" lines) for one that stalled.
+        for (stalled in listOf("", "  WARNING: Connection timed out while downloading.\n")) {
+            val stderr = (1..5).joinToString("") {
+                "$stalled  WARNING: Attempting to resume incomplete download (1000 kB/3.0 MB, attempt $it)\n"
+            } + stalled + """
+                error: incomplete-download
+
+                × Download failed after 6 attempts because not enough bytes were received (1000 kB/3.0 MB)
+                ╰─> URL: https://files.pythonhosted.org/packages/flask-3.0.2-py3-none-any.whl
+
+                note: This is an issue with network connectivity, not pip.
+                hint: Use --resume-retries to configure resume attempt limit.
+            """.trimIndent()
+            assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(1, null, stderr, "Run tests"))
+        }
+    }
+
+    /** pip 25.3's stderr when an exception it doesn't handle ends it: a traceback (shortened here), then [last]. */
+    private fun pipCrash(last: String) = """
+        ERROR: Exception:
+        Traceback (most recent call last):
+          File "/usr/lib/python3.12/site-packages/pip/_internal/cli/base_command.py", line 107, in _run_wrapper
+            status = _inner_run()
+          File "/usr/lib/python3.12/site-packages/pip/_vendor/urllib3/response.py", line 455, in _error_catcher
+            raise ProtocolError("Connection broken: %r" % e, e)
+    """.trimIndent() + "\n$last\n"
+
+    @Test
+    fun aConnectionResetDuringADownloadIsOffline() {
+        val reset = "(\"Connection broken: ConnectionResetError(104, 'Connection reset by peer')\", " +
+            "ConnectionResetError(104, 'Connection reset by peer'))"
+        for (stderr in listOf(
+            pipCrash("pip._vendor.urllib3.exceptions.ProtocolError: $reset"),
+            // The same while an index page loads.
+            "ERROR: Could not install packages due to an OSError: $reset\n",
+        )) {
+            assertEquals("No internet. Connect, then tap Run tests again.", TestRecovery.installFailureMessage(2, null, stderr, "Run tests"))
+        }
+    }
+
+    @Test
+    fun aCrashThatIsNotTheNetworkShowsItsLastLine() {
+        val msg = TestRecovery.installFailureMessage(2, null, pipCrash("AssertionError: bad state"), "Run tests")
+        assertEquals("Install failed: AssertionError: bad state", msg)
+    }
+
+    @Test
     fun unknownPackageSaysToCheckRequirements() {
         val msg = TestRecovery.installFailureMessage(1, null, "ERROR: No matching distribution found for sympyy", "Run tests")
         assertEquals("Can't find sympyy. Check requirements.txt.", msg)

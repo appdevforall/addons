@@ -65,6 +65,9 @@ internal object TestRecovery {
         "SSLError",
         "Name or service not known",
         "ProxyError",
+        // A download that stopped partway: pip's own error once its resumes ran out, and urllib3's for a reset.
+        "incomplete-download",
+        "Connection broken:",
     )
 
     /** In pip's "WARNING: Retrying (Retry(total=0, ...)) after connection broken by ..." line, logged before its last try. */
@@ -492,6 +495,8 @@ internal object TestRecovery {
             ?: lines.lastOrNull { it.startsWith("error:") }
             ?: lines.lastOrNull { line -> PIP_ASIDES.none { line.startsWith(it) } })
             ?.let(::withoutErrorPrefix)
+            // Above a traceback, whose last line says what failed.
+            ?.let { if (it == "Exception:") lines.last() else it }
             ?.removeSuffix(CONFLICT_REASON)
         val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
         // pip retries a broken connection (5 times by default) with a WARNING each time, "total=0" before the last try.
