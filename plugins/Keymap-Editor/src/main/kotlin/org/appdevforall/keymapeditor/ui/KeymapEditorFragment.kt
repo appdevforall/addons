@@ -151,12 +151,17 @@ class KeymapEditorFragment : Fragment() {
                     this@KeymapEditorFragment.defaults = defaults
                     showUserKeymap(user)
                 }.onFailure {
-                    model = null
-                    loadedKeymap = null
-                    listView()?.removeAllViews()
-                    showNotice(text(R.string.ke_unavailable, it.message ?: it.javaClass.simpleName))
+                    showLoadFailure(text(R.string.ke_unavailable, it.message ?: it.javaClass.simpleName))
                 }
         }
+    }
+
+    /** Shows [notice] instead of the list, which would no longer match the file. */
+    private fun showLoadFailure(notice: String) {
+        model = null
+        loadedKeymap = null
+        listView()?.removeAllViews()
+        showNotice(notice)
     }
 
     private fun showUserKeymap(user: UserKeymap) {
@@ -309,6 +314,11 @@ class KeymapEditorFragment : Fragment() {
                     when (outcome) {
                         is SaveOutcome.Saved -> {
                             showUserKeymap(outcome.keymap)
+                            toast(done())
+                        }
+                        is SaveOutcome.SavedNotReloaded -> {
+                            val error = outcome.error
+                            showLoadFailure(text(R.string.ke_saved_not_reloaded, error.message ?: error.javaClass.simpleName))
                             toast(done())
                         }
                         is SaveOutcome.Stale -> {

@@ -16,6 +16,11 @@ sealed interface SaveOutcome {
         val keymap: UserKeymap,
     ) : SaveOutcome
 
+    /** Written, but reading the file back failed with [error], so what it holds now is unknown. */
+    data class SavedNotReloaded(
+        val error: Exception,
+    ) : SaveOutcome
+
     /** Not written, because the file now holds [keymap] rather than what the change was based on. */
     data class Stale(
         val keymap: UserKeymap,
@@ -40,5 +45,10 @@ fun IdeKeymapService.saveIfUnchanged(
     if (current != expected) return SaveOutcome.Stale(current)
     current.fileProblem?.let { return SaveOutcome.Rejected(listOf(it)) }
     val written = writeUserEntries(entries)
-    return if (written.saved) SaveOutcome.Saved(getUserKeymap()) else SaveOutcome.Rejected(written.problems)
+    if (!written.saved) return SaveOutcome.Rejected(written.problems)
+    return try {
+        SaveOutcome.Saved(getUserKeymap())
+    } catch (e: Exception) {
+        SaveOutcome.SavedNotReloaded(e)
+    }
 }

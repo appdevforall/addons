@@ -52,6 +52,7 @@
     <string name="ke_save_failed">Not saved: %1$s</string>
     <string name="ke_file_changed">Not saved: keybindings.json changed outside this screen. The list now shows the current file; make your change again.</string>
     <string name="ke_saved">Saved. The shortcut works now.</string>
+    <string name="ke_saved_not_reloaded">Your change was saved, but the list could not be refreshed. Leave this screen and come back. Problem: %1$s</string>
     <string name="ke_reset_done">Restored the default shortcuts for %1$s.</string>
     <string name="ke_removed">Removed %1$s.</string>
 
