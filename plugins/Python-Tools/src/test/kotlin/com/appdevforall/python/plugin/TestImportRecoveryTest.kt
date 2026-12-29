@@ -88,6 +88,23 @@ class TestImportRecoveryTest {
     }
 
     @Test
+    fun aFailedInstallsBundledWheelsReachTheMessage() {
+        installOutcome = InstallOutcome.Failure(
+            1,
+            null,
+            "WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection " +
+                "broken by 'NewConnectionError('Failed to establish a new connection')': /simple/flask/\n" +
+                "ERROR: Could not find a version that satisfies the requirement flask==3.0.0 (from versions: 3.1.3)\n" +
+                "ERROR: No matching distribution found for flask==3.0.0\n",
+            "",
+            listOf("flask-3.1.3-py3-none-any.whl"),
+        )
+        recovery().installRequirements(project(), "Run tests", error()) { }
+        runQueued()
+        assertEquals("No internet. Connect, then tap Run tests again.", messages.last())
+    }
+
+    @Test
     fun finishRunsOnceAndIsKeptAsTriedWhenTheProbeIsUnsettled() {
         probeResult = null
         val finished = mutableListOf<TestRecovery.Outcome?>()

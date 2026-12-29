@@ -70,14 +70,20 @@ internal object TestRecovery {
     /** In pip's "WARNING: Retrying (Retry(total=0, ...)) after connection broken by ..." line, logged before its last try. */
     private const val LAST_RETRY = "Retry(total=0,"
 
-    /** pip's "Could not find a version that satisfies the requirement X (from versions: none)" when no index page loaded. */
-    private const val NO_VERSIONS = "(from versions: none)"
+    /** The versions pip found of a requirement it couldn't satisfy, from the index page and the wheel folder; "none" for none. */
+    private val FROM_VERSIONS = Regex("\\(from versions: ([^)]*)\\)")
 
     private fun isOffline(text: String): Boolean = OFFLINE_SIGNS.any { text.contains(it, ignoreCase = true) }
 
     /** A requirement's project name as pip puts it in an index URL: lower case, each run of `-`, `_` or `.` as `-`. */
     private fun indexName(requirement: String): String =
         Regex("^[A-Za-z0-9][A-Za-z0-9._-]*").find(requirement)?.value.orEmpty().lowercase().replace(Regex("[-_.]+"), "-")
+
+    /** pip's [text] lists no version of [requirement], or only ones from the files in [bundled]: no index page loaded. */
+    private fun foundOnlyBundled(text: String, requirement: String, bundled: List<String>): Boolean =
+        FROM_VERSIONS.find(text)?.groupValues?.get(1)?.split(", ")?.all { version ->
+            version == "none" || bundled.any { indexName(it).startsWith(indexName("${indexName(requirement)}-$version") + "-") }
+        } == true
 
     fun isPlainModuleName(module: String): Boolean = MODULE_NAME.matches(module)
 
@@ -465,9 +471,17 @@ internal object TestRecovery {
 
     /**
      * What to tell the student when the recovery install failed. pip writes its ERROR: lines to [stderr] and the lines
-     * that say why requirements conflict to [stdout]; only those are read from [stdout].
+     * that say why requirements conflict to [stdout]; only those are read from [stdout]. [bundled] holds the file names
+     * in the wheel folder pip was given: it lists their versions even when it is offline.
      */
-    fun installFailureMessage(exitCode: Int, error: String?, stderr: String, retryLabel: String, stdout: String = ""): String {
+    fun installFailureMessage(
+        exitCode: Int,
+        error: String?,
+        stderr: String,
+        retryLabel: String,
+        stdout: String = "",
+        bundled: List<String> = emptyList(),
+    ): String {
         val text = (error.orEmpty() + "\n" + stderr)
         val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
         // pip can end a failure with note: and hint: lines that only point back; its ERROR: or error: line says what failed.
@@ -479,10 +493,11 @@ internal object TestRecovery {
         val notFound = NO_DISTRIBUTION.find(text)?.groupValues?.get(1)
         // pip retries a broken connection (5 times by default) with a WARNING each time, "total=0" before the last try.
         // A retry that then worked isn't being offline, so it counts only for the index page of the requirement pip
-        // then couldn't find, and only if pip found no versions: when the last try loads the page, pip lists them
-        // ("from versions: 1.16.0, 1.17.0"). A network error in the host's error or in the line that says what failed counts too.
+        // then couldn't find, and only if pip found no versions but the bundled ones: when the last try loads the page, pip
+        // lists the page's too ("from versions: 1.16.0, 1.17.0"). A network error in the host's error or in the line that
+        // says what failed counts too.
         val offline = isOffline(error.orEmpty()) || detail?.let(::isOffline) == true ||
-            notFound != null && NO_VERSIONS in text &&
+            notFound != null && foundOnlyBundled(text, notFound, bundled) &&
             lines.any { it.contains(LAST_RETRY) && isOffline(it) && it.endsWith("/${indexName(notFound)}/") }
         val cause = if (CONFLICT_SIGNS.any { text.contains(it) }) conflictCause(stdout + "\n" + text) else null
         val failed = "Install failed: "

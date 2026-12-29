@@ -7,7 +7,14 @@ import java.util.concurrent.atomic.AtomicReference
 /** How the requirements.txt install ended, without the host's command types so this can be unit tested. */
 internal sealed class InstallOutcome {
     object Success : InstallOutcome()
-    class Failure(val exitCode: Int, val error: String?, val stderr: String, val stdout: String) : InstallOutcome()
+    /** [bundled] holds the file names in the wheel folder pip was given. */
+    class Failure(
+        val exitCode: Int,
+        val error: String?,
+        val stderr: String,
+        val stdout: String,
+        val bundled: List<String> = emptyList(),
+    ) : InstallOutcome()
     object Cancelled : InstallOutcome()
 }
 
@@ -215,7 +222,11 @@ internal class TestImportRecovery(
                         }
                     }
                     is InstallOutcome.Failure -> {
-                        notify(TestRecovery.installFailureMessage(outcome.exitCode, outcome.error, outcome.stderr, label, outcome.stdout))
+                        notify(
+                            TestRecovery.installFailureMessage(
+                                outcome.exitCode, outcome.error, outcome.stderr, label, outcome.stdout, outcome.bundled,
+                            ),
+                        )
                         if (caseMessage != null) notify(caseMessage)
                     }
                     InstallOutcome.Cancelled -> Unit
