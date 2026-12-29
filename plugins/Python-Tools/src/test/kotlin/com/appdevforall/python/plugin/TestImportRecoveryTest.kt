@@ -409,7 +409,7 @@ class TestImportRecoveryTest {
 
     @Test
     fun aNamespaceFolderHoldingPythonStopsTheInstall() {
-        for (path in listOf("lib/shop/cart.py", "lib/shop/cart/__init__.py")) {
+        for (path in listOf("lib/shop/cart.py", "lib/shop/cart/__init__.py", "shop/cart/views/home.py")) {
             messages.clear()
             val root = project()
             write(root, path)
