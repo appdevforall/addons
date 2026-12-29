@@ -78,7 +78,9 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
                 systemPrompt = COMPLETION_SYSTEM_PROMPT
                 temperature = COMPLETION_TEMPERATURE
                 maxTokens = MAX_COMPLETION_TOKENS
-                stopSequences = listOf("\n\n", FENCE)
+                // No stop sequences, on purpose: sanitizeCompletion already cuts the reply to its
+                // first usable line, a fence stop would empty a reply that opens with a fence, and
+                // Claude's API rejects a whitespace-only stop such as "\n\n" (ADFA-7286).
             }
             // Cancellation-aware await so a superseding keystroke cancels the in-flight LLM call.
             val response = llmService.generateCompletion(prompt, config).await()
@@ -122,6 +124,8 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
 
         private const val FENCE = "```"
 
+        private const val CODE_PUNCTUATION = "(){}[];=<>"
+
         private val COMPLETION_SYSTEM_PROMPT =
             "You are an inline code completion engine inside a code editor. " +
                 "Reply with the raw code that continues the snippet at the cursor and " +
@@ -142,7 +146,8 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
          * Chat-tuned models answer a completion request conversationally - a markdown fence,
          * sometimes a lead-in line, then the code - so taking the reply's first line verbatim
          * yields a "suggestion" of literally the opening fence plus its language info. Strip
-         * the chat scaffolding first, then take the first line of what remains.
+         * the chat scaffolding first, then take the first line of what remains. A fenced block
+         * is used only when no line before it looks like code; otherwise that earlier line wins.
          *
          * @param raw the backend's response text
          * @return a single line of code, or empty when the reply held no usable completion
@@ -151,10 +156,8 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
             var lines = raw.trim().lines()
 
             val fenceStart = lines.indexOfFirst { it.trimStart().startsWith(FENCE) }
-            if (fenceStart >= 0) {
-                val opener = stripLanguageInfo(
-                    lines[fenceStart].trim().removeSurrounding(FENCE).removePrefix(FENCE).trim()
-                )
+            if (fenceStart >= 0 && lines.take(fenceStart).none(::looksLikeCode)) {
+                val opener = fenceOpenerCode(lines[fenceStart])
                 val body = lines.drop(fenceStart + 1)
                 val fenceEnd = body.indexOfFirst { it.trimStart().startsWith(FENCE) }
                 val inner = if (fenceEnd >= 0) body.take(fenceEnd) else body
@@ -162,13 +165,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
             }
 
             return lines
-                .firstOrNull { line ->
-                    val trimmed = line.trim()
-                    trimmed.isNotEmpty() &&
-                        !trimmed.startsWith(FENCE) &&
-                        trimmed.lowercase() !in LANGUAGE_TAGS &&
-                        !isPreamble(trimmed)
-                }
+                .firstOrNull(::isUsable)
                 ?.trim()
                 .orEmpty()
                 .removeSuffix(FENCE)
@@ -178,8 +175,49 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
         }
 
         /**
-         * Drops a fenced block's language info from its opening line, so `java foo(x)` (the
-         * remains of ` ```java foo(x)``` `) yields just the code.
+         * Whether a line can be the completion: not blank, a fence, a bare language tag or a lead-in.
+         *
+         * @param line a raw reply line
+         * @return true when the line holds code
+         */
+        private fun isUsable(line: String): Boolean {
+            val trimmed = line.trim()
+            return trimmed.isNotEmpty() &&
+                !trimmed.startsWith(FENCE) &&
+                trimmed.lowercase() !in LANGUAGE_TAGS &&
+                !isPreamble(trimmed)
+        }
+
+        /**
+         * Whether a line before a fence is code that should win over the fenced block. Prose
+         * lead-ins ("Sure, here's the completion.", "Here is the completion (Kotlin):") must not.
+         *
+         * @param line a raw reply line
+         * @return true when the line is usable, holds code punctuation and is not a colon lead-in
+         */
+        private fun looksLikeCode(line: String): Boolean {
+            // ponytail: punctuation heuristic; a bare `return x` before a fence loses to the
+            // block, and prose holding `(` or `=` that does not end in ':' still wins.
+            val trimmed = line.trim()
+            return isUsable(trimmed) && trimmed.any { it in CODE_PUNCTUATION } && !trimmed.endsWith(":")
+        }
+
+        /**
+         * The code on a fence's opening line. A line that does not also close the fence holds
+         * only the info string (CommonMark), whatever language it names, so it yields nothing.
+         * Only the one-line ` ```java foo(x)``` ` form carries code.
+         *
+         * @param line the raw opening fence line
+         * @return the code on the line, empty when it held none
+         */
+        private fun fenceOpenerCode(line: String): String {
+            val rest = line.trim().trimStart('`')
+            return if (rest.endsWith(FENCE)) stripLanguageInfo(rest.trimEnd('`').trim()) else ""
+        }
+
+        /**
+         * Drops a one-line fenced block's language info, so `java foo(x)` (the remains of
+         * ` ```java foo(x)``` `) yields just the code.
          *
          * @param fenceLine the opening fence line with its fence markers already removed
          * @return the line without a leading language tag, empty when that was all it held
@@ -203,7 +241,7 @@ class SuggestionProvider(private val llmService: LlmInferenceService) {
          */
         private fun isPreamble(line: String): Boolean =
             line.endsWith(":") &&
-                line.none { it in "(){}[];=<>" } &&
+                line.none { it in CODE_PUNCTUATION } &&
                 line.count { it == ' ' } >= 2
     }
 }

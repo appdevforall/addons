@@ -10,18 +10,31 @@ import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ChatMes
  * reply, and runs any tool calls, looping until the model stops or a limit is hit.
  * Free of Android/coroutine/UI deps so it unit-tests with plain fakes; knows no wording.
  *
- * @param formatToolResults words each batch's results as the next user turn.
+ * @param formatToolResults words each batch's results, one body per call: a call with a native id
+ *   gets its body as a [ChatMessage.toolResult], the rest go together as the next user turn.
+ * @param notRunResult words the result of a natively reported call that did not run, such as the
+ *   terminal tool called beside others: a provider refuses a call left without a result. Receives
+ *   the tool's name.
  * @param unfinishedTurn words the turn sent when a run that has used tools ends a reply without
  *   [terminalTool]; null ends the run on that reply instead.
  * @param repeatedAfterSuccessTurn words the turn sent when a run re-issues the batch it has just
  *   run successfully, asking it to answer the user instead. Sent at most once until a different
  *   batch succeeds, then again for a later repeat. Null sends none, so such a repeat ends the run
- *   at once, through [Events.onRepeatAfterSuccess].
+ *   at once, through [Events.onRepeatAfterSuccess]. Natively reported calls get it as each one's
+ *   result instead of as a user turn.
  * @param requiredToolTurn words the turn sent when a run told to call a tool first tries to finish
  *   without it; receives the tool's name. Null never asks.
  * @param unappliedWriteTurn words the turn sent when a run answers while a file change it attempted
  *   failed and has not been redone. Sent once; if the run still ends with the change outstanding,
  *   however it ends, the user is told it was not made. Null turns the check off.
+ * @param bareCallTurn words the call a natively calling backend's model made, for a backend that
+ *   cannot send the provider that call as it was made (its call ledger misses), so the model would
+ *   not otherwise see it made the call; one whose ledger hits replaces this turn. Receives
+ *   the calls the run makes, the terminal tool's left out. A reply that wrote nothing is stored as
+ *   this text; one with prose, as the prose, a blank line, then this text. Either is stored only
+ *   when the batch runs (or is shown a repeat's prompt), never for a run ended before it. A reply
+ *   whose calls are in its own text, as a text-mode backend's are, keeps that text as its turn.
+ *   Null stores only the prose, and nothing for a reply without any.
  */
 class AgentLoop(
     private val formatToolResults: ToolResultsFormatter,
@@ -36,6 +49,8 @@ class AgentLoop(
     private val repeatedAfterSuccessTurn: (suspend () -> String)? = null,
     private val requiredToolTurn: (suspend (String) -> String)? = null,
     private val unappliedWriteTurn: (suspend () -> String)? = null,
+    private val bareCallTurn: (suspend (List<ToolCall>) -> String)? = null,
+    private val notRunResult: suspend (String) -> String = { "Not run." },
 ) {
 
     companion object {
@@ -75,9 +90,16 @@ class AgentLoop(
      *
      * @property text the reply tool extraction reads.
      * @property historyText the ASSISTANT turn to store; the same text unless the caller says
-     *   otherwise.
+     *   otherwise. A native terminal call that ends the run adds its answer after it.
+     * @property nativeCalls the calls the backend reported natively, in its order; their ids carry
+     *   each result back as a [ChatMessage.toolResult], so the backend can send the provider a real
+     *   call and result pair.
      */
-    data class ModelReply(val text: String, val historyText: String = text)
+    data class ModelReply(
+        val text: String,
+        val historyText: String = text,
+        val nativeCalls: List<LlmInferenceService.ToolCallRequest> = emptyList(),
+    )
 
     /** Callbacks so the caller can drive UI/state; all no-ops by default. */
     interface Events {
@@ -228,8 +250,12 @@ class AgentLoop(
      * outstanding, which is not the same as the loop simply having stopped.
      * @property turns model turns executed.
      * @property reason why the loop stopped.
+     * @property answerTurn the ASSISTANT turn a native terminal call's answer left last in the history: its
+     *   prose, then the answer. Null when the run stored none: a text-mode reply, whose turn already holds
+     *   the answer; a blank answer; or an answer the run refused, as an ABANDONED stop does, so a false
+     *   "done" is not kept. The one record of that turn, for a caller that saves the transcript elsewhere.
      */
-    data class Result(val turns: Int, val reason: StopReason) {
+    data class Result(val turns: Int, val reason: StopReason, val answerTurn: String? = null) {
         val completed: Boolean get() = reason == StopReason.COMPLETED
     }
 
@@ -294,9 +320,10 @@ class AgentLoop(
 
             val reply = generate(history.toList())
             val text = reply.text
-            // A native call with no prose beside it leaves nothing to record, and an empty turn is
-            // not harmless: Gemini rejects a content part whose text is empty. The tool results
-            // that follow name the call anyway.
+            // A native call with no prose beside it leaves no text to record, and an empty turn is
+            // not harmless: Gemini rejects a content part whose text is empty. bareCallTurn words a
+            // turn for it below, once the calls the run makes are known.
+            val proseIndex = history.size
             if (reply.historyText.isNotBlank()) {
                 history.add(ChatMessage(Role.ASSISTANT, reply.historyText))
             }
@@ -338,22 +365,59 @@ class AgentLoop(
 
             // Terminal tool alone ends the loop; if co-emitted with real tools, run those first.
             // Renamed once here: the progress guard and the result caps look tools up by exact name.
-            val realCalls = (terminalTool?.let { tt ->
-                calls.filterNot { isTerminalToolName(it.name, tt) }
-            } ?: calls).map { it.copy(name = canonicalName(it.name)) }
+            val nativeOf = matchNative(calls, reply.nativeCalls)
+            val realIndices = calls.indices.filterNot { i ->
+                terminalTool != null && isTerminalToolName(calls[i].name, terminalTool)
+            }
+            val realCalls = realIndices.map { calls[it].copy(name = canonicalName(calls[it].name)) }
+            val realNative = realIndices.map { nativeOf[it] }
+            // Without the call in its own turn the model never sees it made it: a backend that cannot
+            // pair the results with its saved call (a restored chat, another backend) sends them as
+            // user text after its own request, and it asks for the same call again (ADFA-7340). One
+            // that can replaces this turn with the call as the provider sent it. Prose beside a call does not
+            // change that, so the call is worded after it. A text-mode reply's text already holds
+            // its call envelopes, which is how it differs: the loop reads `text`, the turn is
+            // `historyText`, and they differ only when a backend sent calls apart from its prose.
+            // Stored only once the batch will run, so a run ended on the verdict leaves no call
+            // turn without results behind it.
+            val recordCall: suspend () -> Unit = {
+                if (realCalls.isNotEmpty() && bareCallTurn != null) {
+                    val prose = reply.historyText
+                    if (prose.isBlank()) {
+                        history.add(ChatMessage(Role.ASSISTANT, bareCallTurn.invoke(realCalls)))
+                    } else if (reply.text != prose) {
+                        history[proseIndex] = ChatMessage(Role.ASSISTANT, prose + "\n\n" + bareCallTurn.invoke(realCalls))
+                    }
+                }
+            }
             // Only the terminal tool: an answer, which a run owing its required tool may not give yet.
             if (realCalls.isEmpty() && requiredPending) {
                 requiredPending = false
                 askForRequiredTool(turn, requiredTool!!, history, events)
                 continue
             }
-            val terminal = terminalTool?.let { tt -> calls.firstOrNull { isTerminalToolName(it.name, tt) } }
+            val terminalIndex = terminalTool?.let { tt -> calls.indexOfFirst { isTerminalToolName(it.name, tt) } } ?: -1
+            val terminal = calls.getOrNull(terminalIndex)
+            // A native terminal call's answer is in its arguments, not in any turn: without it the next
+            // prompt follows the last tool result, and the model does not know what it answered
+            // (ADFA-7340). A text-mode reply's turn already holds the call, answer and all.
+            // Returns the turn it stored, or null when it stored none; see [Result.answerTurn].
+            val recordAnswer: () -> String? = recordAnswer@{
+                val answer = terminal?.let { respondMessageOf(it.args) }.orEmpty()
+                if (answer.isBlank() || nativeOf[terminalIndex] == null) return@recordAnswer null
+                val prose = reply.historyText
+                val stored = if (prose.isBlank()) answer else prose + "\n\n" + answer
+                val turnMessage = ChatMessage(Role.ASSISTANT, stored)
+                if (prose.isBlank()) history.add(turnMessage) else history[proseIndex] = turnMessage
+                stored
+            }
             if (terminal != null && realCalls.isEmpty()) {
                 if (unapplied.warn(turn, history, events)) continue
                 // Told once and answered again: the user's change is still not made.
                 if (unapplied.outstanding) return unapplied.stop(turn, StopReason.ABANDONED, events)
+                val answerTurn = recordAnswer()
                 events.onFinalAnswer(turn, respondMessageOf(terminal.args).orEmpty())
-                return Result(turn, StopReason.COMPLETED)
+                return Result(turn, StopReason.COMPLETED, answerTurn)
             }
 
             when (progress.inspect(realCalls)) {
@@ -373,8 +437,9 @@ class AgentLoop(
                     if (unapplied.outstanding) return unapplied.stop(turn, StopReason.ABANDONED, events)
                     // The turn that repeats also answered: that is the answer, so nothing is asked.
                     if (terminal != null) {
+                        val answerTurn = recordAnswer()
                         events.onFinalAnswer(turn, respondMessageOf(terminal.args).orEmpty())
-                        return Result(turn, StopReason.COMPLETED)
+                        return Result(turn, StopReason.COMPLETED, answerTurn)
                     }
                     // A read-only question not yet answered looks the same as a finished write, so the
                     // run gets one turn to answer before it is ended; the repeated batch is not run.
@@ -383,7 +448,15 @@ class AgentLoop(
                         // The answer may be prose, which then ends the run without another prompt.
                         askedToFinish = true
                         events.onRepeatAfterSuccessRetry(turn)
-                        history.add(ChatMessage(Role.USER, repeatedAfterSuccessTurn.invoke()))
+                        // The call turn first: the prompt below answers the call it shows.
+                        recordCall()
+                        val prompt = repeatedAfterSuccessTurn.invoke()
+                        // Every native call needs a result; the prompt is each one's, as none ran.
+                        if (reply.nativeCalls.isEmpty()) {
+                            history.add(ChatMessage(Role.USER, prompt))
+                        } else {
+                            reply.nativeCalls.forEach { history.add(ChatMessage.toolResult(it.callId, it.name, prompt)) }
+                        }
                         continue
                     }
                     events.onRepeatAfterSuccess(turn)
@@ -396,6 +469,7 @@ class AgentLoop(
                 ToolCallProgressGuard.Verdict.PROCEED -> Unit
             }
 
+            recordCall()
             val results = executeTools(realCalls)
             if (realCalls.any { it.name == requiredTool }) requiredPending = false
             toolsRan = true
@@ -407,7 +481,7 @@ class AgentLoop(
             progress.recordResults(results)
             unapplied.record(realCalls.zip(results), writesFiles, changesPaths, writtenFilesOf, changeOf)
             events.onToolResults(turn, realCalls, results)
-            history.add(ChatMessage(Role.USER, formatToolResults.format(realCalls, results)))
+            history.addAll(resultTurns(realNative, formatToolResults.format(realCalls, results), reply.nativeCalls))
         }
 
         events.onMaxIterationsReached(turn)
@@ -535,6 +609,50 @@ class AgentLoop(
             if (outstanding) events.onChangeNotMade(turn)
             return Result(turn, reason)
         }
+    }
+
+    /**
+     * Each extracted call's native request, matched in order by name and arguments; null for a call
+     * the reply's own text carried. Compared as rendered envelopes, the form extraction read them from.
+     */
+    private fun matchNative(
+        calls: List<ToolCall>,
+        nativeCalls: List<LlmInferenceService.ToolCallRequest>,
+    ): List<LlmInferenceService.ToolCallRequest?> {
+        val unused = nativeCalls.toMutableList()
+        return calls.map { call ->
+            val key = ToolCallExtractor.renderEnvelope(call.name, call.args)
+            val index = unused.indexOfFirst { ToolCallExtractor.renderEnvelope(it.name, it.args.orEmpty()) == key }
+            if (index < 0) null else unused.removeAt(index)
+        }
+    }
+
+    /**
+     * The turns that carry a batch's results: a [ChatMessage.toolResult] for every native call, in
+     * the backend's order, and one user turn for the calls that had none. A native call that did not
+     * run (the terminal tool beside others, or a call extraction did not read) gets [notRunResult],
+     * as a provider refuses a call left without a result.
+     *
+     * @param natives each executed call's native request, or null; aligned with [bodies].
+     * @param bodies each executed call's result body.
+     * @param nativeCalls every call the backend reported for the reply.
+     */
+    private suspend fun resultTurns(
+        natives: List<LlmInferenceService.ToolCallRequest?>,
+        bodies: List<String>,
+        nativeCalls: List<LlmInferenceService.ToolCallRequest>,
+    ): List<ChatMessage> {
+        val byNative = HashMap<LlmInferenceService.ToolCallRequest, String>()
+        val text = mutableListOf<String>()
+        bodies.forEachIndexed { i, body ->
+            val native = natives.getOrNull(i)
+            if (native == null) text += body else byNative[native] = body
+        }
+        val turns = nativeCalls.mapTo(mutableListOf()) {
+            ChatMessage.toolResult(it.callId, it.name, byNative[it] ?: notRunResult(it.name))
+        }
+        if (text.isNotEmpty()) turns += ChatMessage(Role.USER, text.joinToString("\n\n"))
+        return turns
     }
 
     /** Records the reply as not finishing the run and asks for [tool] in the next user turn. */

@@ -84,6 +84,9 @@ class GeminiBackend(
      */
     private val credentialFailures = CredentialFailureLog(::agentPrefs)
 
+    /** The model turns this backend's calls came from; see [CallLedger]. */
+    private val ledger = CallLedger()
+
     /**
      * Vector length the API actually returned, as (embedding model -> dimensions).
      *
@@ -474,7 +477,8 @@ class GeminiBackend(
     }
 
     /**
-     * Builds the `contents[]` array for a multi-turn request.
+     * Builds the `contents[]` array for a multi-turn request that declares no tools, so every tool
+     * result goes as user text; see [GeminiContents.build], which the tool path calls with its ledger.
      *
      * Consecutive same-role turns are merged into one content, because the transcript no longer
      * always alternates: the agent loop drops an ASSISTANT turn that carried only a native call
@@ -489,37 +493,7 @@ class GeminiBackend(
     internal fun buildContents(
         history: List<ChatMessage>,
         prompt: String
-    ): JSONArray {
-        val turns = mutableListOf<Pair<String, String>>()
-        // Folds a turn into the previous one when the role repeats, so the roles alternate.
-        fun add(role: String, text: String) {
-            val last = turns.lastOrNull()
-            if (last != null && last.first == role) {
-                turns[turns.lastIndex] = role to (last.second + "\n\n" + text)
-            } else {
-                turns.add(role to text)
-            }
-        }
-        for (msg in history) {
-            val role = when (msg.role) {
-                ChatMessage.Role.USER -> "user"
-                ChatMessage.Role.ASSISTANT -> "model"
-                // Gemini has no system role; a mid-conversation system note goes as a user turn.
-                ChatMessage.Role.SYSTEM -> "user"
-                // A functionResponse part pairs with a functionCall one, and the assistant turn
-                // in history is text, so a tool result rides in as a user turn instead.
-                ChatMessage.Role.TOOL -> "user"
-            }
-            add(role, msg.content)
-        }
-        add("user", prompt)
-
-        val contents = JSONArray()
-        for ((role, text) in turns) {
-            contents.put(contentJson(role, text))
-        }
-        return contents
-    }
+    ): JSONArray = GeminiContents.build(history, prompt).contents
 
     /**
      * Streams one `streamGenerateContent` request over the already-built [contents].
@@ -633,6 +607,9 @@ class GeminiBackend(
         val fullText = StringBuilder()
         var chunkCount = 0
         var toolCallCount = 0
+        // The turn as it streamed, kept with its calls so their results can go back paired.
+        val parts = mutableListOf<JSONObject>()
+        val calls = mutableListOf<ToolCallRequest>()
         // Last chunk's reason wins: only the final one carries why generation stopped.
         var finishReason: String? = null
         // Read outside the tagged block: `coroutineContext` is only reachable from suspend code.
@@ -658,6 +635,8 @@ class GeminiBackend(
                             GeminiToolProtocol.StreamChunk.EMPTY
                         }
                         chunk.finishReason?.let { finishReason = it }
+                        parts += chunk.parts
+                        calls += chunk.calls
                         if (chunk.text.isNotEmpty()) {
                             chunkCount++
                             val heldBack = fullText.isBlank()
@@ -684,6 +663,8 @@ class GeminiBackend(
                 conn.disconnect()
             }
         }
+        // Before the caller hears the turn is complete, which is what sends the results.
+        GeminiToolProtocol.savedTurn(parts, calls)?.let(ledger::record)
         Log.i(
             TAG,
             "STREAM | chars=${fullText.length} chunks=$chunkCount calls=$toolCallCount " +
@@ -927,7 +908,21 @@ class GeminiBackend(
         tools: List<ToolDefinition>,
         callback: ToolStreamCallback
     ) {
-        streamContents(buildContents(history, prompt), config, tools, callback)
+        // Only a request that declares tools may carry functionCall parts.
+        if (tools.isEmpty()) {
+            streamContents(buildContents(history, prompt), config, tools, callback)
+            return
+        }
+        val built = GeminiContents.build(history, prompt, ledger::turn)
+        if (built.nativeHits + built.nativeMisses > 0) {
+            // Roles and part kinds only: never a key, never content.
+            Log.i(
+                TAG,
+                "NATIVE_HISTORY | ${if (built.nativeHits > 0) "hit" else "miss"} " +
+                    "paired=${built.nativeHits} text=${built.nativeMisses} " + GeminiContents.shape(built.contents)
+            )
+        }
+        streamContents(built.contents, config, tools, callback)
     }
 
     /** Cancel any in-flight generation (user pressed Stop). */

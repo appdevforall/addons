@@ -53,6 +53,21 @@ message shape thrown by `fetchAvailableModels`, are a contract — the pane is
 mounted by ai-core across the plugin classloader boundary, so
 `proguard-rules.pro` pins the class and its public methods.
 
+## Tool results
+
+AI Core hands each natively reported call's result back as a `TOOL` turn with
+the call's id. `backend/CallLedger.kt` keeps each model turn this backend
+reported calls from, its parts exactly as streamed (`thoughtSignature`
+included, which Gemini 3 requires back), keyed by call id. A run of `TOOL` turns
+whose ids are all in it, from one turn that made exactly those calls, is sent as
+that turn in place of AI Core's text of the call, then a user content of one
+`functionResponse` per call (`{id?, name, response: {result}}`, in call order),
+any user text as a part after them (ADFA-7340). A call Gemini sent without an id
+gets a stand-in id unique in the process, never sent back. Any other run (a
+restored chat, process death, another backend, compaction) goes as user text, as
+before. Only a request that declares tools pairs anything. Logcat
+`NATIVE_HISTORY` says hit or miss, with roles and part kinds only.
+
 ## System prompt config
 
 The prompt Gemini asks ai-core to send lives in `src/main/assets/prompts/`, one YAML
@@ -102,6 +117,7 @@ root of `org/appdevforall/codeonthego/plugins/aiagentgemini/`.
 
 - `plugin/GeminiPlugin.kt` — plugin entry point; registers the backend with ai-core
 - `backend/GeminiBackend.kt` — the REST transport, streaming (SSE), embeddings and model catalog
+- `backend/CallLedger.kt` — the call turns kept to pair results with, and `contents[]` assembly (pure)
 - `backend/GeminiEmbeddingProtocol.kt` — the `batchEmbedContents` body, per-call cap and positional reply (pure)
 - `errors/GeminiErrorFormatter.kt` — turns an API failure into one translated sentence
 - `security/SecureApiKeyStore.kt` — this plugin's Keystore alias, over the IDE's `KeystoreSecretStore`
