@@ -38,6 +38,9 @@ The manifest declares `native.code` but deliberately **not** `system.commands`.
 adb push build/plugin/worker-exec-probe-debug.cgp /sdcard/Download/
 ```
 
+Check the `.cgp` is about 17 MB before you install it. A repeat build once packaged only the changed files,
+with no native libraries (112 kB). `../../gradlew :packageDebug --rerun assemblePluginDebug` rebuilds it whole.
+
 Install it from the Plugin Manager, then either use the main menu item (the dialog
 has a Copy button) or read logcat:
 

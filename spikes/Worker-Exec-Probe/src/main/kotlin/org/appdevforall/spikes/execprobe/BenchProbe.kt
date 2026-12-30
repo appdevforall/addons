@@ -90,7 +90,7 @@ internal class BenchProbe(private val ctx: PluginContext) {
             { runWorker(worker, nativeDir, model, stream = false, env = mapOf("COGO_NO_OPENMP" to "1")) },
             { runWorker(worker, nativeDir, model, stream = false, env = mapOf("COGO_NO_OPENMP" to "1", "COGO_THREADPOOL" to "1")) },
         )
-        if (inProcess) modes += { runInProcess(model) }
+        if (inProcess) modes += { tryInProcess(model) }
         repeat(ROUNDS) { round ->
             for (i in modes.indices) {
                 val temp = maxThermalC()
@@ -121,11 +121,16 @@ internal class BenchProbe(private val ctx: PluginContext) {
         }
         line("")
         for (mode in runs.map { it.mode }.distinct()) {
-            val rs = runs.filter { it.mode == mode }
+            val all = runs.filter { it.mode == mode }
+            val rs = all.filter { it.stats["ok"] == "true" }
+            val failed = all.size - rs.size
             val tps = rs.mapNotNull { it.stats["tok_per_s"]?.toDoubleOrNull() }.sorted()
             val load = rs.mapNotNull { it.stats["load_ms"]?.toDoubleOrNull() }.sorted()
             val wall = rs.map { it.wallMs }.sorted()
-            if (rs.isEmpty()) continue
+            if (tps.isEmpty()) {
+                line("%-44s FAIL  no run of %d gave a speed; errors above".format(mode, all.size))
+                continue
+            }
             val first = rs.mapNotNull { it.firstTokenWallMs }.sorted()
             val invol = rs.mapNotNull { it.stats["proc_nvcsw"]?.toDoubleOrNull() }.sorted()
             val idle = rs.filter { it.stats["idle_ms"] != "0" }.mapNotNull { it.stats["idle_cpu_ms"]?.toDoubleOrNull() }.sorted()
@@ -134,7 +139,8 @@ internal class BenchProbe(private val ctx: PluginContext) {
                     mode, rs.size, load.median(), tps.median(), tps.first(), tps.last(), wall.median(),
                     (if (first.isEmpty()) "" else ", first token (wall) %.1f ms".format(first.median())) +
                         (if (invol.isEmpty()) "" else ", involuntary switches (process) %.0f".format(invol.median())) +
-                        (if (idle.isEmpty()) "" else ", idle cpu %.0f ms/s".format(idle.median() * 1000 / IDLE_MS)),
+                        (if (idle.isEmpty()) "" else ", idle cpu %.0f ms/s".format(idle.median() * 1000 / IDLE_MS)) +
+                        (if (failed == 0) "" else ", $failed more FAILED"),
                 ),
             )
         }
@@ -152,11 +158,14 @@ internal class BenchProbe(private val ctx: PluginContext) {
         }
         runs.firstOrNull { it.mode == "worker" }?.stats?.get("vm_hwm_kb")?.let { line("worker peak RSS (VmHWM): $it kB, all of it outside the IDE process") }
         runs.firstOrNull { it.mode == "in-process" }?.ideRssDuringKb?.let { line("IDE VmRSS while generating in-process: $it kB") }
+        val completed = runs.filter { it.stats["ok"] == "true" }
+        if (completed.size < runs.size) line("FAIL  ${runs.size - completed.size} of ${runs.size} runs failed")
+        if (completed.isEmpty()) return out.toString()
         // A mode that silently loaded the other library would make the comparison meaningless.
-        val wrong = runs.filter { it.stats["ok"] == "true" && (it.stats["openmp"] == "true") == ("COGO_NO_OPENMP" in it.mode) }
-        line(if (wrong.isEmpty()) "PASS  every run used the CPU library its mode names" else "FAIL  wrong CPU library in: ${wrong.map { it.mode }.distinct()}")
-        val hashes = runs.mapNotNull { it.stats["text_hash"] }.toSet()
-        line(if (hashes.size == 1) "PASS  all ${runs.size} runs produced identical text (hash ${hashes.single()})" else "FAIL  outputs differ: $hashes")
+        val wrong = completed.filter { (it.stats["openmp"] == "true") == ("COGO_NO_OPENMP" in it.mode) }
+        line(if (wrong.isEmpty()) "PASS  every completed run used the CPU library its mode names" else "FAIL  wrong CPU library in: ${wrong.map { it.mode }.distinct()}")
+        val hashes = completed.mapNotNull { it.stats["text_hash"] }.toSet()
+        line(if (hashes.size == 1) "PASS  all ${completed.size} completed runs produced identical text (hash ${hashes.single()})" else "FAIL  outputs differ: $hashes")
         return out.toString()
     }
 
@@ -191,7 +200,7 @@ internal class BenchProbe(private val ctx: PluginContext) {
                 timedOut = true
                 Log.w(ExecProbePlugin.TAG, "bench: run TIMEOUT after $RUN_TIMEOUT_MS ms: $mode (pid ${workerPidRef.get()})")
                 workerPidRef.get().let { if (it > 0) runCatching { Os.kill(it, OsConstants.SIGKILL) } else proc.destroyForcibly() }
-                runCatching { server.close() }
+                wakeAndClose(server)
             }
         }.apply { isDaemon = true; start() }
         // llama.cpp logs to stderr, merged into stdout here; drain it so the pipe never fills.
@@ -203,7 +212,7 @@ internal class BenchProbe(private val ctx: PluginContext) {
         Thread {
             proc.waitFor()
             Thread.sleep(500)
-            runCatching { server.close() }
+            wakeAndClose(server)
         }.apply { isDaemon = true; start() }
         val lat = ArrayList<Double>(N_PREDICT)
         var firstTokenWall: Double? = null
@@ -265,6 +274,20 @@ internal class BenchProbe(private val ctx: PluginContext) {
         Log.i(ExecProbePlugin.TAG, "bench: run end: $mode ${if (timedOut) "TIMEOUT" else stats["tok_per_s"] + " tok/s"}${stats["exit_hang"]?.let { ", $it" } ?: ""}")
         return Run(mode, stats, wall, firstTokenWall, spawnToHello, lat, null, spawnerMask, inheritedMask)
     }
+
+    /** Closes [server] and ends an `accept()` blocked on it, which `close()` alone does not do on Android. */
+    private fun wakeAndClose(server: LocalServerSocket) {
+        runCatching { Os.shutdown(server.fileDescriptor, OsConstants.SHUT_RDWR) }
+        runCatching { server.close() }
+    }
+
+    /** [runInProcess], with a failure (such as a library that does not load) kept as this run's result. */
+    private fun tryInProcess(model: File): Run =
+        try {
+            runInProcess(model)
+        } catch (t: Throwable) {
+            Run("in-process", mapOf("error" to "${t.javaClass.simpleName}: ${t.message}"), Double.NaN, null, null, emptyList(), null)
+        }
 
     private fun runInProcess(model: File): Run {
         Log.i(ExecProbePlugin.TAG, "bench: run start: in-process")
