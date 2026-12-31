@@ -19,13 +19,16 @@ and libraries and links only against the stable `plugin-api` contract.
 - **Device size preview** - check the layout at different device dimensions and orientations.
 - **XML view** - read the generated XML for the current layout.
 - **Long-press documentation** - a tooltip on every control, palette item, and attribute.
+- **Drawable preview** - open a PNG, JPEG, WebP, GIF or BMP from the file tree, or tap Preview Drawable while a vector drawable XML is open, to see it in the Drawable Preview tab with pinch zoom.
 
 ## Plugin interfaces implemented
 
 - `IPlugin` - core plugin lifecycle.
-- `UIExtension` - the toolbar action and its enable rule.
+- `UIExtension` - the toolbar actions and their enable rules.
 - `DocumentationExtension` - tooltips and documentation.
 - `BuildStatusListener` - disables the action while a project has a failed sync.
+- `FileOpenExtension` - shows images opened from the file tree in the Drawable Preview tab.
+- `EditorTabExtension` - the Drawable Preview tab.
 
 ## Architecture
 
@@ -40,6 +43,7 @@ layout-editor/
 │   │   ├── LayoutEditorPlugin.kt      # entry point: toolbar action, enable rule, tooltips, build-status
 │   │   ├── LayoutEditorFragment.kt    # full-screen editor: canvas, palette, component tree, drawer
 │   │   ├── ResourceManagerFragment.kt # colors, strings, drawables, fonts
+│   │   ├── drawablepreview/           # Drawable Preview tab, file rules, request state
 │   │   ├── editor/DesignEditor.kt     # drag-and-drop canvas over the live view hierarchy
 │   │   ├── editor/dialogs/            # one typed dialog per attribute format
 │   │   ├── editor/callers|initializer # apply values to real View instances; track attributes
@@ -60,7 +64,8 @@ and theme).
 
 ## Host services used
 
-- `IdeEditorService` - read the current file for the enable rule and the target layout.
+- `IdeEditorService` - read the current file for the enable rules, the target layout, and the vector XML to preview.
+- `IdeEditorTabService` - open and select the Drawable Preview tab.
 - `IdeProjectService` - resolve the project and its resource directories.
 - `IdeBuildService` - subscribe to build status so a failed sync disables the action.
 - `IdeUIService` - `openPluginScreen()` to present the editor and its sub-screens.
@@ -89,6 +94,7 @@ builder copies the built APK into the `.cgp` and then deletes the source APK.
 3. Drag widgets from the palette, select views on the canvas or in the component tree, and edit their attributes.
 4. Open the Resource Manager to edit colors, strings, drawables, and fonts.
 5. Save to write the layout back. Long-press any control for its tooltip.
+6. To preview a drawable, open an image from the file tree, or open a vector drawable XML and tap Preview Drawable.
 
 ## Requirements
 

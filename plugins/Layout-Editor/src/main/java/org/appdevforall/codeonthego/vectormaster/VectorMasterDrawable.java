@@ -40,6 +40,7 @@ public class VectorMasterDrawable extends Drawable {
   private boolean isVector = false;
   private boolean useLegacyParser = true;
   private boolean useLightTheme = true;
+  private boolean exactFillColors = false;
   private float offsetX = 0.0f, offsetY = 0.0f;
   private float scaleX = 1.0f, scaleY = 1.0f;
   private Matrix scaleMatrix;
@@ -201,8 +202,11 @@ public class VectorMasterDrawable extends Drawable {
                 tempPosition = getAttrPosition(xpp, "fillColor");
                 pathModel.setFillColor(
                     (tempPosition != -1)
-                        ? Utils.getColorFromStringTheme(
-                            xpp.getAttributeValue(tempPosition), useLightTheme)
+                        ? (exactFillColors
+                            ? Utils.getColorFromString(
+                                xpp.getAttributeValue(tempPosition), useLightTheme)
+                            : Utils.getColorFromStringTheme(
+                                xpp.getAttributeValue(tempPosition), useLightTheme))
                         : DefaultValues.PATH_FILL_COLOR);
 
                 tempPosition = getAttrPosition(xpp, "fillType");
@@ -428,6 +432,14 @@ public class VectorMasterDrawable extends Drawable {
     this.resID = resID;
     buildVectorModel();
     scaleMatrix = null;
+  }
+
+  /**
+   * Draws white and black fills in their own colors instead of the theme's icon color. Takes
+   * effect on the next {@link #setInputStream}.
+   */
+  public void setExactFillColors(boolean exactFillColors) {
+    this.exactFillColors = exactFillColors;
   }
 
   public void setInputStream(InputStream stream) {

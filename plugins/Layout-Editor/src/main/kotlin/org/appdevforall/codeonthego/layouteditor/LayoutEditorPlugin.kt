@@ -7,6 +7,9 @@ import org.appdevforall.codeonthego.plugins.IPlugin
 import org.appdevforall.codeonthego.plugins.PluginContext
 import org.appdevforall.codeonthego.plugins.base.PluginFragmentHelper
 import org.appdevforall.codeonthego.plugins.extensions.DocumentationExtension
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabExtension
+import org.appdevforall.codeonthego.plugins.extensions.EditorTabItem
+import org.appdevforall.codeonthego.plugins.extensions.FileOpenExtension
 import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipButton
 import org.appdevforall.codeonthego.plugins.extensions.PluginTooltipEntry
 import org.appdevforall.codeonthego.plugins.extensions.ShowAsAction
@@ -15,7 +18,12 @@ import org.appdevforall.codeonthego.plugins.extensions.UIExtension
 import org.appdevforall.codeonthego.plugins.services.BuildStatusListener
 import org.appdevforall.codeonthego.plugins.services.IdeBuildService
 import org.appdevforall.codeonthego.plugins.services.IdeEditorService
+import org.appdevforall.codeonthego.plugins.services.IdeEditorTabService
 import org.appdevforall.codeonthego.plugins.services.IdeUIService
+import org.appdevforall.codeonthego.layouteditor.drawablepreview.DrawableFiles
+import org.appdevforall.codeonthego.layouteditor.drawablepreview.DrawablePreviewFragment
+import org.appdevforall.codeonthego.layouteditor.drawablepreview.DrawablePreviewState
+import org.appdevforall.codeonthego.layouteditor.drawablepreview.PreviewRequest
 import org.appdevforall.codeonthego.layouteditor.editor.convert.ConvertImportedXml
 import org.appdevforall.codeonthego.layouteditor.tools.ValidationResult
 import org.appdevforall.codeonthego.layouteditor.tools.XmlLayoutParser
@@ -28,8 +36,17 @@ import java.io.File
  * that opens the editor full-screen via [IdeUIService.openPluginScreen], handing the target
  * layout over through [LayoutEditorState]. Mirrors Sketch-to-UI's proven pattern; the
  * host's built-in PreviewLayout action is removed separately when the editor leaves the host build.
+ *
+ * Also previews drawables in a "Drawable Preview" editor tab: images the user opens from the file
+ * tree come here through [FileOpenExtension], and an open vector XML gets a Preview Drawable action.
  */
-class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildStatusListener {
+class LayoutEditorPlugin :
+    IPlugin,
+    UIExtension,
+    DocumentationExtension,
+    BuildStatusListener,
+    FileOpenExtension,
+    EditorTabExtension {
 
     private lateinit var context: PluginContext
     private var buildService: IdeBuildService? = null
@@ -57,6 +74,7 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
     override fun dispose() {
         buildService?.removeBuildStatusListener(this)
         buildService = null
+        DrawablePreviewState.clear()
     }
 
     override fun onBuildStarted() {
@@ -81,8 +99,64 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
             action = { openEditorIfValid() },
         ).apply {
             isEnabledProvider = { isLayoutXmlOpen() && !syncFailed }
-        }
+        },
+        ToolbarAction(
+            id = DRAWABLE_PREVIEW_ACTION_ID,
+            title = context.androidContext.getString(R.string.preview_drawable),
+            icon = R.drawable.ic_image_outline,
+            showAsAction = ShowAsAction.IF_ROOM,
+            order = PREVIEW_LAYOUT_ORDER,
+            action = { previewOpenVector() },
+        ).apply {
+            isVisibleProvider = { openVectorXml() != null }
+        },
     )
+
+    override fun canHandleFileOpen(file: File): Boolean = DrawableFiles.isRaster(file)
+
+    override fun handleFileOpen(file: File): Boolean = openDrawablePreview(PreviewRequest(file, vectorXml = null))
+
+    override fun getMainEditorTabs(): List<EditorTabItem> = listOf(
+        EditorTabItem(
+            id = DRAWABLE_PREVIEW_TAB_ID,
+            title = context.androidContext.getString(R.string.drawable_preview),
+            icon = R.drawable.ic_image_outline,
+            fragmentFactory = { DrawablePreviewFragment() },
+            tooltip = context.androidContext.getString(R.string.drawable_preview_tab_tooltip),
+        )
+    )
+
+    override fun onEditorTabClosed(tabId: String) {
+        if (tabId == DRAWABLE_PREVIEW_TAB_ID) DrawablePreviewState.clear()
+    }
+
+    private fun previewOpenVector() {
+        val file = context.services.get(IdeEditorService::class.java)?.getCurrentFile()
+        val vectorXml = openVectorXml()
+        if (file == null || vectorXml == null) {
+            context.logger.warn("Preview Drawable needs an open vector drawable XML file")
+            return
+        }
+        openDrawablePreview(PreviewRequest(file, vectorXml))
+    }
+
+    private fun openVectorXml(): String? {
+        val editorService = context.services.get(IdeEditorService::class.java) ?: return null
+        val file = editorService.getCurrentFile() ?: return null
+        if (!file.extension.equals("xml", ignoreCase = true)) return null
+        val text = editorService.getCurrentFileContent()
+        return text.takeIf { DrawableFiles.isVector(file, it) }
+    }
+
+    private fun openDrawablePreview(request: PreviewRequest): Boolean {
+        val tabService = context.services.get(IdeEditorTabService::class.java)
+        if (tabService == null) {
+            context.logger.error("Editor tab service not available; cannot preview ${request.file.name}")
+            return false
+        }
+        DrawablePreviewState.show(request)
+        return tabService.selectPluginTab(DRAWABLE_PREVIEW_TAB_ID)
+    }
 
     private fun openEditorIfValid() {
         val editorService = context.services.get(IdeEditorService::class.java)
@@ -177,6 +251,14 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
                     directPath = true,
                 ),
             ),
+        ),
+        PluginTooltipEntry(
+            tag = "$PLUGIN_ID.$DRAWABLE_PREVIEW_ACTION_ID",
+            summary = "If a vector drawable XML file is open, tap this button to see how it draws.",
+            detail = "The preview opens in the Drawable Preview tab and shows the file as it is in the " +
+                "editor, including changes you haven't saved. Pinch to zoom. Opening a PNG, JPEG, WebP, " +
+                "GIF or BMP file from the file tree shows it in the same tab.",
+            buttons = docButtons(),
         ),
         PluginTooltipEntry(
             tag = LayoutEditorDocs.TAG_HELP,
@@ -278,6 +360,8 @@ class LayoutEditorPlugin : IPlugin, UIExtension, DocumentationExtension, BuildSt
     companion object {
         const val PLUGIN_ID = "org.appdevforall.codeonthego.layouteditor"
         private const val PREVIEW_LAYOUT_ORDER = 7
+        private const val DRAWABLE_PREVIEW_ACTION_ID = "drawable_preview"
+        private const val DRAWABLE_PREVIEW_TAB_ID = "layout_editor_drawable_preview"
 
         internal fun resolveResDirectory(layoutFile: File): File? =
             layoutFile.absoluteFile.parentFile?.parentFile

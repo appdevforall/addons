@@ -11,8 +11,16 @@ import android.graphics.drawable.Drawable
 /**
  * This drawable will draw a simple white and gray chessboard pattern. It's the pattern you will
  * often see as a background behind a partly transparent image in many applications.
+ *
+ * [squareColor] and [alternateSquareColor] default to the dark pattern the Resource Manager uses.
  */
-class AlphaPatternDrawable(private val rectangleSize: Int) : Drawable() {
+class AlphaPatternDrawable
+@JvmOverloads
+constructor(
+  private val rectangleSize: Int,
+  squareColor: Int = 0xFF424242.toInt(),
+  alternateSquareColor: Int = 0xFF212121.toInt(),
+) : Drawable() {
   private val paint = Paint()
   private val paintWhite = Paint()
   private val paintGray = Paint()
@@ -28,8 +36,8 @@ class AlphaPatternDrawable(private val rectangleSize: Int) : Drawable() {
   private var bitmap: Bitmap? = null
 
   init {
-    paintWhite.color = -0xbdbdbe
-    paintGray.color = -0xdededf
+    paintWhite.color = squareColor
+    paintGray.color = alternateSquareColor
   }
 
   override fun draw(canvas: Canvas) {
