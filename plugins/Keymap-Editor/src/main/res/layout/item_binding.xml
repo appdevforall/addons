@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One binding of a target: the key, where it works and where it comes from, then Edit and Remove. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/space_sm"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/keBindingKey"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/plugin_primary"
+        android:textSize="@dimen/text_body"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/keBindingDetail"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/plugin_on_surface_variant"
+        android:textSize="@dimen/text_small" />
+
+    <LinearLayout
+        android:id="@+id/keBindingActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/keEdit"
+            style="@style/RowButton"
+            android:text="@string/ke_edit" />
+
+        <Button
+            android:id="@+id/keRemove"
+            style="@style/RowButton"
+            android:text="@string/ke_remove" />
+
+    </LinearLayout>
+
+</LinearLayout>

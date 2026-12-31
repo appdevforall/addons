@@ -1,0 +1,15 @@
+{
+  "summary": "Edit the IDE's keyboard shortcuts on a Preferences screen.",
+  "description": "Lists every command and action with its keyboard shortcuts. Record a new shortcut by pressing it, see where it works, get a warning when two shortcuts share a key, and reset any command to its defaults. Saves to keybindings.json through the IDE, so changes apply at once.",
+  "tags": [
+    "keyboard",
+    "shortcuts",
+    "productivity"
+  ],
+  "origin": "appdevforall",
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "App Dev For All",
+    "url": "https://www.appdevforall.org"
+  }
+}
