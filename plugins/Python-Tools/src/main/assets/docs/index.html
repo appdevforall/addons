@@ -91,8 +91,10 @@ button after you edit <code>requirements.txt</code> yourself. When the file is a
 says so instead of installing anything.</p>
 <p><code>numpy</code> and <code>torch</code> (PyTorch) come from Code on the Go's own package server, because PyPI
 has no version for Android. The server has one version of each, so list them without a version, or with one it meets,
-such as <code>numpy&gt;=2</code>. PyTorch needs 1 GB of free space and can take 5 minutes or more to install on an
-older phone.</p>
+such as <code>numpy&gt;=2</code>. PyTorch can take 5 minutes or more to install on an older phone.</p>
+<p><b>Storage:</b> NumPy uses about 40 MB. PyTorch needs 1 GB of free space to install, and then uses about 420 to
+520 MB, including NumPy. Each is installed once and shared by all your projects, so it stays on the phone when you
+delete a project.</p>
 
 <h3 id="run-tests">Run tests</h3>
 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not installed yet it

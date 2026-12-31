@@ -55,7 +55,8 @@ internal object PythonToolsDocumentation {
                 reach for this button after you edit <code>requirements.txt</code> yourself. The install
                 is stopped after 30 minutes.</p>
                 <p><code>numpy</code> and <code>torch</code> come from Code on the Go's own package server,
-                because PyPI has no Android version. PyTorch needs 1 GB of free space.</p>
+                because PyPI has no Android version. NumPy uses about 40 MB of storage. PyTorch needs 1 GB
+                of free space to install, and then uses about 420 to 520 MB.</p>
             """.trimIndent(),
             buttons = buttons("install-requirements"),
         ),
