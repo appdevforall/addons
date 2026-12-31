@@ -56,15 +56,22 @@ class AgentTools private constructor(
      * Beside the message, not in the system prompt: the local backend reuses its work on the unchanged
      * start of the prompt, so a tool list that changed there would make it read nearly everything again.
      *
+     * A short follow-up ("and the other one?") matches no tool, so it gets those of the message it follows.
+     *
      * @param request the user's own words.
+     * @param earlier the user's earlier messages in the chat, oldest first.
      * @return the tools, best first.
      */
-    fun pickFor(request: String): List<ContributedToolHandler> =
-        if (picksPerRequest) {
-            ToolPicker.pick(request, contributedHandlers, PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
-        } else {
-            emptyList()
-        }
+    fun pickFor(request: String, earlier: List<String> = emptyList()): List<ContributedToolHandler> {
+        if (!picksPerRequest) return emptyList()
+        val about = (listOf(request) + earlier.asReversed())
+            .firstOrNull { ToolPicker.matches(it, contributedHandlers) } ?: request
+        return ToolPicker.pick(about, contributedHandlers, PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
+    }
+
+    /** Whether every one of [calls] is to a contributed tool; false for none. */
+    fun areContributed(calls: List<ToolCall>): Boolean =
+        calls.isNotEmpty() && calls.all { router.getHandler(it.name) is ContributedToolHandler }
 
     /**
      * [grammar], widened to contributed tools the chat's messages describe.

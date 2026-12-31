@@ -123,7 +123,7 @@ Servers you add yourself keep the name prefix taken from their label.
   does any tool without that hint. The hint is trusted for this entry only, never
   for a server you add yourself. Five, not all 13 read-only tools of the server, because AI-Core describes
   at most 12 contributed tools per message, in order, and drops the rest (for a small
-  on-device model it describes up to 4, and has the model look up a longer list); every app has its own entry. Switching the others
+  on-device model it describes up to 4, chosen for each message when there are more); every app has its own entry. Switching the others
   on will come with showing this entry in the settings screen (phase 2).
 - Writes (ADFA-7300). The entry's `execute` tool, which runs one statement that
   changes the app's database, is offered only while **Let the Agent change app

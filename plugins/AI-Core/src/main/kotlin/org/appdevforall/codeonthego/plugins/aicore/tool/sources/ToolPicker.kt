@@ -15,7 +15,8 @@ object ToolPicker {
     private const val INSIDE_NAME_SCORE = 2
     private const val SERVER_SCORE = 2
     private const val DESCRIPTION_SCORE = 1
-    private const val MIN_PREFIX = 3
+    private const val MIN_INSIDE = 3
+    private const val MIN_PREFIX = 4
     private const val LINE_START = "- "
 
     private val WHITESPACE = Regex("\\s+")
@@ -25,7 +26,8 @@ object ToolPicker {
     private val NOISE = setOf(
         "the", "an", "of", "to", "in", "on", "for", "and", "or", "my", "me", "we", "you", "it", "is", "are", "was",
         "do", "does", "did", "have", "has", "can", "with", "from", "by", "at", "this", "that", "what", "which",
-        "who", "where", "when", "how", "please", "tool", "tools",
+        "who", "where", "when", "how", "please", "tool", "tools", "its", "not", "all", "any", "use", "using", "new",
+        "now", "see", "some", "them", "then", "there", "be", "as", "if", "so",
     )
 
     /**
@@ -41,7 +43,7 @@ object ToolPicker {
      */
     fun pick(request: String, tools: List<ContributedToolHandler>, max: Int): List<ContributedToolHandler> {
         val words = wordsOf(request)
-        val asked = request.lowercase().split(WHITESPACE)
+        val asked = namesIn(request)
         return tools.map { Candidate(it, it.toolName in asked, score(it, words), unmatchedNameWords(it, words)) }
             .sortedWith(
                 compareByDescending<Candidate> { it.named }
@@ -52,6 +54,13 @@ object ToolPicker {
             )
             .take(max)
             .map { it.tool }
+    }
+
+    /** Whether [request] names one of [tools] or shares a word with one, so that [pick] has a reason to choose. */
+    fun matches(request: String, tools: List<ContributedToolHandler>): Boolean {
+        val words = wordsOf(request)
+        val asked = namesIn(request)
+        return tools.any { it.toolName in asked || score(it, words) > 0 }
     }
 
     /** One line per tool, worded as the system prompt would have. */
@@ -75,6 +84,12 @@ object ToolPicker {
 
     private class Candidate(val tool: ContributedToolHandler, val named: Boolean, val score: Int, val unmatched: Int)
 
+    /** The words of [request] a tool's name could be, without the quotes or punctuation around them. */
+    private fun namesIn(request: String): Set<String> =
+        request.lowercase().split(WHITESPACE).mapTo(mutableSetOf()) { word ->
+            word.trim { !it.isLetterOrDigit() && it != '_' }
+        }
+
     private fun lineFor(tool: ContributedToolHandler): String =
         "$LINE_START${tool.toolName}: ${PromptToolBudget.describe(tool).text}"
 
@@ -87,7 +102,7 @@ object ToolPicker {
             when {
                 inName.any { similar(it, word) } -> NAME_SCORE
                 // `editJiraIssue` is registered as `editjiraissue`, one word that hides three.
-                word.length >= MIN_PREFIX && tool.toolName.contains(word.removeSuffix("s")) -> INSIDE_NAME_SCORE
+                isInside(tool.toolName, word) -> INSIDE_NAME_SCORE
                 inServer.any { similar(it, word) } -> SERVER_SCORE
                 inDescription.any { similar(it, word) } -> DESCRIPTION_SCORE
                 else -> 0
@@ -98,9 +113,19 @@ object ToolPicker {
     private fun unmatchedNameWords(tool: ContributedToolHandler, words: Set<String>): Int =
         wordsOf(tool.toolName).count { part -> words.none { similar(part, it) } }
 
-    /** Equal, or one starts the other, so `issues` finds `issue` and `repo` finds `repository`. */
+    /** The length is checked without the plural `s`: "its" would otherwise be found in every `edit`. */
+    private fun isInside(name: String, word: String): Boolean {
+        val singular = word.removeSuffix("s")
+        return singular.length >= MIN_INSIDE && name.contains(singular)
+    }
+
+    /**
+     * Equal, a plural, or one starts the other, so `issues` finds `issue` and `repo` finds `repository`.
+     * Three letters are too few to start with: "use" would find `user`.
+     */
     private fun similar(a: String, b: String): Boolean =
-        a == b || (minOf(a.length, b.length) >= MIN_PREFIX && (a.startsWith(b) || b.startsWith(a)))
+        a == b || a == b + "s" || b == a + "s" ||
+            (minOf(a.length, b.length) >= MIN_PREFIX && (a.startsWith(b) || b.startsWith(a)))
 
     private fun wordsOf(text: String): Set<String> =
         text.lowercase().split(NOT_WORD).filterTo(mutableSetOf()) { word ->

@@ -116,6 +116,32 @@ class ToolPickerTest {
     }
 
     @Test
+    fun givenAShortWordEndingInS_whenPicked_thenItDoesNotMatchInsideUnrelatedNames() {
+        val tools = listOf("edit_item", "list_commits", "write_audit", "wait_unit").map { tool("Hub", it, "Something else") } +
+            tool("Post", "find_box", "Shows a parcel")
+
+        assertTrue("find_box" in pick("Show the parcel and its weight", tools))
+    }
+
+    @Test
+    fun givenCommonRequestWords_whenPicked_thenTheyDoNotMatchNamesThatStartLikeThem() {
+        val tools = listOf("get_user", "list_users", "delete_user", "user_roles", "notes_allow").map { tool("Hub", it, "Something else") } +
+            tool("Hub", "find_late", "Lists overdue tickets")
+
+        assertEquals("find_late", pick("Use all of it, not some, to see what is overdue", tools).first())
+    }
+
+    @Test
+    fun givenAToolNamedWithPunctuation_whenPicked_thenItStillComesFirst() {
+        val names = listOf("get_page_history", "get_page_labels", "get_page_views", "get_wiki_space_page", "get_page")
+        val tools = names.map { tool("Wiki", it, "Reads a page") }
+
+        for (name in listOf("`get_page`,", "get_page.", "\"get_page\"", "(get_page)")) {
+            assertEquals(name, "get_page", pick("Call $name then summarise the wiki space history, labels and views", tools).first())
+        }
+    }
+
+    @Test
     fun givenAnEarlierMessagesTools_whenRead_thenOnlyWholeUnchangedLinesCount() {
         val order = tool("Shop", "get_order", "Gets an order", "orderId")
         val price = tool("Shop", "get_price", "Gets a price", "sku")

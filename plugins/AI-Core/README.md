@@ -111,19 +111,22 @@ Four rules the store applies, each of which was a bug before it was a rule:
   describes up to 4 contributed tools. With more than that the system prompt
   describes none, and `ToolPicker` appends the 4 that best match the user's words to
   their message (`agent_loop.request_tools`). Tools that match nothing fill the
-  places left over in their contributed order, so a request that matches none gets
-  the first 4. Matching compares words, so a vague request, or one in another
+  places left over in their contributed order. A message that matches none gets the
+  tools of the latest earlier message that matched one, or the first 4 when none did.
+  Tools an earlier message still in the chat describes are not described again. Matching compares words, so a vague request, or one in another
   language than the tools' descriptions, can miss. It reads the lists already cached
   at startup, never the network. The tools go beside the message, not into the system
   prompt, because the local backend reuses its work on an unchanged start of the
   prompt. The grammar (`AgentTools.grammarAllowing`) allows the tools described by
   this message and by earlier ones still in the chat. The model is not asked to search
   for tools itself: a 1.5B model did so for 4 of 10 requests (ADFA-7874).
-- **A small model that repeats a call has to answer.** When it re-issues the call that
-  just succeeded, it is asked to answer, and in the compact set that turn's grammar
-  allows only `respond` (`AgentTools.answerGrammar`). Asked in words alone, a 1.5B
-  model made the same call again and the user got no answer. A request that needed
-  another tool after the repeat ends there. Other backends are only asked.
+- **A small model that repeats a contributed call has to answer.** When it re-issues the
+  call that just succeeded, it is asked to answer. In the compact set, when every
+  repeated call is to a contributed tool, that turn's grammar allows only `respond`
+  (`AgentTools.answerGrammar`). Asked in words alone, a 1.5B model made the same call
+  again and the user got no answer. A request that needed another tool after such a
+  repeat ends there. After a repeated built-in call the model is only asked, because
+  reading twice often comes before an edit. Other backends are only asked too.
 - **The grammar can spell every argument name, and typed values are restored.** It
   allows `[a-z_]+` plus each other name the offered tools declare, such as
   `repoName`. It writes every value as a string, so `ContributedArgs` turns `"5"`

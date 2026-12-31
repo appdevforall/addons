@@ -2,6 +2,7 @@ package org.appdevforall.codeonthego.plugins.aicore.viewmodel
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.appdevforall.codeonthego.plugins.PluginContext
 import org.appdevforall.codeonthego.plugins.aicore.backends.AiBackend
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource
 import org.appdevforall.codeonthego.plugins.aicore.prompt.config.DirectoryPromptConfigSource.Companion.SHIPPED_ROOT
@@ -11,6 +12,7 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ContributedToolR
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.FakeToolSource
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.contributedTool
+import org.appdevforall.codeonthego.plugins.services.IdeBuildService
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService
 import org.appdevforall.codeonthego.plugins.services.SharedServices
 import io.mockk.every
@@ -151,6 +153,46 @@ class ChatViewModelPickedToolsTest {
         assertTrue("only for that turn", grammarOf(3).contains("extra_3"))
     }
 
+    @Test
+    fun givenABuiltInRepeatedAfterItWorked_whenTheModelIsAskedToAnswer_thenItMayStillEdit() {
+        // Reading twice is not finishing: the edit the user asked for has not been tried yet.
+        val call = """<tool_call>{"tool":"read_build_output","args":{}}</tool_call>"""
+        val replies = ArrayDeque(listOf(call, call, respond("done")))
+        val viewModel = newViewModelOnDevice(hostWithBuildOutput()) { replies.removeFirst() }
+
+        send(viewModel, "fix the build", turnsSoFar = 3)
+
+        assertTrue(turns[2].last(), turns[2].last().contains("already succeeded"))
+        assertTrue(grammarOf(2), grammarOf(2).contains("edit_file"))
+    }
+
+    @Test
+    fun givenToolsAlreadyDescribed_whenALaterMessageNeedsThem_thenTheyAreNotDescribedAgain() {
+        registerTools(20)
+        val viewModel = newViewModelOnDevice { respond("done") }
+
+        send(viewModel, "use extra 7", turnsSoFar = 1)
+        send(viewModel, "thanks", turnsSoFar = 2)
+
+        assertEquals("thanks", turns[1].last())
+        assertTrue(grammarOf(1).contains("extra_7"))
+    }
+
+    @Test
+    fun givenAReopenedChat_whenAShortFollowUpIsSent_thenItBringsTheToolsOfTheQuestionItFollows() {
+        registerTools(20)
+        val viewModel = newViewModelOnDevice { respond("done") }
+        send(viewModel, "use extra 7", turnsSoFar = 1)
+        val asked = viewModel.currentSessionId.value!!
+
+        viewModel.createNewSession()
+        viewModel.switchToSession(asked)
+        send(viewModel, "and LM-200?", turnsSoFar = 2)
+
+        assertTrue(turns[1].last(), turns[1].last().contains("- extra_7: "))
+        assertTrue(grammarOf(1).contains("extra_7"))
+    }
+
     private fun registerTools(count: Int, readOnly: Boolean = false) {
         val tools = (1..count).map { contributedTool(PROVIDER, "extra_$it", readOnly = readOnly) }
         val source = FakeToolSource(PROVIDER, "Example", tools)
@@ -176,8 +218,18 @@ class ChatViewModelPickedToolsTest {
         awaitCondition { configs.size == turnsSoFar && viewModel.canChangePrompts.value }
     }
 
+    /** A host whose last build printed something, so `read_build_output` succeeds. */
+    private fun hostWithBuildOutput(): PluginContext {
+        val build = mockk<IdeBuildService>(relaxed = true)
+        every { build.getBuildOutput() } returns "e: A.kt:1 broken"
+        val host = mockk<PluginContext>(relaxed = true)
+        every { host.services.get(any<Class<Any>>()) } returns null
+        every { host.services.get(IdeBuildService::class.java) } returns build
+        return host
+    }
+
     /** A ViewModel on the local backend, with its own short prompt and a phone-sized window. */
-    private fun newViewModelOnDevice(reply: () -> String): ChatViewModel {
+    private fun newViewModelOnDevice(host: PluginContext? = null, reply: () -> String): ChatViewModel {
         val backend = mockk<LlmInferenceService.ContextWindowReportingBackend>(relaxed = true)
         every { backend.id } returns AiBackend.LOCAL_ID
         every { backend.name } returns AiBackend.LOCAL_ID
@@ -198,7 +250,7 @@ class ChatViewModelPickedToolsTest {
                 .onComplete(LlmInferenceService.LlmResponse.success(reply(), 4, 10))
         }
         SharedServices.register(LlmInferenceService::class.java, service)
-        return ChatViewModel { null }.apply {
+        return ChatViewModel { host }.apply {
             initializeStorage(context, TEST_PROJECT_KEY)
             checkBackendAvailability()
             awaitCondition { isBackendAvailable.value }
