@@ -14,13 +14,20 @@ enum class KeystoreFormat { PKCS12_LIKELY, BKS_LIKELY, JKS, JCEKS, UNKNOWN }
 object KeystoreFormats {
     const val CONVERT_JKS =
         "This is a Java KeyStore (JKS) file, which Android cannot read. Convert it on a computer with " +
-            "keytool -importkeystore -srckeystore old.jks -srcstoretype JKS -destkeystore new.p12 -deststoretype PKCS12 " +
+            "keytool -J-Dkeystore.pkcs12.legacy -importkeystore -srckeystore old.jks -srcstoretype JKS -destkeystore new.p12 -deststoretype PKCS12 " +
             "and choose the new .p12 file."
 
     const val CONVERT_JCEKS =
         "This is a JCEKS keystore, which Android cannot read. Convert it on a computer with " +
-            "keytool -importkeystore -srckeystore old.jceks -srcstoretype JCEKS -destkeystore new.p12 -deststoretype PKCS12 " +
+            "keytool -J-Dkeystore.pkcs12.legacy -importkeystore -srckeystore old.jceks -srcstoretype JCEKS -destkeystore new.p12 -deststoretype PKCS12 " +
             "and choose the new .p12 file."
+
+    /** keytool 16 and later encrypts in a way Android 11 does not read; its `legacy` switch writes the older form. */
+    const val UNREADABLE_PKCS12 =
+        "This Android version cannot read this PKCS12 keystore. It is damaged, or a recent keytool or Android Studio made it with newer " +
+            "encryption. Make a copy on a computer with " +
+            "keytool -J-Dkeystore.pkcs12.legacy -importkeystore -srckeystore old.p12 -srcstoretype PKCS12 -destkeystore new.p12 " +
+            "-deststoretype PKCS12 and choose the new .p12 file. The key stays the same."
 
     /**
      * JKS starts with the magic `FEEDFEED`, JCEKS with `CECECECE`. A PKCS#12 file is a DER
@@ -95,7 +102,9 @@ object Keystores {
                 // A provider that is not there, or an algorithm it lacks: try the next type.
             }
         }
-        return if (passwordProblem) KeystoreOpen.WrongPassword else KeystoreOpen.Rejected("This is not a PKCS12 or BKS keystore, or it is damaged.")
+        if (passwordProblem) return KeystoreOpen.WrongPassword
+        val isPkcs12 = KeystoreFormats.sniff(bytes) == KeystoreFormat.PKCS12_LIKELY
+        return KeystoreOpen.Rejected(if (isPkcs12) KeystoreFormats.UNREADABLE_PKCS12 else "This is not a PKCS12 or BKS keystore, or it is damaged.")
     }
 
     /**

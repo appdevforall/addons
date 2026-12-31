@@ -1,7 +1,6 @@
 package org.appdevforall.customidebuilder
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
@@ -11,6 +10,7 @@ import java.io.IOException
 
 /** What the screen needs to know about the Code on the Go that is running. */
 class HostInfo(
+    val packageName: String,
     val apk: File,
     val splitDirs: List<String>,
     val label: String,
@@ -37,6 +37,7 @@ object AndroidBits {
         @Suppress("DEPRECATION")
         val versionCode = if (Build.VERSION.SDK_INT >= 28) pkg.longVersionCode else pkg.versionCode.toLong()
         return HostInfo(
+            packageName = app.packageName,
             apk = File(info.sourceDir),
             splitDirs = info.splitSourceDirs?.toList().orEmpty(),
             label = pm.getApplicationLabel(info).toString(),
@@ -44,29 +45,6 @@ object AndroidBits {
             versionCode = versionCode,
             minSdk = info.minSdkVersion,
         )
-    }
-
-    /**
-     * The `plugin.id` in a .cgp's manifest, the way the host reads it (PluginLoader.getPluginMetadata):
-     * the meta-data entry, else the package name. Null when the file is not an APK or lacks
-     * `plugin.main_class`, which the host also requires.
-     */
-    fun readPluginId(context: Context, file: File): String? {
-        val pm = context.packageManager
-        val info =
-            try {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    pm.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getPackageArchiveInfo(file.path, PackageManager.GET_META_DATA)
-                }
-            } catch (e: Exception) {
-                null
-            } ?: return null
-        val meta = info.applicationInfo?.metaData ?: return null
-        if (meta.getString("plugin.main_class").isNullOrEmpty()) return null
-        return meta.getString("plugin.id") ?: info.packageName
     }
 
     fun displayName(context: Context, uri: Uri): String? =
@@ -111,8 +89,14 @@ object AndroidBits {
         }
     }
 
+    /** What [uri] holds, at most [limit] bytes. Throws [IOException], also when the access its pick gave has ended. */
     fun readBytes(context: Context, uri: Uri, limit: Int): ByteArray {
-        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open $uri")
+        val input =
+            try {
+                context.contentResolver.openInputStream(uri)
+            } catch (e: SecurityException) {
+                throw IOException("Access to the file has ended. Choose it again.", e)
+            } ?: throw IOException("Cannot open $uri")
         input.use { source ->
             val out = java.io.ByteArrayOutputStream()
             val buffer = ByteArray(8192)

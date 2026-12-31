@@ -37,7 +37,7 @@ class KeystoresTest {
         assertEquals(KeystoreFormat.JKS, KeystoreFormats.sniff(bytes))
         val result = open(bytes, "pw")
         result as KeystoreOpen.Rejected
-        assertTrue(result.message, result.message.contains("keytool -importkeystore -srckeystore old.jks -srcstoretype JKS -destkeystore new.p12 -deststoretype PKCS12"))
+        assertTrue(result.message, result.message.contains("keytool -J-Dkeystore.pkcs12.legacy -importkeystore -srckeystore old.jks -srcstoretype JKS -destkeystore new.p12 -deststoretype PKCS12"))
     }
 
     @Test
@@ -54,6 +54,14 @@ class KeystoresTest {
         assertEquals(KeystoreOpen.WrongPassword, open(TestSupport.keystoreBytes("BKS", material, "right"), "wrong"))
         assertTrue(open(ByteArray(200) { 7 }, "x") is KeystoreOpen.Rejected)
         assertTrue(open(ByteArray(2), "x") is KeystoreOpen.Rejected)
+    }
+
+    @Test
+    fun aPkcs12FileThisDeviceCannotReadIsRejectedWithTheConversionCommand() {
+        // A DER sequence, as every PKCS12 file is, that no provider reads.
+        val result = open(byteArrayOf(0x30, 0x03, 0x02, 0x01, 0x03), "x")
+        result as KeystoreOpen.Rejected
+        assertTrue(result.message, result.message.contains("keytool -J-Dkeystore.pkcs12.legacy -importkeystore -srckeystore old.p12"))
     }
 
     @Test
