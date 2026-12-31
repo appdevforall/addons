@@ -1,0 +1,23 @@
+{
+  "summary": "Adds a Wear OS project that sends a watch's heart rate and acceleration to phyphox over Bluetooth.",
+  "description": "Installs a Phyphox Watch Sensors template on the New Project screen. It creates a Wear OS app that serves the watch's heart rate as a standard Bluetooth heart rate sensor and its accelerometer on a custom Bluetooth service, together with two phyphox experiments that graph them. Build the app in Code on the Go, install it on the watch, open an experiment in phyphox on the phone, and the watch's readings appear live. Tested with a Galaxy Watch6 and a Pixel 6 Pro. The app uses only the Android platform, so it builds offline. Phyphox is made by RWTH Aachen University, which does not endorse this template.",
+  "tags": [
+    "phyphox",
+    "wear-os",
+    "bluetooth",
+    "sensors",
+    "offline",
+    "templates"
+  ],
+  "origin": "appdevforall",
+  "license": "GPL-3.0-only",
+  "author": {
+    "name": "James Turner",
+    "url": ""
+  },
+  "template": {
+    "id": "org.appdevforall.codeonthego.phyphoxwatchsensors",
+    "version": "1.0.0",
+    "minAppVersion": "26.51"
+  }
+}

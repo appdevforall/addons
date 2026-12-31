@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phyphox Watch Sensors</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #111111;
+    --muted: #555555;
+    --accent: #0553b1;
+    --accent-light: #eaf2fc;
+    --border: #d0d7de;
+    --code-bg: #f4f6f8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+    line-height: 1.6;
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  header { border-bottom: 3px solid var(--accent); padding-bottom: 1.2rem; margin-bottom: 2rem; }
+  header h1 { font-size: 2rem; color: var(--accent); }
+  header p.subtitle { color: var(--muted); margin-top: 0.3rem; }
+  header .meta { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+  nav { background: var(--accent-light); border: 1px solid var(--border); border-radius: 6px; padding: 1rem 1.5rem; margin-bottom: 2.5rem; }
+  nav h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-bottom: 0.5rem; }
+  nav ol { padding-left: 1.3rem; }
+  nav li { margin: 0.25rem 0; }
+  nav a { color: var(--accent); text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  section { margin-bottom: 2.5rem; }
+  h2 { font-size: 1.4rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.3rem; margin-bottom: 1rem; }
+  h3 { font-size: 1.1rem; margin: 1.2rem 0 0.5rem; }
+  p, li { margin-bottom: 0.5rem; }
+  ul, ol { padding-left: 1.4rem; }
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    background: var(--code-bg);
+    padding: 0.15em 0.35em;
+    border-radius: 3px;
+    font-size: 0.9em;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1rem 1.2rem;
+    overflow-x: auto;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    margin: 0.8rem 0 1rem;
+  }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0.8rem 0 1rem; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 0.55rem 0.8rem; border: 1px solid var(--border); }
+  th { background: var(--accent-light); font-weight: 600; }
+  .diagram {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1.2rem;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    overflow-x: auto;
+    white-space: pre;
+    margin: 0.8rem 0 1rem;
+  }
+  .callout {
+    background: var(--accent-light);
+    border-left: 4px solid var(--accent);
+    padding: 0.8rem 1rem;
+    border-radius: 0 6px 6px 0;
+    margin: 1rem 0;
+  }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Phyphox Watch Sensors</h1>
+  <p class="subtitle">A Wear OS app that streams a watch's heart rate and acceleration to phyphox</p>
+  <div class="meta">Version 1.0.0 &middot; Author: James Turner &middot; Template bundle: <code>org.appdevforall.codeonthego.phyphoxwatchsensors</code></div>
+</header>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>
+    phyphox turns a phone into a physics lab, and it can read external sensors over Bluetooth.
+    This template adds a <strong>Phyphox Watch Sensors</strong> project to Code on the Go's New
+    Project screen. It creates a Wear OS app that makes a smartwatch one of those sensors, and
+    it includes the two phyphox experiments that read it.
+  </p>
+  <p>
+    The app uses only the Android platform, with no libraries, so it builds offline. It was
+    tested with a Galaxy Watch6 and a Pixel 6 Pro.
+  </p>
+</section>
+
+<section id="functionality">
+  <h2>What it does</h2>
+  <ul>
+    <li>Serves the watch's heart rate as a standard Bluetooth heart rate sensor.</li>
+    <li>Serves the watch's accelerometer, sampled at 50 Hz, on a custom Bluetooth service.</li>
+    <li><code>phyphox/watch-heart-rate.phyphox</code> shows the heart rate and graphs it.</li>
+    <li><code>phyphox/watch-acceleration.phyphox</code> graphs x, y and z acceleration.</li>
+  </ul>
+</section>
+
+<section id="usage">
+  <h2>Usage</h2>
+  <h3>Install</h3>
+  <ol>
+    <li>Download <code>phyphox-watch-sensors.cgt</code> from the add-on gallery.</li>
+    <li>In Code on the Go, open <em>Preferences &rarr; Add-ons Manager</em> and switch to the
+      <strong>Templates</strong> tab.</li>
+    <li>Tap <strong>+</strong>, browse to the downloaded <code>.cgt</code> and select it, then tap
+      <strong>Install</strong>.</li>
+  </ol>
+
+  <h3>Build and run</h3>
+  <ol>
+    <li>Open <strong>New Project</strong>, pick <strong>Phyphox Watch Sensors</strong>, enter an
+      app name and package name, and tap <strong>Create</strong>.</li>
+    <li>Build the project, then use <strong>Export</strong> to save the APK.</li>
+    <li>Install the APK on the watch with <code>adb</code> over wireless debugging. The project's
+      <code>README.md</code> gives the steps.</li>
+    <li>On the watch, open the app and tap <strong>Start</strong>.</li>
+    <li>On the phone, open a file from the project's <code>phyphox/</code> folder with phyphox,
+      press start and pick the watch.</li>
+  </ol>
+</section>
+
+<section id="limitations">
+  <h2>Limitations</h2>
+  <ul>
+    <li>Code on the Go cannot install on a watch directly. Installing needs <code>adb</code> from a
+      computer.</li>
+    <li>The watch app sends only while its screen is open. There is no background service.</li>
+    <li>Heart rate updates about once a second. Some acceleration samples may be dropped when the
+      Bluetooth link is slower than the sensor.</li>
+    <li>Needs Wear OS 3 or later (Galaxy Watch4 and later).</li>
+  </ul>
+  <p>Phyphox is made by RWTH Aachen University, which does not endorse this template.</p>
+</section>
+
+<footer>
+  Phyphox Watch Sensors &middot; Version 1.0.0 &middot; org.appdevforall.codeonthego.phyphoxwatchsensors
+</footer>
+
+</body>
+</html>
