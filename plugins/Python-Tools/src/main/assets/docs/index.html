@@ -94,7 +94,12 @@ has no version for Android. The server has one version of each, so list them wit
 such as <code>numpy&gt;=2</code>. PyTorch can take 5 minutes or more to install on an older phone.</p>
 <p><b>Storage:</b> NumPy uses about 40 MB. PyTorch needs 1 GB of free space to install, and then uses about 420 to
 520 MB, including NumPy. Each is installed once and shared by all your projects, so it stays on the phone when you
-delete a project.</p>
+delete a project or uninstall this plugin. To free the space, run these commands in the Terminal:</p>
+<pre>apt remove python-torch python-numpy
+apt autoremove
+python -m pip uninstall sympy networkx mpmath setuptools fsspec filelock</pre>
+<p>The last command removes packages that were installed for PyTorch. Leave out any that your own projects use.
+If you want to uninstall this plugin too, run the commands first, because this page is removed with it.</p>
 
 <h3 id="run-tests">Run tests</h3>
 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not installed yet it
