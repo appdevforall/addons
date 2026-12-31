@@ -41,7 +41,7 @@ apt, such as no internet connection, a package server that did not answer, or to
   <tr><th>Command</th><th>What it runs</th><th>Where it runs, and when it stops</th></tr>
   <tr><td><a href="#run-app">Run app</a></td><td>the project entry point</td><td>the Terminal, until you press Ctrl+C or tap Run again</td></tr>
   <tr><td><a href="#run-current-file">Run current file</a></td><td>the open <code>.py</code> file</td><td>the Terminal, until you press Ctrl+C or tap Run again</td></tr>
-  <tr><td><a href="#install-requirements">Install requirements</a></td><td><code>pip install -r requirements.txt</code></td><td>Build Output, after 5 minutes</td></tr>
+  <tr><td><a href="#install-requirements">Install requirements</a></td><td><code>pip install -r requirements.txt</code></td><td>Build Output, after 30 minutes</td></tr>
   <tr><td><a href="#run-tests">Run tests</a></td><td><code>python -m pytest -q</code></td><td>Build Output, after 10 minutes</td></tr>
 </table>
 <p><b>Run app</b> and <b>Run current file</b> open the <b>Terminal</b>, so a program that asks a
@@ -89,6 +89,10 @@ into Build Output.</p>
 <p>The same install runs on its own when a run fails because a module is missing, so reach for this
 button after you edit <code>requirements.txt</code> yourself. When the file is absent, a failed run
 says so instead of installing anything.</p>
+<p><code>numpy</code> and <code>torch</code> (PyTorch) come from Code on the Go's own package server, because PyPI
+has no version for Android. The server has one version of each, so list them without a version, or with one it meets,
+such as <code>numpy&gt;=2</code>. PyTorch needs 1 GB of free space and can take 5 minutes or more to install on an
+older phone.</p>
 
 <h3 id="run-tests">Run tests</h3>
 <p>Runs <code>python -m pytest -q</code> in the project root. When pytest is not installed yet it
