@@ -173,12 +173,14 @@ internal object InstallScripts {
     // Runs in a subshell, because INSTALL_SCRIPT_BASE sends stdout to stderr and pip's stdout is read later; fd 3 is the
     // real stdout. The base may have waited for an install that brought the packages, so they are looked up again.
     // A package apt doesn't offer is left to pip. The plan guard is the pip install's: Python must not change.
-    // --reinstall matters only for a package whose files are gone although dpkg lists it.
+    // --reinstall matters only for a package whose files are gone although dpkg lists it. Without Use-Pty=0, the pip
+    // that python-torch's setup runs draws progress bars, which Build Output shows as raw escape codes.
     internal val NATIVE_PACKAGES_SCRIPT =
         MISSING_NATIVE + NATIVE_FAIL +
             "if [ -n \"\$(missing_native)\" ]; then (\n" +
             "echo 'Installing NumPy or PyTorch. This can take several minutes.' >&3\n" +
-            INSTALL_SCRIPT_BASE +
+            // Build Output shows this script's output, and only the Python install's messages read the step markers.
+            INSTALL_SCRIPT_BASE.replace(marker(InstallDiagnostics.STEP_REPAIR), "") +
             "want=\$(missing_native)\n" +
             "if [ -z \"\$want\" ]; then exit 0; fi\n" +
             "apt-get $APT_OPTS update\n" +
@@ -195,7 +197,7 @@ internal object InstallScripts {
             "if printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
             "  fail 'E: Update Python in the Terminal first.'\n" +
             "fi\n" +
-            "out=\$(apt-get $APT_OPTS --reinstall install \$offered 2>&1) || fail \"\$out\"\n" +
+            "out=\$(apt-get $APT_OPTS -o Dpkg::Use-Pty=0 --reinstall install \$offered 2>&1) || fail \"\$out\"\n" +
             "printf '%s\\n' \"\$out\"\n" +
             "apt-get clean || true\n" +
             "echo \"Successfully installed\$offered\" >&3\n" +

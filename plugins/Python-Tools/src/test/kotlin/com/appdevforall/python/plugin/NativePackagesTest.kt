@@ -63,21 +63,22 @@ class NativePackagesTest {
         assertEquals(0, run.code)
         assertEquals(
             listOf("apt-get update", "apt-get -s --reinstall install python-numpy python-torch",
-                "apt-get --reinstall install python-numpy python-torch", "apt-get clean"),
+                "apt-get -o Dpkg::Use-Pty=0 --reinstall install python-numpy python-torch", "apt-get clean"),
             run.apt,
         )
         assertEquals(pipCall, run.calls.last())
         // The sync on project open looks for this in stdout; pip's own output must stay there too.
         assertTrue(run.stdout, run.stdout.contains("Successfully installed python-numpy python-torch"))
         assertTrue(run.stdout, run.stdout.contains("pip output"))
+        assertFalse(run.stderr, run.stderr.contains("@@"))
     }
 
     @Test fun everyWayToListAPackageIsRecognized() {
         for (line in listOf("numpy", "NumPy", "  numpy  ", "numpy>=2", "numpy == 2.2.5", "numpy~=2.2", "numpy<3,>=2", "numpy!=2.0",
             "numpy; python_version > '3'", "numpy # maths", "numpy[extra]", "numpy\r")) {
-            assertEquals(line, listOf("apt-get --reinstall install python-numpy"), run("flask\n$line\nsix").installs)
+            assertEquals(line, listOf("apt-get -o Dpkg::Use-Pty=0 --reinstall install python-numpy"), run("flask\n$line\nsix").installs)
         }
-        assertEquals("no final newline", listOf("apt-get --reinstall install python-torch"), run("torch").installs)
+        assertEquals("no final newline", listOf("apt-get -o Dpkg::Use-Pty=0 --reinstall install python-torch"), run("torch").installs)
     }
 
     @Test fun otherRequirementsNeverTouchApt() {
@@ -99,7 +100,7 @@ class NativePackagesTest {
     @Test fun anInstallStoppedHalfwayIsRepeated() {
         for (status in listOf("install ok half-installed", "install ok unpacked", "install ok half-configured")) {
             val run = run("torch\n", havePip = setOf("torch"), dpkgStatus = mapOf("python-torch" to status))
-            assertEquals(status, listOf("apt-get --reinstall install python-torch"), run.installs)
+            assertEquals(status, listOf("apt-get -o Dpkg::Use-Pty=0 --reinstall install python-torch"), run.installs)
         }
     }
 
@@ -108,7 +109,7 @@ class NativePackagesTest {
         assertEquals(0, none.code)
         assertEquals(listOf("apt-get update"), none.apt)
         assertEquals(pipCall, none.calls.last())
-        assertEquals(listOf("apt-get --reinstall install python-numpy"), run("numpy\ntorch\n", offered = setOf("python-numpy")).installs)
+        assertEquals(listOf("apt-get -o Dpkg::Use-Pty=0 --reinstall install python-numpy"), run("numpy\ntorch\n", offered = setOf("python-numpy")).installs)
     }
 
     @Test fun lowStorageStopsPyTorchAndSaysSo() {
