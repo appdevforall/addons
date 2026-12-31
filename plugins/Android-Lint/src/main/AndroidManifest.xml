@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="@string/app_name"
+        android:theme="@style/PluginTheme">
+
+        <meta-data
+            android:name="plugin.id"
+            android:value="org.appdevforall.androidlint" />
+
+        <meta-data
+            android:name="plugin.name"
+            android:value="Android Lint" />
+
+        <meta-data
+            android:name="plugin.version"
+            android:value="${pluginVersion}" />
+
+        <meta-data
+            android:name="plugin.description"
+            android:value="Adds Android lint to Code on the Go, so that builds can check your code for common mistakes without an internet connection. Install and remove it in Preferences." />
+
+        <meta-data
+            android:name="plugin.author"
+            android:value="App Dev For All" />
+
+        <!-- The first release that lets a plugin write to the offline library folder (ADFA-7814).
+             Older ones include lint or need another version of it, and the screen says so. -->
+        <meta-data
+            android:name="plugin.min_ide_version"
+            android:value="27.01" />
+
+        <meta-data
+            android:name="plugin.max_ide_version"
+            android:value="27.99" />
+
+        <!-- ide.environment.write: adds lint's libraries to the offline library folder, and
+             unpacks them in the IDE's temporary folder first. -->
+        <meta-data
+            android:name="plugin.permissions"
+            android:value="ide.environment.write" />
+
+        <meta-data
+            android:name="plugin.main_class"
+            android:value="org.appdevforall.androidlint.AndroidLintPlugin" />
+
+        <meta-data
+            android:name="plugin.vcs_revision"
+            android:value="${pluginVcsRevision}" />
+        <meta-data
+            android:name="plugin.build_timestamp"
+            android:value="${pluginBuildTimestamp}" />
+
+        <!-- Plugin Manager icons. Paths are inside the .cgp zip. -->
+        <meta-data
+            android:name="plugin.icon_day"
+            android:value="assets/icon_day.png" />
+        <meta-data
+            android:name="plugin.icon_night"
+            android:value="assets/icon_night.png" />
+
+    </application>
+
+</manifest>

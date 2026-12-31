@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Android Lint guide</title>
+<style>
+  body { background: #ffffff; color: #000000; font-family: sans-serif; line-height: 1.5; margin: 0 auto; max-width: 48rem; padding: 1rem; }
+  h1 { font-size: 1.6rem; }
+  h2 { font-size: 1.25rem; margin-top: 1.6rem; border-bottom: 1px solid #cccccc; }
+  code { font-family: monospace; background: #f2f2f2; }
+</style>
+</head>
+<body>
+
+<h1>Android Lint guide</h1>
+<p>
+  Lint reads your app's code and resources and reports common mistakes: a call that fails on older
+  phones, a missing translation, a layout that is slow to draw. Code on the Go does not include
+  lint, to keep the app small. This plugin adds it to your phone, so it works without an internet
+  connection.
+</p>
+
+<h2>Install lint</h2>
+<ol>
+  <li>Open Preferences, then <b>Android Lint</b>.</li>
+  <li>Tap <b>Install lint</b>. It needs about 450 MB of free storage while it installs. Afterwards,
+      lint uses about 110 MB. No connection is needed.</li>
+</ol>
+<p>You can leave the screen while it installs.</p>
+
+<h2>Run lint</h2>
+<p>
+  Run the <code>lintDebug</code> task in your project. The build output shows where the
+  report is. The <code>check</code> and <code>build</code> tasks run lint too.
+  Lint stops a build if it finds an error, but not for a warning.
+</p>
+
+<h2>Remove lint</h2>
+<p>
+  Tap <b>Remove lint</b>. Your projects still build. Without a connection, builds then skip lint and
+  say so. Turning the plugin off, updating it or uninstalling it also removes lint.
+</p>
+
+<h2>If something is wrong</h2>
+<ul>
+  <li><b>Lint is gone after an update.</b> An update of this plugin removes lint. Install lint
+      again.</li>
+  <li><b>The install stopped.</b> Android can close Code on the Go while it is in the background.
+      Open this screen again: the plugin deletes what is left of the install. Then install lint
+      again.</li>
+  <li><b>"This plugin does not match the offline libraries on this phone."</b> The libraries need
+      another version of lint than this plugin has. Check for an update of the plugin. With a
+      connection, lint runs without the plugin.</li>
+  <li><b>A project still skips lint.</b> The project uses another version of the Android Gradle
+      Plugin than Code on the Go does. Lint then needs a connection the first time.</li>
+</ul>
+
+<h2>What it adds</h2>
+<p>
+  Android lint 32.3.1 and the libraries that only lint uses: IntelliJ core, the Kotlin compiler for
+  lint, UAST and Apache Groovy. They are used under the Apache License 2.0.
+</p>
+
+</body>
+</html>

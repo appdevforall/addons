@@ -1,0 +1,15 @@
+{
+  "summary": "Adds Android lint, so builds can check your code without an internet connection.",
+  "description": "Android lint looks for common mistakes in an app: missing translations, calls that fail on older phones, layouts that waste time. Code on the Go does not include it, to keep the app small, and skips it when there is no connection. This plugin adds lint to the phone, so the lint and check tasks work offline.",
+  "tags": [
+    "lint",
+    "offline",
+    "code-quality"
+  ],
+  "origin": "appdevforall",
+  "license": "AGPL-3.0-or-later",
+  "author": {
+    "name": "App Dev For All",
+    "url": "https://www.appdevforall.org"
+  }
+}

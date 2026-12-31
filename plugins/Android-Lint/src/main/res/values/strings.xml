@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Android Lint</string>
+    <string name="lint_back">Back</string>
+    <string name="lint_about">Lint checks your app for common mistakes when you run the lint, check or build task. Code on the Go does not include it, to keep the app small. Install it here to run it without an internet connection.</string>
+    <string name="lint_install">Install lint</string>
+    <string name="lint_remove">Remove lint</string>
+
+    <string name="lint_checking">Looking for lint…</string>
+    <string name="lint_unpacking">Unpacking lint. This can take a few minutes.</string>
+    <string name="lint_adding">Adding file %1$d of %2$d…</string>
+    <string name="lint_removing">Removing lint…</string>
+
+    <string name="lint_installed">Lint is installed. It runs without a connection.</string>
+    <string name="lint_not_installed">Lint is not installed. Without a connection, builds skip it.</string>
+    <string name="lint_included">Lint is already on this phone. You do not need this plugin.</string>
+    <string name="lint_wrong_version">This plugin does not match the offline libraries on this phone, so it cannot add lint. Check for an update of the plugin. With a connection, lint runs without the plugin.</string>
+    <string name="lint_no_repository">Code on the Go has not finished its setup. Let it finish, then open this screen again.</string>
+    <string name="lint_broken">The plugin could not start.</string>
+
+    <string name="lint_error_old_app">This version of Code on the Go does not let the plugin add lint. Update Code on the Go.</string>
+    <string name="lint_error_space">Not enough storage. Installing lint needs %1$s of free storage.</string>
+    <string name="lint_error">That did not work: %1$s</string>
+</resources>
