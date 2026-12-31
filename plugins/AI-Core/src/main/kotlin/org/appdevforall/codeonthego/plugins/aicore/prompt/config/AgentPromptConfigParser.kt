@@ -78,6 +78,8 @@ object AgentPromptConfigParser : PromptConfigParser<AgentPromptConfig> {
                         repeatedAfterSuccess = text("repeated_after_success"),
                         requiredTool = text("required_tool"),
                         requestTools = text("request_tools"),
+                        bareCall = text("bare_call"),
+                        notRun = text("not_run"),
                     )
                 },
                 approval = obj("approval").read {

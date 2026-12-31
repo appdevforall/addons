@@ -15,7 +15,7 @@ android {
         applicationId = "org.appdevforall.codeonthego.plugins.aicore"
         minSdk = 33
         targetSdk = 36
-        versionCode = 14
+        versionCode = 16
         versionName = "5.0.0"
     }
 

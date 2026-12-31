@@ -15,7 +15,7 @@ android {
         applicationId = "org.appdevforall.codeonthego.plugins.aiagentgemini"
         minSdk = 33
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "3.0.0"
     }
 

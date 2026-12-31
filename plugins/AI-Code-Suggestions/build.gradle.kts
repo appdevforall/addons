@@ -15,7 +15,7 @@ android {
         applicationId = "org.appdevforall.codeonthego.plugins.aicodesuggestions"
         minSdk = 33
         targetSdk = 36
-        versionCode = 4
+        versionCode = 6
         versionName = "3.0.0"
     }
 
@@ -23,6 +23,10 @@ android {
         release {
             isMinifyEnabled = false
         }
+    }
+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     compileOptions {
@@ -48,6 +52,10 @@ dependencies {
     implementation("com.google.android.material:material:1.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+
+    testImplementation(files("../../libs/plugin-api.jar"))
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("io.mockk:mockk:1.13.8")
 }
 
 tasks.matching {

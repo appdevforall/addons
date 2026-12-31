@@ -15,7 +15,7 @@ android {
         applicationId = "org.appdevforall.codeonthego.plugins.aiagentclaude"
         minSdk = 33
         targetSdk = 36
-        versionCode = 3
+        versionCode = 5
         versionName = "3.0.0"
     }
 

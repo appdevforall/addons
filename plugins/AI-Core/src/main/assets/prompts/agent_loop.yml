@@ -46,6 +46,18 @@ agent_loop:
     Your previous tool call(s) already succeeded and were not run again; their results are above.
     If those results are enough, answer the user now: write the answer, or call the
     "{{TERMINAL_TOOL}}" tool with it. Otherwise make a different call, not the same one again.
+  # Stored as the model's own turn when a natively calling backend's model calls tools and writes
+  # nothing, or after its prose and a blank line when it wrote some. A backend that can send the
+  # provider the call as it was made replaces this turn; one that cannot (a restored chat, another
+  # backend) sends the results as user text after it, and without it the model never sees its call
+  # and asks for the same call again (ADFA-7340). CALLS names each call and its arguments in plain words; never a <tool_call>
+  # envelope, which would invite the model to write its next call as text.
+  bare_call: "Calling {{CALLS}}."
+  # The result of a natively reported call that did not run, such as the terminal tool called beside
+  # other tools: the provider refuses a call left without a result. TOOL is the call's tool.
+  not_run: >-
+    Not run. If you still need "{{TOOL}}", call it again on its own once you have read the other
+    results; to answer, call "{{TERMINAL_TOOL}}" alone.
   # Sent once when a run that had to check the web first answered without searching; TOOL is the
   # search tool. A backend that forces the call never sends it (see VerificationPolicy).
   required_tool: >-

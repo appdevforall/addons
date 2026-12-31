@@ -83,6 +83,9 @@ object PromptVariables {
     /** The tools chosen for one message, a line each, verbatim; inside `agent_loop.request_tools`. */
     const val TOOL_LINES = "TOOL_LINES"
 
+    /** Each call of a native reply that called tools, in plain words; inside `agent_loop.bare_call`. */
+    const val CALLS = "CALLS"
+
     /** What the user typed when asking for a revision, verbatim; inside `approval.corrected_with_instruction`. */
     const val INSTRUCTION = "INSTRUCTION"
 

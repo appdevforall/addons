@@ -52,8 +52,9 @@ Each kind has its own script. Each script builds only its own kind and ignores a
 |---|---|---|
 | Plugin | `scripts/build-plugins.sh [--ref R \| --local PATH] [--out DIR] [NAME...]` | `assemblePlugin` per plugin, to `.cgp`. With `--ref`/`--local` it first calls `scripts/update-libs.sh` to refresh `libs/` from Code on the Go; without either it uses the committed `libs/` |
 | Template | `scripts/build-templates.sh [NAME...]` | `scripts/build-cgt.sh` per template, to `dist/<slug>.cgt`. Needs no Code on the Go jars and no Gradle |
+| Plugin unit tests | `scripts/test-plugins.sh [NAME...]` | `testDebugUnitTest` per plugin that has `src/test`, against the committed `libs/`. A named plugin without `src/test` fails |
 
-`update-libs.sh` is plugin-only and builds nothing by itself. Both scripts take their lists from `addons discover --kind plugin|template`, which is the single definition of each kind and matches a NAME by directory name or slug, in any case. Every workflow (**Build addon artifacts**, **Publish addons**, **Update libs from CodeOnTheGo**, **Check toolchain**) calls these scripts, so a local build and a CI build run the same code.
+`update-libs.sh` is plugin-only and builds nothing by itself. The scripts take their lists from `addons discover --kind plugin|template`, which is the single definition of each kind and matches a NAME by directory name or slug, in any case. Every workflow (**Build addon artifacts**, **Publish addons**, **Update libs from CodeOnTheGo**, **Check toolchain**, **Plugin unit tests**) calls these scripts, so a local build and a CI build run the same code.
 
 ## Versioning
 

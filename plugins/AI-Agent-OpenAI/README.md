@@ -135,8 +135,17 @@ carry quotes or newlines cannot break the call.
   `OpenAiToolProtocol.CallAccumulator`) and reported through `onToolCall` once the
   stream ends, so a call a retry replaced never reaches the caller. A call with no
   name or unparseable arguments is dropped.
-- **Results.** `ChatMessage` gives an assistant turn no way to carry `tool_calls`,
-  and a `tool` role is only legal after one, so tool results go back as `user` turns.
+- **Results.** ai-core hands each call's result back as a `TOOL` turn with its id.
+  `CallLedger` keeps each assistant turn that called tools (its text, and each
+  call's id, name and `arguments` string as streamed), keyed by call id. A run of
+  `TOOL` turns whose ids are all in it, from one turn that made exactly those
+  calls, goes as that `assistant` turn with its `tool_calls` (in place of ai-core's
+  text of the call), then one `{"role":"tool","tool_call_id",content}` per call, in
+  call order (ADFA-7340). A turn is kept only when every call arrived whole with a
+  server id; a call without one gets a stand-in id, never sent. Any other run (a
+  restored chat, process death, another backend, compaction, a server refusing
+  tools) goes as `user` turns, as before. Logcat `NATIVE_HISTORY` says hit or
+  miss, with roles only.
 - **Prompt.** ai-core sees the backend calls tools natively and passes no text call
   syntax, so `tools.yml`'s `native` format is sent. The text protocol, and its
   `no_native_channel` line, is not used by this backend.
@@ -193,7 +202,8 @@ root of `org/appdevforall/codeonthego/plugins/aiagentopenai/`.
 - `plugin/OpenAiPlugin.kt` — plugin entry point; registers the backend with ai-core
 - `backend/OpenAiBackend.kt` — SSE streaming, native tool calling and the model catalog
 - `backend/OpenAiHttpClient.kt` — the HTTP transport
-- `backend/OpenAiRequestBuilder.kt` — `messages[]` mapping and request JSON, including `tools` (pure)
+- `backend/OpenAiRequestBuilder.kt` — `messages[]` mapping, tool-result pairing and request JSON, including `tools` (pure)
+- `backend/CallLedger.kt` — the tool-calling turns kept to pair their results with
 - `backend/OpenAiToolProtocol.kt` — `tools[]`, `tool_choice` and the streamed `tool_calls` accumulator (pure)
 - `backend/RequestTuning.kt` — reasoning-model parameters, the 400-retry rule and tool-refusal detection (pure)
 - `backend/SseChunk.kt` — one line of the token stream, text or `tool_calls` deltas (pure)
