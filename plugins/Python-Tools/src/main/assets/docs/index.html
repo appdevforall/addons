@@ -98,7 +98,8 @@ delete a project or uninstall this plugin. To free the space, run these commands
 <pre>apt remove python-torch python-numpy
 apt autoremove
 python -m pip uninstall sympy networkx mpmath setuptools fsspec filelock</pre>
-<p>The last command removes packages that were installed for PyTorch. Leave out any that your own projects use.
+<p>The last command removes packages that were installed for PyTorch. Leave out any that your projects or other Python tools use.
+If something stops working afterwards, <code>python -m pip check</code> lists what is missing.
 If you want to uninstall this plugin too, run the commands first, because this page is removed with it.</p>
 
 <h3 id="run-tests">Run tests</h3>
