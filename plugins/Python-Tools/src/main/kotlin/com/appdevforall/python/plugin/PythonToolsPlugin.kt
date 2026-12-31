@@ -256,7 +256,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
                 icon = R.drawable.ic_sync_deps,
                 category = BuildActionCategory.BUILD,
                 command = shell(requirementsInstallScript()),
-                timeoutMs = 300_000,
+                timeoutMs = REQUIREMENTS_TIMEOUT_MS,
             ),
         )
         actions.add(
@@ -684,7 +684,10 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
             is CommandResult.Failure -> {
                 Log.e(TAG, "pip install -r requirements.txt failed: ${result.stderr.take(2000)}")
                 notify(
-                    "Install failed. Check internet, tap ${actionLabel(ACTION_SYNC_DEPS)}.",
+                    TestRecovery.installFailureMessage(
+                        result.exitCode, result.error, result.stderr, actionLabel(ACTION_SYNC_DEPS), result.stdout,
+                        wheelhouseDir().list().orEmpty().toList(),
+                    ),
                 )
             }
             is CommandResult.Cancelled -> Log.i(TAG, "pip install -r requirements.txt cancelled")
@@ -692,7 +695,7 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     }
 
     private suspend fun pipInstallRequirements(cmd: IdeCommandService, root: File? = null): CommandResult? = try {
-        pipLock.withLock { cmd.runToEnd(requirementsInstallScript(root), 300_000L) }
+        pipLock.withLock { cmd.runToEnd(requirementsInstallScript(root), REQUIREMENTS_TIMEOUT_MS) }
     } catch (e: CancellationException) {
         throw e
     } catch (t: Throwable) {
@@ -1036,7 +1039,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
     private fun singleQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
 
     private fun requirementsInstallScript(root: File? = null): String =
-        (root?.let { "cd ${singleQuote(it.absolutePath)} && " } ?: "") + "python -m pip install --disable-pip-version-check --find-links ${quote(wheelhouseDir().absolutePath)} -r requirements.txt"
+        (root?.let { "cd ${singleQuote(it.absolutePath)} || exit 1\n" } ?: "") +
+            InstallScripts.requirementsInstall(quote(wheelhouseDir().absolutePath))
 
     // pip is checked too: an install stopped after python was set up but before python-pip leaves
     // python working without pip, and only the install path repairs that.
@@ -1105,6 +1109,8 @@ class PythonToolsPlugin : IPlugin, BuildActionExtension, DocumentationExtension,
         private const val READLINE_HOOK_LINE =
             """import os; exec("try:\n if os.isatty(0) and os.isatty(1): import readline\nexcept Exception: pass")"""
         private const val INSTALL_TIMEOUT_MS = 20 * 60_000L
+        // PyTorch alone takes 5 minutes on a slow 32-bit phone.
+        private const val REQUIREMENTS_TIMEOUT_MS = 30 * 60_000L
         private const val PYTHON_INSTALL_TIMEOUT_MS = 60 * 60_000L
         private const val WHEELHOUSE_ASSET = "python/wheelhouse.zip"
         private const val BUNDLED_PACKAGES = "flask gunicorn"

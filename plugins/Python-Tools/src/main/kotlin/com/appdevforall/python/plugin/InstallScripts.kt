@@ -145,4 +145,69 @@ internal object InstallScripts {
         "printf '%s\\n' \"\$out\" >&2\n" +
         CANNOT_DOWNLOAD_CHECK_OUT +
         "apt-get clean || true\n"
+
+    /** Free space needed before PyTorch: it uses about 515 MB with NumPy and its helper packages. */
+    internal const val TORCH_FREE_KB = 1024 * 1024
+
+    // PyPI has no NumPy or PyTorch that runs on Android, so python-numpy and python-torch come from the IDE's own
+    // apt source before pip runs. Prints the ones requirements.txt lists and Python doesn't have. A package that apt
+    // was stopped in the middle of counts as missing, although pip may already see it.
+    private const val MISSING_NATIVE =
+        "missing_native() {\n" +
+            "  for p in numpy torch; do\n" +
+            "    grep -qiE \"^[[:space:]]*\$p[[:space:]]*([]<>=!~;#[]|\\\$)\" requirements.txt 2>/dev/null || continue\n" +
+            "    if python -m pip show -q \"\$p\" >/dev/null 2>&1 &&\n" +
+            "      ! dpkg -s \"python-\$p\" 2>/dev/null | grep -qE '^Status: .*(half-|unpacked)'; then continue; fi\n" +
+            "    printf ' python-%s' \"\$p\"\n" +
+            "  done\n" +
+            "}\n"
+
+    // The ERROR: line is the one TestRecovery.installFailureMessage shows, as it does pip's.
+    private const val NATIVE_FAIL =
+        "fail() {\n" +
+            "  printf '%s\\n' \"\$1\"\n" +
+            "  line=\$(printf '%s\\n' \"\$1\" | grep -m1 -E '^(E:|dpkg: error)')\n" +
+            "  echo \"ERROR: \${line#E: }\"; exit 1\n" +
+            "}\n"
+
+    // Runs in a subshell, because INSTALL_SCRIPT_BASE sends stdout to stderr and pip's stdout is read later; fd 3 is the
+    // real stdout. The base may have waited for an install that brought the packages, so they are looked up again.
+    // A package apt doesn't offer is left to pip. The plan guard is the pip install's: Python must not change.
+    // --reinstall matters only for a package whose files are gone although dpkg lists it. Without Use-Pty=0, the pip
+    // that python-torch's setup runs draws progress bars, which Build Output shows as raw escape codes.
+    internal val NATIVE_PACKAGES_SCRIPT =
+        MISSING_NATIVE + NATIVE_FAIL +
+            "if [ -n \"\$(missing_native)\" ]; then (\n" +
+            "echo 'Installing NumPy or PyTorch. This can take several minutes.' >&3\n" +
+            // Build Output shows this script's output, and only the Python install's messages read the step markers.
+            INSTALL_SCRIPT_BASE.replace(marker(InstallDiagnostics.STEP_REPAIR), "") +
+            "want=\$(missing_native)\n" +
+            "if [ -z \"\$want\" ]; then exit 0; fi\n" +
+            "apt-get $APT_OPTS update\n" +
+            "offered=\n" +
+            "for p in \$want; do\n" +
+            "  if apt-cache show \"\$p\" >/dev/null 2>&1; then offered=\"\$offered \$p\"; fi\n" +
+            "done\n" +
+            "if [ -z \"\$offered\" ]; then exit 0; fi\n" +
+            "case \"\$offered\" in *python-torch*)\n" +
+            "  free=\$(df -Pk \"\${PREFIX:-.}\" | { read -r _; read -r _ _ _ kb _; echo \"\$kb\"; })\n" +
+            "  if [ \"\${free:-$TORCH_FREE_KB}\" -lt $TORCH_FREE_KB ]; then fail 'E: Not enough storage for PyTorch. Free 1 GB.'; fi;;\n" +
+            "esac\n" +
+            "plan=\$(apt-get -s --reinstall install \$offered 2>&1) || fail \"\$plan\"\n" +
+            "if printf '%s\\n' \"\$plan\" | grep -qE '${InstallDiagnostics.PYTHON_PLAN_PATTERN}'; then\n" +
+            "  fail 'E: Update Python in the Terminal first.'\n" +
+            "fi\n" +
+            "out=\$(apt-get $APT_OPTS -o Dpkg::Use-Pty=0 --reinstall install \$offered 2>&1) || fail \"\$out\"\n" +
+            "printf '%s\\n' \"\$out\"\n" +
+            "apt-get clean || true\n" +
+            "echo \"Successfully installed\$offered\" >&3\n" +
+            ") 3>&1 || exit 1; fi\n"
+
+    /**
+     * Installs requirements.txt in the current folder; pip always runs, as it also repairs PyTorch's helper packages.
+     * --only-binary: pip would otherwise compile a NumPy that apt doesn't have, CMake first, until the time limit.
+     */
+    internal fun requirementsInstall(quotedWheelhouse: String): String =
+        NATIVE_PACKAGES_SCRIPT +
+            "python -m pip install --disable-pip-version-check --only-binary numpy,torch --find-links $quotedWheelhouse -r requirements.txt"
 }
