@@ -91,7 +91,7 @@
 <header>
   <h1>Python Tools</h1>
   <p class="subtitle">Python and Flask project templates with a native run experience for Code on the Go</p>
-  <div class="meta">Version 2.3.2 &middot; Author: App Dev For All &middot; Package: <code>com.appdevforall.python.plugin</code></div>
+  <div class="meta">Version 2.4.0 &middot; Author: App Dev For All &middot; Package: <code>com.appdevforall.python.plugin</code></div>
 </header>
 
 <nav>
@@ -131,6 +131,29 @@
     Only light testing has been done; use at your own risk. Customer support
     cannot provide help with this plugin.
   </div>
+
+  <h3 id="storage">Storage requirements</h3>
+  <table>
+    <thead><tr><th>What</th><th>When it is installed</th><th>Free space needed</th><th>Space it keeps</th></tr></thead>
+    <tbody>
+      <tr><td>Python</td><td>When you first use the plugin, if the phone has no Python</td><td>About 750 MB</td><td>About 650 MB</td></tr>
+      <tr><td>NumPy</td><td>When a project's <code>requirements.txt</code> lists <code>numpy</code></td><td>About 40 MB</td><td>About 40 MB</td></tr>
+      <tr><td>PyTorch</td><td>When a project's <code>requirements.txt</code> lists <code>torch</code></td><td>1 GB</td><td>About 420 to 520 MB, including NumPy</td></tr>
+    </tbody>
+  </table>
+  <p>
+    Each is installed once and shared by all your projects. They stay on the
+    phone when you delete a project or uninstall the plugin. To remove NumPy
+    and PyTorch, run these commands in the Terminal:
+  </p>
+  <pre><code>apt remove python-torch python-numpy
+apt autoremove
+python -m pip uninstall sympy networkx mpmath setuptools fsspec filelock</code></pre>
+  <p>
+    The last command removes packages that were installed for PyTorch. Leave
+    out any that your projects or other Python tools use. If something stops
+    working afterwards, <code>python -m pip check</code> lists what is missing.
+  </p>
 </section>
 
 <!-- ================================================================ -->
@@ -342,7 +365,7 @@ ctypes.CDLL("libc.so").prctl(1, signal.SIGKILL)  # PR_SET_PDEATHSIG</code></pre>
 </section>
 
 <footer>
-  Python Tools Plugin Documentation &middot; Version 2.3.2 &middot; com.appdevforall.python.plugin
+  Python Tools Plugin Documentation &middot; Version 2.4.0 &middot; com.appdevforall.python.plugin
 </footer>
 
 </body>
