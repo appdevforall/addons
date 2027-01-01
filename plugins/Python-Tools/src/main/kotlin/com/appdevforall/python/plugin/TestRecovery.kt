@@ -68,6 +68,9 @@ internal object TestRecovery {
         // A download that stopped partway: pip's own error once its resumes ran out, and urllib3's for a reset.
         "incomplete-download",
         "Connection broken:",
+        // apt's wording for a failed lookup.
+        "Could not resolve",
+        "Something wicked happened resolving",
     )
 
     /** In pip's "WARNING: Retrying (Retry(total=0, ...)) after connection broken by ..." line, logged before its last try. */
