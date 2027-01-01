@@ -11,19 +11,18 @@ class IdeContextBlockTest {
 
     @Test
     fun givenNothingOpenAndNoModules_whenRendering_thenOnlyTheSessionLinesRemain() {
-        // No facts drops the IDE CONTEXT block, heading and all; the clock is always stated.
+        // No facts drops the IDE CONTEXT block, heading and all.
         val block = SystemPromptRenderer.renderIdeContext(shippedConfig, IdeContext.EMPTY, SESSION)
 
-        assertEquals(2, block.lines().size)
+        assertEquals(1, block.lines().size)
         assertFalse(block.contains("IDE CONTEXT"))
     }
 
     @Test
-    fun givenAnySession_whenRendering_thenTheDeviceTimeIsStatedFirst() {
-        // Without it every model answers "what time is it" with "I have no access to the time".
-        val block = SystemPromptRenderer.renderIdeContext(shippedConfig, IdeContext.EMPTY, SESSION)
+    fun givenNothingToSay_whenRendering_thenTheBlockIsEmpty() {
+        val block = SystemPromptRenderer.renderIdeContext(shippedConfig, IdeContext.EMPTY, SESSION.copy(canFetchUrl = false))
 
-        assertEquals("Current date and time on the user's device: $TIME", block.lines().first())
+        assertEquals("", block)
     }
 
     @Test
@@ -66,7 +65,7 @@ class IdeContextBlockTest {
                     "guess a different folder or extension.",
             ),
             // Past the session lines and the blank line that separates them from the block.
-            block.lines().drop(3),
+            block.lines().drop(2),
         )
     }
 

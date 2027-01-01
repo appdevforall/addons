@@ -12,9 +12,10 @@ ide_context:
     If the user names a file that appears above, use that exact path and do not guess a different
     folder or extension.
 
-# The run's own facts, stated on every prompt whether or not anything is open: no model knows
+# The run's own facts, stated whether or not anything is open: no model knows
 # today's date, and one never told it can reach the web claims it cannot.
 session:
+  # Appended to each of the user's messages, not to the system prompt; see layout.yml's ide_context.
   current_time: "Current date and time on the user's device: {{CURRENT_TIME}}"
   # Stated only to a backend that offers web_search.
   web_search: >-

@@ -63,8 +63,8 @@ the dialog is the only gate.
 - **Gaps in the variables.** When the server could not read a database (or left it unread at its time limit), the template sees it in `database_errors` (a list of `{database, error}`), and the returned SQL has one `-- not read: <database>: <reason>` line per database near its top, after the `-- database:` line when there is one, so a result that lacks a database cannot pass for a complete one. When the call names a `database` and it was not read, the read fails with the server's reason, and so it does when no `database` is named but none could be read (`db` would not exist). `db` is set only when `database` is given or only one database was read; with no `database` given, the `-- database:` line then says `(the only database read)` when others were not read, and `(the app's only database)` otherwise. A template that reads `db` when two or more databases were read and no `database` is given fails with one line naming the databases and asking for `database` (a template that only loops over `databases` renders as usual). When a list in the variables stopped at the server's 20,000 rows, the template sees `truncated` as true and the SQL has a `-- truncated: ...` line after those.
 - **`schema_matches` and the Room class.** `schema_matches` compares the database's Room schema version and identity hash with the project's exported schemas of that version, whichever Room database class they belong to: the server does not report the class. A project with two Room databases at the same version can match the wrong schema file; the identity hash makes that unlikely, not impossible.
 - **Template functions.** `row_count`, `distinct_values`, `sample_rows`, `integrity`, `suggest_indexes` and `lint_foreign_keys` are tool calls to the same app, made on the call's session and handle, so a cancel reaches them. `sample_rows(db, table, n)` returns at most `n` rows (default 100, at most 1000), not all of them. `distinct_values(db, table, column, limit)` (default 100, at most 999) asks for one value more than `limit` and fails when the column has more distinct values than that ("more than <limit> distinct values; raise the limit up to 999 or narrow the query"), so a list it builds from them is never silently cut. `column` may be a column from the variables or its name. A `limit` must be a whole number: a fraction or a non-number fails, and an absent one is the default. Both functions fail on a value the server cut (text over 4,096 bytes, a BLOB over 1,024), and `sample_rows` reads every column, so a long value in any of them fails it. Values come back as the server's JSON: an integer beyond 2^53 is a string, and a BLOB is a map of `hex`, `bytes` and `truncated`. A function's call that fails, as opposed to one the server answers with an error, fails the read as `get_template_variables` would, so it is retried on the app's new address and reported the same way.
-- **Start state and budget.** It starts switched on, after the entry's other start-on tools (up to five in all, six with database writes on), so in compact mode AI-Core drops it, and `get_events` too when database writes are on.
-- **Requirements.** It needs the first Code on the Go release with `SqlTemplateService` (CodeOnTheGo #2329, not merged yet). On an older one, down to 26.51 (the plugin's minimum), the tool is still listed, and each call answers "This version of Code on the Go cannot render SQL templates. Update it to use read_sql_template."
+- **Start state and budget.** It starts switched on, after the entry's other start-on tools (up to five in all, six with database writes on), so in compact mode the entry has more tools than AI-Core describes (4), and AI-Core picks the 4 that best match each message. An AI-Core older than 5.0.0 always drops it instead, and `get_events` too when database writes are on.
+- **Requirements.** It needs `SqlTemplateService`, which Code on the Go has after 26.51 (CodeOnTheGo #2329), so every release this plugin supports (27.01 and later) should have it. The minimum is not enforced at install: on an older release the tool is still listed, and each call answers "This version of Code on the Go cannot render SQL templates. Update it to use read_sql_template."
 - **Limits.**
   - The render's time limit (110 s) interrupts the render thread, but a function's HTTP read is not interruptible: it ends when the server answers, within its 50 s.
   - Without a `template` argument it lists the project's `*.sql.peb` files.
@@ -73,7 +73,7 @@ For an app built in Code on the Go with `cogo.sqliteDebugger=true`, the plugin
 adds a server entry on its own, named "SQLite debugger (<application ID>)", with
 no URL or token to type. Code on the Go stores the port and token the running
 debug app reports; the plugin reads them through the `DebuggerEndpointService`
-(permission `debugger.endpoints`; this version needs Code on the Go 26.51 or later) and
+(permission `debugger.endpoints`; this version needs Code on the Go 27.01 or later) and
 points the entry at `http://127.0.0.1:<port>/mcp`. A relaunched app gets a new
 port and token, and the plugin reads them again after a refused connection. An
 app that has not reported yet has no entry, and no error is shown. An app that
@@ -122,8 +122,8 @@ Servers you add yourself keep the name prefix taken from their label.
   `get_template_variables`, `lint_foreign_keys`, `dump` and `export`) starts off, and so
   does any tool without that hint. The hint is trusted for this entry only, never
   for a server you add yourself. Five, not all 13 read-only tools of the server, because AI-Core describes
-  at most 12 contributed tools per message (4 for a small on-device model), in
-  order, and drops the rest; every app has its own entry. Switching the others
+  at most 12 contributed tools per message, in order, and drops the rest (for a small
+  on-device model it describes up to 4, chosen for each message when there are more); every app has its own entry. Switching the others
   on will come with showing this entry in the settings screen (phase 2).
 - Writes (ADFA-7300). The entry's `execute` tool, which runs one statement that
   changes the app's database, is offered only while **Let the Agent change app
@@ -148,8 +148,9 @@ Servers you add yourself keep the name prefix taken from their label.
   With the switch on, each app offers six tools, in the order the server lists
   them and then `read_sql_template` (today `list_databases`, `get_schema`, `query`,
   `execute`, `get_events`, `read_sql_template`), so two apps take all 12 of
-  AI-Core's slots, and in compact mode (4) AI-Core drops the first app's
-  `get_events` and `read_sql_template` and every later tool.
+  AI-Core's slots. In compact mode AI-Core picks 4 of them for each message; an
+  AI-Core older than 5.0.0 instead offers the first app's first four and drops
+  the rest.
 - Approval. This plugin declares each of that entry's tools read-only when the
   server sends `readOnlyHint: true` for it (`McpToolSource.Spec.isReadOnly`).
   AI-Core 3.6.0 or later then offers "Always Allow" in the approval dialog for
@@ -246,9 +247,9 @@ Three rare session races, accepted for now:
 - The plugin declares the `debugger.endpoints` permission, to offer the SQLite debugger of the
   open project's app without typing a port or token. Code on the Go 26.48 and older reject a
   manifest that names a permission they do not know (`PluginSecurityManager.validatePlugin`); 26.49
-  was the first release with the permission and `DebuggerEndpointService`. This version needs
-  **26.51 or later** (`plugin.min_ide_version`), the first release with the renamed plugin API
-  (`org.appdevforall.codeonthego`, ADFA-174); users on older releases cannot install it.
+  was the first release with the permission and `DebuggerEndpointService`, and 26.51 the first
+  with the renamed plugin API (`org.appdevforall.codeonthego`, ADFA-174), without which the plugin
+  does not load. This version supports **27.01 and later** (`plugin.min_ide_version`).
 - A server's token and headers go only to the URL it is saved with. A save
   writes the URL, token and headers in one step that a request's credential
   read waits for, so no request pairs the new URL with the old token, or the

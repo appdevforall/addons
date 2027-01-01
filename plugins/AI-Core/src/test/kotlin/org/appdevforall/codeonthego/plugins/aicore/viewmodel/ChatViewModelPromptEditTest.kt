@@ -107,7 +107,7 @@ class ChatViewModelPromptEditTest {
         assertEquals(listOf("u1", "a1"), viewModel.messages.value.map { it.id })
         assertEquals(listOf("u1", "a1"), viewModel.sessions.value.single { it.id == "s1" }.messages.map { it.id })
         assertEquals(listOf(Role.USER, Role.ASSISTANT), viewModel.history.value.map { it.role })
-        assertEquals(listOf("first prompt", "first reply"), viewModel.history.value.map { it.content })
+        assertEquals(listOf("first prompt", "first reply"), viewModel.history.value.map { withoutTime(it.content) })
     }
 
     @Test
@@ -173,7 +173,7 @@ class ChatViewModelPromptEditTest {
 
         assertEquals(ChatViewModel.EditResult.STARTED, result)
         awaitCondition {
-            viewModel.history.value.firstOrNull()?.content == "build the app" &&
+            viewModel.history.value.firstOrNull()?.let { withoutTime(it.content) } == "build the app" &&
                 viewModel.runFinished()
         }
         assertEquals(listOf(Role.USER, Role.ASSISTANT), viewModel.history.value.map { it.role })
@@ -201,7 +201,7 @@ class ChatViewModelPromptEditTest {
             listOf("build the release app"),
             viewModel.messages.value.filter { it.sender == Sender.USER }.map { it.text },
         )
-        assertEquals("build the release app", viewModel.history.value.first().content)
+        assertEquals("build the release app", withoutTime(viewModel.history.value.first().content))
         val edited = viewModel.messages.value.first { it.sender == Sender.USER }.id
         assertEquals(ChatBranches.Position(1, 2), viewModel.promptVersions.value[edited])
     }
@@ -225,7 +225,7 @@ class ChatViewModelPromptEditTest {
             listOf("build the app", "now run the tests"),
             viewModel.messages.value.filter { it.sender == Sender.USER }.map { it.text },
         )
-        assertTrue(viewModel.history.value.none { it.content == "build the release app" })
+        assertTrue(viewModel.history.value.none { withoutTime(it.content) == "build the release app" })
         assertEquals(ChatBranches.Position(0, 2), viewModel.promptVersions.value[first])
         assertFalse(viewModel.switchPromptVersion(first, -1))
     }

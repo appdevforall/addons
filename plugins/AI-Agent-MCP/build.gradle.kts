@@ -15,8 +15,8 @@ android {
         applicationId = "org.appdevforall.codeonthego.plugins.aiagentmcp"
         minSdk = 33
         targetSdk = 36
-        versionCode = 6
-        versionName = "2.3.0"
+        versionCode = 7
+        versionName = "3.0.0"
     }
 
     buildFeatures {

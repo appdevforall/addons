@@ -2,6 +2,7 @@ package org.appdevforall.codeonthego.plugins.aicore.tool
 
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ContributedToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.PromptToolBudget
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolPicker
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 
 /**
@@ -18,20 +19,74 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
  * @property executor runs a batch of calls against [router].
  * @property grammar the local backend's GBNF for exactly the tools [promptTools] describes.
  * @property promptTools the tool list as the prompt will see it, [PromptToolBudget] already applied.
+ * @param terminalTool the tool the model answers with, which every grammar allows.
  * @param compactVariant this same handler set with only [PromptToolBudget.COMPACT_BUILT_INS] among the
  *   built-ins, built on first use; null on the compact snapshot itself.
  */
 class AgentTools private constructor(
     val router: ToolRouter,
     val executor: Executor,
-    val grammar: String,
     val promptTools: PromptToolBudget.Budgeted,
+    private val terminalTool: String,
     private val compactVariant: Lazy<AgentTools>?,
 ) {
 
     /** The handlers contributed by plugins, as opposed to this plugin's own. */
     val contributedHandlers: List<ContributedToolHandler> =
         router.getAllHandlers().filterIsInstance<ContributedToolHandler>()
+
+    /** Whether this is the set a small on-device model is offered. */
+    val isCompact: Boolean = compactVariant == null
+
+    /**
+     * Whether [promptTools] leaves out every contributed tool because there are more than a compact
+     * prompt describes, so each message brings the ones [pickFor] chooses.
+     */
+    val picksPerRequest: Boolean =
+        isCompact && contributedHandlers.size > PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
+
+    val grammar: String = grammarAllowing(emptySet())
+
+    /** Allows only an answer to the user, for a run that keeps repeating a call that worked. */
+    val answerGrammar: String = ToolCallGrammar.build(listOf(terminalTool))
+
+    /**
+     * The contributed tools to describe beside one message; empty unless [picksPerRequest].
+     *
+     * Beside the message, not in the system prompt: the local backend reuses its work on the unchanged
+     * start of the prompt, so a tool list that changed there would make it read nearly everything again.
+     *
+     * A short follow-up ("and the other one?") matches no tool, so it gets those of the message it follows.
+     *
+     * @param request the user's own words.
+     * @param earlier the user's earlier messages in the chat, oldest first.
+     * @return the tools, best first.
+     */
+    fun pickFor(request: String, earlier: List<String> = emptyList()): List<ContributedToolHandler> {
+        if (!picksPerRequest) return emptyList()
+        val about = (listOf(request) + earlier.asReversed())
+            .firstOrNull { ToolPicker.matches(it, contributedHandlers) } ?: request
+        return ToolPicker.pick(about, contributedHandlers, PromptToolBudget.COMPACT_PICKED_TOOLS)
+    }
+
+    /** Whether every one of [calls] is to a contributed tool; false for none. */
+    fun areContributed(calls: List<ToolCall>): Boolean =
+        calls.isNotEmpty() && calls.all { router.getHandler(it.name) is ContributedToolHandler }
+
+    /**
+     * [grammar], widened to contributed tools the chat's messages describe.
+     *
+     * @param described their names; see [pickFor].
+     * @return the grammar for the run.
+     */
+    fun grammarAllowing(described: Set<String>): String {
+        val added = contributedHandlers.filter { it.toolName in described }
+        val schemas = promptTools.definitions.map { it.parametersSchema.orEmpty() } + added.map { it.parametersSchema }
+        return ToolCallGrammar.build(
+            toolNames = promptTools.definitions.map { it.name } + added.map { it.toolName } + terminalTool,
+            argumentNames = schemas.flatMap { (it["properties"] as? Map<*, *>)?.keys.orEmpty() }.filterIsInstance<String>(),
+        )
+    }
 
     /**
      * The snapshot one run should use, for the backend it is about to talk to.
@@ -87,6 +142,9 @@ class AgentTools private constructor(
         /**
          * Builds one snapshot from a fixed handler list.
          *
+         * A compact snapshot with more contributed tools than it may describe describes none; see
+         * [picksPerRequest].
+         *
          * @param handlers every handler, built-in and contributed, as already collected.
          * @param builtIns the built-in names to offer, or null for all; see [PromptToolBudget.apply].
          * @return the snapshot; a full one carries its compact variant, built from the same [handlers].
@@ -98,22 +156,22 @@ class AgentTools private constructor(
             terminalTool: String,
             builtIns: Set<String>?,
         ): AgentTools {
+            val contributed = handlers.count { it is ContributedToolHandler }
             // The grammar is built from the budgeted list, not from every handler: a name the
             // token mask permits but the prompt never mentioned is a name the model cannot use,
             // and one the prompt mentions but the mask forbids is a tool it cannot call.
             val promptTools = PromptToolBudget.apply(
                 handlers,
                 builtIns,
-                maxContributed = if (builtIns == null) {
-                    PromptToolBudget.MAX_CONTRIBUTED_TOOLS
-                } else {
-                    PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
+                maxContributed = when {
+                    builtIns == null -> PromptToolBudget.MAX_CONTRIBUTED_TOOLS
+                    contributed > PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS -> 0
+                    else -> PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS
                 },
             )
             val admitted = promptTools.definitions.mapTo(mutableSetOf()) { it.name }
             // Routing stays unbudgeted; only what a failure offers back is narrowed to that set.
             val router = ToolRouter(handlers, suggestableNames = admitted)
-            val grammar = ToolCallGrammar.build(admitted.toList() + terminalTool)
             val compactVariant = if (builtIns == null) {
                 lazy {
                     assemble(
@@ -127,8 +185,8 @@ class AgentTools private constructor(
             return AgentTools(
                 router = router,
                 executor = Executor(router, approvalManager, toolExecutionTracker),
-                grammar = grammar,
                 promptTools = promptTools,
+                terminalTool = terminalTool,
                 compactVariant = compactVariant,
             )
         }

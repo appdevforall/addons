@@ -71,7 +71,7 @@
       backend provider's own search: Google Search grounding for Gemini, the
       Responses API for OpenAI) and
       <code>fetch_url</code> (reads a page or file, after approval). Every
-      prompt also carries the device's date and time.</li>
+      message also carries the device's date and time.</li>
     <li><b>Registers a shared inference service</b> so every AI plugin talks to
       one router instead of bundling its own engine.</li>
     <li><b>Dynamic backend registry</b> — backends are added and removed at
@@ -88,6 +88,9 @@
       reserved first, so a contributed tool can never take over a name like
       <code>edit_file</code>; one that arrives with a name already in use is
       offered under a provider-prefixed name instead of being dropped.</li>
+    <li><b>Tools picked for small models</b> — an on-device model has too little room
+      for a long tool list, so with more than 5 contributed tools connected, each
+      message brings the 4 that best match its words.</li>
     <li><b>Approval with provenance</b> — the approval dialog names the plugin a
       tool came from, and a contributed tool asks on every call, because it runs
       outside the path containment that covers the agent's own tools. The one
@@ -137,7 +140,11 @@
       tool list reaches the system prompt (12 tools, 200 characters of description
       each, flattened to one line). One remote server can advertise ninety tools
       and exhaust a phone-sized context window on its own; anything dropped is
-      logged rather than dropped silently.</td></tr>
+      logged rather than dropped silently. A small on-device model gets up to 5.</td></tr>
+    <tr><td><code>ToolPicker</code></td><td>With more than 5 contributed tools, picks
+      the 4 a small on-device model is shown for each message, by comparing the user's
+      words with the tools' names and descriptions. It reads the tool lists already
+      loaded, without using the network.</td></tr>
   </table>
   <p>AI Core declares <b>filesystem.read</b>, <b>filesystem.write</b>,
   <b>system.commands</b> and <b>project.structure</b> — the agent reads and edits

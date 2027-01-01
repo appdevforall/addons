@@ -16,7 +16,7 @@ via `ProjectSearchExtension`.
 whether it supports Vector Search (and how to fix it if not), and picks its
 embedding model through the backend's `EmbeddingModelSelectable`. It also names
 where indexing sends the code, reports the open project's index, and clears the
-index after confirmation. It needs CoGo **26.41+**.
+index after confirmation. It needs CoGo **27.01+**.
 
 ## Architecture
 

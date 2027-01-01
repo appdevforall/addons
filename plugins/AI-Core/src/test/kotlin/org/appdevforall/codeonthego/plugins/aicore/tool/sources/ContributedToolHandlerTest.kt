@@ -107,6 +107,59 @@ class ContributedToolHandlerTest {
     }
 
     @Test
+    fun givenAChoiceOfTypes_whenValidated_thenOnlyOneThatCannotBeAStringIsConverted() {
+        // How Python MCP servers declare an optional argument.
+        fun type(type: String) = mapOf("type" to type)
+        val tool = contributedTool(PROVIDER, "list_issues").copy(
+            parametersSchema = mapOf(
+                "properties" to mapOf(
+                    "limit" to mapOf("anyOf" to listOf(type("integer"), type("null"))),
+                    "open" to mapOf("oneOf" to listOf(type("boolean"), type("null"))),
+                    "id" to mapOf("anyOf" to listOf(type("integer"), type("string"))),
+                    "ref" to mapOf("anyOf" to listOf(type("integer"), mapOf("\$ref" to "#/x"))),
+                ),
+            ),
+        )
+        val args = mapOf("limit" to "10", "open" to "true", "id" to "7", "ref" to "8")
+
+        val validation = runBlocking { handlerFor(FakeToolSource(PROVIDER), tool).validate(args) }
+
+        assertEquals(
+            mapOf("limit" to 10L, "open" to true, "id" to "7", "ref" to "8"),
+            (validation as Validation.Accepted).args,
+        )
+    }
+
+    @Test
+    fun givenStringsWhereTheSchemaWantsOtherTypes_whenValidated_thenTheyAreConverted() {
+        // The on-device grammar can only write strings, and a strict server refuses "5" for an integer.
+        fun type(type: Any) = mapOf("type" to type)
+        val tool = contributedTool(PROVIDER, "list_issues").copy(
+            parametersSchema = mapOf(
+                "properties" to mapOf(
+                    "page" to type("integer"), "ratio" to type("number"), "open" to type("boolean"),
+                    "limit" to type(listOf("integer", "null")), "id" to type(listOf("integer", "string")),
+                    "title" to type("string"), "bad" to type("integer"),
+                ),
+            ),
+        )
+        val args = mapOf(
+            "page" to "5", "ratio" to "0.5", "open" to "true", "limit" to "10",
+            "id" to "7", "title" to "42", "bad" to "five", "undeclared" to "1",
+        )
+
+        val validation = runBlocking { handlerFor(FakeToolSource(PROVIDER), tool).validate(args) }
+
+        assertEquals(
+            mapOf(
+                "page" to 5L, "ratio" to 0.5, "open" to true, "limit" to 10L,
+                "id" to "7", "title" to "42", "bad" to "five", "undeclared" to "1",
+            ),
+            (validation as Validation.Accepted).args,
+        )
+    }
+
+    @Test
     fun givenAnInFlightCall_whenTheRunIsCancelled_thenTheProviderIsToldToCancel() {
         val source = FakeToolSource(PROVIDER)
         val handler = handlerFor(source, contributedTool(PROVIDER, "create_issue"))

@@ -117,29 +117,66 @@ class CompactToolSetTest {
         }
     }
 
-    @Test
-    fun givenSeveralContributedTools_whenTheCompactSetIsChosen_thenOnlyTheFirstFewAreOffered() {
-        // Twelve contributed descriptions can outweigh the whole compact built-in list.
+    private fun compactWith(count: Int, schema: Map<String, Any> = emptyMap()): AgentTools {
         val provider = "com.example.manytools"
-        val store = ToolSourceStore().apply {
-            register(FakeToolSource(provider, tools = (1..6).map { contributedTool(provider, "extra_$it") }))
-        }
-        val withSources =
-            AgentTools.build(builtIns, store, ToolApprovalManager({ shippedConfig }), terminalTool = "respond")
-        val compactWithSources = withSources.forBackend(callsToolsNatively = false, hasOwnPrompt = true, contextWindowTokens = 16_384)
+        val offered = (1..count).map { contributedTool(provider, "extra_$it").copy(parametersSchema = schema) }
+        val store = ToolSourceStore().apply { register(FakeToolSource(provider, "Many", offered)) }
+        return AgentTools.build(builtIns, store, ToolApprovalManager({ shippedConfig }), terminalTool = "respond")
+            .forBackend(callsToolsNatively = false, hasOwnPrompt = true, contextWindowTokens = 16_384)
+    }
 
-        fun contributedOffered(tools: AgentTools): Int {
-            val contributed = tools.contributedHandlers.map { it.toolName }.toSet()
-            return namesIn(tools).count { it in contributed }
-        }
+    private fun contributedOffered(tools: AgentTools): Int =
+        namesIn(tools).count { name -> tools.contributedHandlers.any { it.toolName == name } }
 
-        assertEquals(6, contributedOffered(withSources))
-        assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, contributedOffered(compactWithSources))
-        assertEquals(
-            "what the cap left out must be nameable",
-            6 - PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS,
-            compactWithSources.promptTools.droppedTools.size,
-        )
+    @Test
+    fun givenAsManyContributedToolsAsFit_whenTheCompactSetIsChosen_thenTheyAreDescribedDirectly() {
+        val tools = compactWith(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
+
+        assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, contributedOffered(tools))
+        assertFalse(tools.picksPerRequest)
+        assertTrue("nothing is described twice", tools.pickFor("use extra_1").isEmpty())
+    }
+
+    @Test
+    fun givenOneDebuggedDatabasesFiveTools_whenTheCompactSetIsChosen_thenNoneIsLeftOut() {
+        assertEquals(5, contributedOffered(compactWith(5)))
+        assertTrue(compactWith(6).picksPerRequest)
+    }
+
+    @Test
+    fun givenMoreContributedToolsThanFit_whenTheCompactSetIsChosen_thenEachMessageBringsItsOwn() {
+        val tools = compactWith(90)
+
+        assertEquals("the system prompt stays the same for every message", 0, contributedOffered(tools))
+        assertFalse("not described yet, so not callable yet", grammarAllows(tools, "extra_7"))
+        val picked = tools.pickFor("use extra 7").map { it.toolName }
+        assertEquals(PromptToolBudget.COMPACT_PICKED_TOOLS, picked.size)
+        assertEquals("extra_7", picked.first())
+    }
+
+    @Test
+    fun givenPickedTools_whenTheGrammarIsWidened_thenItAllowsThemAndTheirArguments() {
+        val tools = compactWith(20, mapOf("properties" to mapOf("repoName" to mapOf("type" to "string"))))
+
+        val grammar = tools.grammarAllowing(setOf("extra_7"))
+
+        assertTrue(grammar.contains("\\\"extra_7\\\""))
+        assertFalse(grammar.contains("extra_8"))
+        assertTrue(grammar.contains("[a-z_]+ | \"repoName\""))
+        assertTrue("the built-ins stay callable", grammar.contains("\\\"read_file\\\""))
+        assertTrue(grammar.contains("\\\"respond\\\""))
+    }
+
+    @Test
+    fun givenAnySet_whenOnlyAnAnswerIsAllowed_thenTheGrammarHoldsNoOtherTool() {
+        assertTrue(compact.answerGrammar.contains("tool ::= \"\\\"respond\\\"\"\n"))
+    }
+
+    @Test
+    fun givenAFullToolSet_whenItIsBuilt_thenNothingIsPickedPerMessage() {
+        assertFalse(full.isCompact)
+        assertTrue(compact.isCompact)
+        assertTrue(full.pickFor("read a file").isEmpty())
     }
 
     private companion object {

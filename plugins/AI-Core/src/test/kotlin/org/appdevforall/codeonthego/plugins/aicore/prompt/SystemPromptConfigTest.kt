@@ -101,8 +101,7 @@ class SystemPromptConfigTest {
 
         val prompt = create(config, ownPrompt)
 
-        assertTrue(prompt.startsWith("I am Gemini.\n\n"))
-        assertFalse(prompt.contains("NEW RULE."))
+        assertEquals("I am Gemini.", prompt)
     }
 
     @Test
@@ -111,8 +110,7 @@ class SystemPromptConfigTest {
 
         val prompt = create(shippedConfig, ownPrompt, context)
 
-        assertTrue(prompt.startsWith("I am Gemini.\n\nCurrent date and time"))
-        assertTrue(prompt.contains("\n\nIDE CONTEXT"))
+        assertTrue(prompt.startsWith("I am Gemini.\n\nIDE CONTEXT"))
     }
 
     @Test
@@ -121,8 +119,7 @@ class SystemPromptConfigTest {
 
         val prompt = create(shippedConfig, noPrompt, context)
 
-        assertTrue(prompt.contains("</tool_call>\n\nCurrent date and time"))
-        assertTrue(prompt.contains("\n\nIDE CONTEXT"))
+        assertTrue(prompt.contains("</tool_call>\n\nIDE CONTEXT"))
         assertTrue(prompt.endsWith("do not guess a different folder or extension."))
     }
 

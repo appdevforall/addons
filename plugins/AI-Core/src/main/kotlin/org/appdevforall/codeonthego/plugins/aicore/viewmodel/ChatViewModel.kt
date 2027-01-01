@@ -46,6 +46,8 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.ToolExecutionTracker
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolHandler
 import org.appdevforall.codeonthego.plugins.aicore.tool.ToolOutputBudget
 import org.appdevforall.codeonthego.plugins.aicore.tool.pathsIn
+import org.appdevforall.codeonthego.plugins.aicore.tool.withExtraParam
+import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolPicker
 import org.appdevforall.codeonthego.plugins.aicore.tool.sources.ToolSourceStore
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.BuiltInToolHandlers
 import org.appdevforall.codeonthego.plugins.aicore.tool.handlers.PathGuard
@@ -1180,10 +1182,15 @@ class ChatViewModel(
                 )
                 // Said per run, since the compact set is chosen per run: a tool left out is not a tool the
                 // user can see is missing, and the rebuild-time log above only covers the full snapshot.
-                if (tools !== agentTools && tools.promptTools.droppedTools.isNotEmpty()) {
+                val earlierRequests = _messages.value
+                    .filter { it.sender == Sender.USER && it.id != userChatMessage.id }
+                    .map { it.text }
+                val pickedTools = tools.pickFor(userMessage, earlierRequests)
+                if (tools.picksPerRequest) {
                     AgentTrace.stage(
                         "TOOLS",
-                        "compact set left out contributed tool(s): ${tools.promptTools.droppedTools.joinToString(", ")}",
+                        "picked ${pickedTools.joinToString(", ") { it.toolName }} " +
+                            "of ${tools.contributedHandlers.size} contributed tools",
                     )
                 }
 
@@ -1207,7 +1214,7 @@ class ChatViewModel(
                     extraParams = mapOf(EXTRA_PARAM_GRAMMAR to tools.grammar)
                 }
 
-                val messageWithContext = buildString {
+                val messageWithFiles = buildString {
                     append(userMessage)
                     append(
                         contextFilesPrompt.render(
@@ -1216,10 +1223,19 @@ class ChatViewModel(
                             compaction.maxAttachmentChars(currentBackendId),
                         )
                     )
+                    append(systemPromptFactory.messageTime())
                 }
+                // Room is made for every picked tool, since a history cut to fit loses the ones it described.
                 val history = fitHistory(
-                    llmService, config, toolDefinitions, messageWithContext, userChatMessage.id, epoch, forceCompaction,
+                    llmService, config, toolDefinitions,
+                    messageWithFiles + toolResultsPrompt.requestTools(ToolPicker.lines(pickedTools)),
+                    userChatMessage.id, epoch, forceCompaction,
                 ).toMutableList()
+                // Only what the chat does not describe already, or each message would crowd out more of it.
+                val alreadyDescribed = describedIn(history, tools)
+                val messageWithContext = messageWithFiles + toolResultsPrompt.requestTools(
+                    ToolPicker.lines(pickedTools.filterNot { it.toolName in alreadyDescribed })
+                )
                 history.add(
                     LlmInferenceService.ChatMessage(
                         LlmInferenceService.ChatMessage.Role.USER,
@@ -1233,6 +1249,14 @@ class ChatViewModel(
                 }
                 requiredTool?.let { AgentTrace.stage("VERIFY", "required=$it on the first turn") }
                 var firstTurn = true
+                // The system prompt describes no picked tool, so the grammar is widened to the ones this
+                // message and the earlier ones still in the chat describe.
+                val runConfig = if (!tools.picksPerRequest) config else {
+                    config.withExtraParam(EXTRA_PARAM_GRAMMAR, tools.grammarAllowing(describedIn(history, tools)))
+                }
+                // Set while the next turn may only answer; see onAskedToAnswer below.
+                var answerOnly = false
+                var lastBatch = emptyList<ToolCall>()
                 // The step the loop announced last, for the status line.
                 var runStep: RunStep? = null
                 // Whether the run's turns are dropped; only a Stop, so a failure keeps the tool calls that ran.
@@ -1253,12 +1277,19 @@ class ChatViewModel(
                             withContext(Dispatchers.Main) {
                                 setState(AgentState.Processing(str(R.string.msg_generating), runStep))
                             }
-                            val turnConfig = requiredTool?.takeIf { firstTurn }
-                                ?.let { VerificationPolicy.requiring(config, it) } ?: config
+                            val turnConfig = when {
+                                answerOnly -> runConfig.withExtraParam(EXTRA_PARAM_GRAMMAR, tools.answerGrammar)
+                                requiredTool != null && firstTurn -> VerificationPolicy.requiring(runConfig, requiredTool)
+                                else -> runConfig
+                            }
                             firstTurn = false
+                            answerOnly = false
                             runModelTurn(llmService, turns, turnConfig, toolDefinitions, epoch)
                         },
-                        executeTools = { calls -> executeToolCalls(tools, calls, runStep) },
+                        executeTools = { calls ->
+                            lastBatch = calls
+                            executeToolCalls(tools, calls, runStep)
+                        },
                         // Read through the handler, so a path spelled `path` or left to a default
                         // still names the file a re-read of it should count as new again.
                         pathsOf = { call ->
@@ -1282,11 +1313,19 @@ class ChatViewModel(
                         },
                         canonicalName = { name -> tools.router.getHandler(name)?.toolName ?: name },
                         requiredTool = requiredTool,
+                        asksTwiceToAnswer = tools.isCompact,
                         // Only a prose turn that showed an answer has one a recap could repeat.
                         events = AgentRunReporter(
                             notices = runNotices,
                             onAskedToFinish = { askedToFinishAfterProse = proseTurnShowedAnswer },
                             onStepStarted = { runStep = it },
+                            // Asked in words alone, a small model holding its result made the same call a
+                            // third time and the user got no answer (ADFA-7874). A larger one may go on, and
+                            // so may one that repeated a built-in, until the last time it is asked: reading
+                            // twice often comes before an edit, but a third time ends the run unanswered.
+                            onAskedToAnswer = { lastAsk ->
+                                answerOnly = tools.isCompact && (lastAsk || tools.areContributed(lastBatch))
+                            },
                         ),
                     )
                     rollBack = false
@@ -1345,6 +1384,12 @@ class ChatViewModel(
                 }
             }
         }
+    }
+
+    /** The contributed tools that the user turns of [history] describe; see [ToolPicker.describedIn]. */
+    private fun describedIn(history: List<LlmInferenceService.ChatMessage>, tools: AgentTools): Set<String> {
+        val userTurns = history.filter { it.role == LlmInferenceService.ChatMessage.Role.USER }
+        return ToolPicker.describedIn(userTurns.map { it.content }, tools.contributedHandlers)
     }
 
     /**

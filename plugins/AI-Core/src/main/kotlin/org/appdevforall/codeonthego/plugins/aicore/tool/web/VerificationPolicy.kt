@@ -1,5 +1,6 @@
 package org.appdevforall.codeonthego.plugins.aicore.tool.web
 
+import org.appdevforall.codeonthego.plugins.aicore.tool.withExtraParam
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.LlmConfig
 import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ToolCallingBackend.EXTRA_PARAM_REQUIRED_TOOL
 
@@ -27,14 +28,8 @@ object VerificationPolicy {
      * @param tool the tool the model must call.
      * @return a new config, identical but for [EXTRA_PARAM_REQUIRED_TOOL].
      */
-    fun requiring(config: LlmConfig, tool: String): LlmConfig = LlmConfig(config.backendId).apply {
-        modelName = config.modelName
-        temperature = config.temperature
-        maxTokens = config.maxTokens
-        stopSequences = config.stopSequences
-        systemPrompt = config.systemPrompt
-        extraParams = config.extraParams.orEmpty() + (EXTRA_PARAM_REQUIRED_TOOL to tool)
-    }
+    fun requiring(config: LlmConfig, tool: String): LlmConfig =
+        config.withExtraParam(EXTRA_PARAM_REQUIRED_TOOL, tool)
 
     /** A fenced block, or at least [MIN_CODE_LINES] lines that read as source or build script. */
     internal fun containsCode(message: String): Boolean {

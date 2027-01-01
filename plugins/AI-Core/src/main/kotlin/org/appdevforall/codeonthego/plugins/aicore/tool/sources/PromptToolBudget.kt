@@ -59,12 +59,19 @@ object PromptToolBudget {
     )
 
     /**
-     * Contributed tools admitted when the built-ins are [COMPACT_BUILT_INS], in place of
+     * Contributed tools described when the built-ins are [COMPACT_BUILT_INS], in place of
      * [MAX_CONTRIBUTED_TOOLS]. Twelve contributed descriptions at [MAX_DESCRIPTION_CHARS] each can run
      * to more text than the whole compact built-in list, so without this a user with several tool
-     * sources would read the saving back as prompt.
+     * sources would read the saving back as prompt. With more than this many, each message
+     * describes [COMPACT_PICKED_TOOLS] that [ToolPicker] chooses for it, and the system prompt none.
+     *
+     * Five, since that is what one debugged database brings: leaving any out cost the model `query`
+     * for "How many notes are saved?" (ADFA-7874).
      */
-    const val COMPACT_MAX_CONTRIBUTED_TOOLS = 4
+    const val COMPACT_MAX_CONTRIBUTED_TOOLS = 5
+
+    /** Tools [ToolPicker] chooses for a message when there are more than [COMPACT_MAX_CONTRIBUTED_TOOLS]. */
+    const val COMPACT_PICKED_TOOLS = 4
 
     /** The largest context window, in tokens, that still gets [COMPACT_BUILT_INS]. */
     const val COMPACT_UP_TO_TOKENS = 32_768
@@ -116,7 +123,8 @@ object PromptToolBudget {
      * @param handlers the registered handlers, built-in and contributed.
      * @param builtIns the built-in tool names to keep, or null for every one.
      * @param maxContributed how many contributed tools to admit; [MAX_CONTRIBUTED_TOOLS] unless the
-     *   caller is offering [COMPACT_BUILT_INS], when it is [COMPACT_MAX_CONTRIBUTED_TOOLS].
+     *   caller is offering [COMPACT_BUILT_INS], when it is [COMPACT_MAX_CONTRIBUTED_TOOLS], or 0
+     *   when there are more and [ToolPicker] chooses among them for each message.
      * @return the definitions to send plus what the budget cost.
      */
     fun apply(
@@ -146,21 +154,38 @@ object PromptToolBudget {
             }
             admitted++
 
-            val flattened = ContributedText.flatten(handler.description)
-            val description = if (flattened.length > MAX_DESCRIPTION_CHARS) {
-                truncated++
-                flattened.take(MAX_DESCRIPTION_CHARS).trimEnd() + "…"
-            } else {
-                flattened
-            }
+            val described = describe(handler)
+            if (described.truncated) truncated++
             definitions += LlmInferenceService.ToolDefinition(
                 handler.toolName,
-                description + argumentHint(handler.parametersSchema),
+                described.text,
                 handler.parametersSchema,
             )
         }
 
         return Budgeted(definitions, dropped, truncated)
+    }
+
+    /**
+     * A contributed tool as the model reads it.
+     * @property text its description on one line, capped, and the argument names it takes.
+     * @property truncated whether the cap shortened the description.
+     */
+    data class Described(val text: String, val truncated: Boolean)
+
+    /**
+     * Words one contributed tool for the model, the same whether the prompt lists it or
+     * a message does; see [ToolPicker.lines].
+     *
+     * @param handler the tool.
+     * @return its text.
+     */
+    fun describe(handler: ContributedToolHandler): Described {
+        val flattened = ContributedText.flatten(handler.description)
+        val truncated = flattened.length > MAX_DESCRIPTION_CHARS
+        val description =
+            if (truncated) flattened.take(MAX_DESCRIPTION_CHARS).trimEnd() + "…" else flattened
+        return Described(description + argumentHint(handler.parametersSchema), truncated)
     }
 
     /**

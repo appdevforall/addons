@@ -107,6 +107,32 @@ Four rules the store applies, each of which was a bug before it was a rule:
   advertise ninety tools; the cap lives here because every backend renders the
   tool list itself, including backends written elsewhere. Drops are logged once
   per rebuild.
+- **A small on-device model gets the tools each message needs.** Its compact prompt
+  describes up to 5 contributed tools, as many as one debugged database brings. With more than that the system prompt
+  describes none, and `ToolPicker` appends the 4 that best match the user's words to
+  their message (`agent_loop.request_tools`). Tools that match nothing fill the
+  places left over in their contributed order. A message that matches none gets the
+  tools of the latest earlier message that matched one, or the first 4 when none did.
+  Tools an earlier message still in the chat describes are not described again. Matching compares words, so a vague request, or one in another
+  language than the tools' descriptions, can miss. It reads the lists already cached
+  at startup, never the network. The tools go beside the message, not into the system
+  prompt, because the local backend reuses its work on an unchanged start of the
+  prompt. The grammar (`AgentTools.grammarAllowing`) allows the tools described by
+  this message and by earlier ones still in the chat. The model is not asked to search
+  for tools itself: a 1.5B model did so for 4 of 10 requests (ADFA-7874).
+- **A small model that repeats a contributed call has to answer.** When it re-issues the
+  call that just succeeded, it is asked to answer. In the compact set, when every
+  repeated call is to a contributed tool, that turn's grammar allows only `respond`
+  (`AgentTools.answerGrammar`). Asked in words alone, a 1.5B model made the same call
+  again and the user got no answer. A request that needed another tool after such a
+  repeat ends there. After a repeated built-in call the model is first only asked, because
+  reading twice often comes before an edit; if it repeats the call once more, it too may
+  only answer. Other backends are only asked, and once.
+- **The grammar can spell every argument name, and typed values are restored.** It
+  allows `[a-z_]+` plus each other name the offered tools declare, such as
+  `repoName`. It writes every value as a string, so `ContributedArgs` turns `"5"`
+  back into a number (or a boolean) where the tool's schema asks for one. Array and
+  object arguments are still sent as text.
 - **A provider's failure costs one tool call, never the run.** A source that
   throws while listing is skipped whole; one that throws, hangs or completes with
   nothing while invoking yields a failed `ToolResult`, and stopping the run
@@ -174,8 +200,8 @@ into one document:
 | `agent.yml` | `schema_version`, `identity`, `include` | The version (`2`; another is refused rather than misread), who the agent is and what it will answer, and the files below. |
 | `rules.yml` | `rules` | Priority groups, highest first; each has a `heading` (`CRITICAL`, `IMPORTANT`, `MANDATORY`, `OPTIONAL`) and its `items`. **Adding a rule is adding an item.** |
 | `tools.yml` | `tools`, `tool_call_format` | What introduces the tool list, and how to write a call as text (sent only under the text protocol). The list itself is the tools the run offers (`PromptToolCatalog`). |
-| `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states the device's date and time on every prompt, and that the web tools are there. |
-| `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), the `required_tool` turn sent once when a run that had to search first answers without searching, and `bare_call`, the model's own call in words, stored as its turn when a natively calling backend's model calls tools (alone when it wrote nothing, after its prose and a blank line when it did) and the batch runs, so it sees it made the call (ADFA-7340); a backend that can send the provider the call as it was made replaces that turn. `not_run` is the result of a natively reported call that did not run, such as `respond` called beside other tools, since a provider refuses a call left without a result. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
+| `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states that the web tools are there, and the device's date and time. The time is appended to each message (`SystemPromptFactory.messageTime`), not to the system prompt: the local backend reuses its work on an unchanged start of the prompt, so a clock there made it read the whole chat again every minute. |
+| `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), the `required_tool` turn sent once when a run that had to search first answers without searching, `request_tools`, the contributed tools picked for one message, appended to it for a small on-device model, and `bare_call`, the model's own call in words, stored as its turn when a natively calling backend's model calls tools (alone when it wrote nothing, after its prose and a blank line when it did) and the batch runs, so it sees it made the call (ADFA-7340); a backend that can send the provider the call as it was made replaces that turn. `not_run` is the result of a natively reported call that did not run, such as `respond` called beside other tools, since a provider refuses a call left without a result. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
 | `context_files.yml` | `context_files` | The heading over the files the user attached to a message, and the notice inside one cut to the size limit. |
 | `chat_title.yml` | `chat_title` | The system prompt of the one-off request that names a chat from its first message, before the agent replies. |
 | `web_search.yml` | `web_search` | The system prompt of the one-off request the `web_search` tool makes through the active backend. It may use `CURRENT_TIME`, so "latest" is read as of the device's date. |
@@ -230,6 +256,7 @@ Every text is named by its YAML path in upper case, whichever file holds it: `id
 | `TOOL_CALL_SYNTAX` | the tool-call envelope; **null under native tool calling** |
 | `EXAMPLE_FILE_PATH` | a real open file, for examples |
 | `CURRENT_TIME` | the device's date, time and time zone, e.g. `Friday, 25 September 2026, 14:03 (America/Mexico_City, UTC-06:00)` |
+| `HAS_SESSION` | whether either line about reaching the web is stated |
 | `HAS_IDE_CONTEXT` | whether anything is open or any module is known |
 | `CURRENT_FILE` | the focused file, or null |
 | `OTHER_FILES` | the other open tabs, comma separated; empty when none |
@@ -240,6 +267,7 @@ Every text is named by its YAML path in upper case, whichever file holds it: `id
 | `MESSAGE` | in `agent_loop.failed`: what the failed tool reported |
 | `KEPT`, `COUNT` | in `agent_loop.truncated`: the part kept, and how many characters were cut |
 | `TOOL` | in `approval`: the tool the user did not approve; in `agent_loop.required_tool`: the tool the run had to call first; in `agent_loop.not_run`: the call's tool |
+| `TOOL_LINES` | in `agent_loop.request_tools`: the tools picked for the message, one line each |
 | `INSTRUCTION` | in `approval.corrected_with_instruction`: what the user typed, verbatim |
 | `CALLS` | in `agent_loop.bare_call`: each call of a native reply, by name with its arguments as `key=value`, each value on one line and cut to 60 characters; past 10 calls, or 10 arguments in one call, the rest are counted ("and 3 more") |
 | `MINUTES` | in `approval.timed_out`: how long the dialog waited |

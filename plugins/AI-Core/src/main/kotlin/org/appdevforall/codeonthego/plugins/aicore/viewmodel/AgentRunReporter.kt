@@ -15,11 +15,14 @@ import org.appdevforall.codeonthego.plugins.aicore.tool.ToolCallExtractor
  * @param notices where a user-visible stop is announced.
  * @param onAskedToFinish called when a prose answer is followed by a request to finish the run.
  * @param onStepStarted called as each step of the run's limit starts, before its reply.
+ * @param onAskedToAnswer called when a repeated step is followed by a request to answer; told whether
+ *   another repeat ends the run.
  */
 internal class AgentRunReporter(
     private val notices: Notices,
     private val onAskedToFinish: () -> Unit = {},
     private val onStepStarted: (RunStep) -> Unit = {},
+    private val onAskedToAnswer: (lastAsk: Boolean) -> Unit = {},
 ) : AgentLoop.Events {
 
     /**
@@ -88,8 +91,9 @@ internal class AgentRunReporter(
         notices.repeatedStep()
     }
 
-    override suspend fun onRepeatAfterSuccessRetry(turn: Int) {
-        AgentTrace.stage("LOOP", "turn=$turn asked-to-answer=repeat-after-success")
+    override suspend fun onRepeatAfterSuccessRetry(turn: Int, lastAsk: Boolean) {
+        AgentTrace.stage("LOOP", "turn=$turn asked-to-answer=repeat-after-success last=$lastAsk")
+        onAskedToAnswer(lastAsk)
     }
 
     // No notice: AgentReplyRenderer already puts this same advice in the turn's own bubble.

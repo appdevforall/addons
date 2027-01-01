@@ -139,6 +139,26 @@ class ToolSourceRegistryListenerTest {
         assertEquals(listOf(MCP), heard)
     }
 
+    @Test
+    fun givenAGroupedSource_whenItsToolsAreRead_thenEachCarriesItsGroupsName() {
+        // The group is the MCP server, which is how the model picks where to look a tool up.
+        val offered = mockk<ToolSourceRegistry.ToolSpec>(relaxed = true) { every { name } returns "create_issue" }
+        val github = mockk<ToolSourceRegistry.ToolGroup>(relaxed = true) {
+            every { displayName } returns "GitHub"
+            every { toolNames } returns listOf("create_issue")
+        }
+        val source = source(MCP)
+        every { source.listTools() } returns listOf(offered)
+        every { source.toolGroups } returns listOf(github)
+
+        registry.registerToolSource(source)
+        assertEquals(listOf("GitHub"), store.sources().single().listTools().map { it.group })
+
+        // Failing to describe its groups costs a source their names, not its tools.
+        every { source.toolGroups } throws IllegalStateException("no groups")
+        assertEquals(listOf<String?>(null), store.sources().single().listTools().map { it.group })
+    }
+
     /** A source that reports both status and groups, as the MCP plugin's does. */
     private interface FullSource :
         ToolSourceRegistry.StatusReportingToolSource,

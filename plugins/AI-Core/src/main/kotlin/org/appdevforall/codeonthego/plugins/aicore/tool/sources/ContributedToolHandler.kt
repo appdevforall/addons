@@ -52,6 +52,9 @@ class ContributedToolHandler(
      */
     override val sourceLabel: String = ContributedText.label(source.displayName)
 
+    /** The group the tool belongs to, e.g. its MCP server, or the source itself when it has none. */
+    val groupLabel: String = tool.group?.let { ContributedText.label(it) }?.ifEmpty { null } ?: sourceLabel
+
     /**
      * Always true, whatever the source declared.
      *
@@ -99,16 +102,17 @@ class ContributedToolHandler(
 
     /**
      * Checks the schema's required properties before an approval dialog is spent on a call that
-     * cannot succeed.
+     * cannot succeed, and gives the arguments the types the schema asks for, so the dialog shows
+     * what will be sent.
      * @param args the normalized call arguments.
-     * @return acceptance, or the failure to report to the model instead.
+     * @return acceptance, carrying the typed arguments, or the failure to report to the model instead.
      */
     override suspend fun validate(args: Map<String, Any?>): Validation {
         val missing = requiredProperties().filter { key ->
             args[key]?.toString()?.trim().isNullOrEmpty()
         }
         return if (missing.isEmpty()) {
-            Validation.Accepted(args)
+            Validation.Accepted(ContributedArgs.typed(tool.parametersSchema, args))
         } else {
             Validation.Rejected(
                 ToolResult.failure("Missing required argument(s): ${missing.joinToString(", ")}")

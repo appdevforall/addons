@@ -131,7 +131,7 @@ class ChatViewModelBareCallTest {
 
         assertEquals(
             listOf(Role.USER to "read a.kt", Role.ASSISTANT to "Reading it.\n\nCalling no_such_tool with path=a.kt."),
-            sentHistories[1].dropLast(1).map { it.role to it.content },
+            sentHistories[1].dropLast(1).map { it.role to withoutTime(it.content) },
         )
         assertEquals(Role.TOOL, sentHistories[1].last().role)
     }
@@ -148,7 +148,7 @@ class ChatViewModelBareCallTest {
         val followUp = sentHistories[2]
         assertEquals(listOf(Role.USER, Role.ASSISTANT, Role.TOOL, Role.ASSISTANT), followUp.map { it.role })
         assertEquals("done", followUp.last().content)
-        assertEquals("and b.kt?", sentPrompts[2])
+        assertEquals("and b.kt?", withoutTime(sentPrompts[2]))
     }
 
     @Test
