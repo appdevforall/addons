@@ -21,7 +21,7 @@ class ToolPickerTest {
         )
 
     private fun pick(request: String, tools: List<ContributedToolHandler>) =
-        ToolPicker.pick(request, tools, PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS).map { it.toolName }
+        ToolPicker.pick(request, tools, PromptToolBudget.COMPACT_PICKED_TOOLS).map { it.toolName }
 
     /** The two servers of the phone test on ADFA-7874. */
     private val phoneTest = listOf(
@@ -71,7 +71,7 @@ class ToolPickerTest {
         for ((request, tool) in expected) {
             val picked = pick(request, phoneTest)
             assertTrue("$request -> $picked", tool in picked)
-            assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, picked.size)
+            assertEquals(PromptToolBudget.COMPACT_PICKED_TOOLS, picked.size)
         }
     }
 
@@ -89,7 +89,7 @@ class ToolPickerTest {
 
     @Test
     fun givenNothingThatMatches_whenPicked_thenTheFirstToolsAreOfferedInTheirOrder() {
-        val first = phoneTest.take(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS).map { it.toolName }
+        val first = phoneTest.take(PromptToolBudget.COMPACT_PICKED_TOOLS).map { it.toolName }
 
         assertEquals(first, pick("zzz", phoneTest))
         assertEquals(first, pick("", phoneTest))

@@ -64,15 +64,26 @@ class SystemPromptFactoryTest {
         // The backend knows its own model; this side only supplies the contract around it.
         val prompt = runBlocking { factory(FakeBackend("I am Gemini.")).create(tools) }
 
-        assertTrue(prompt.startsWith("I am Gemini.\n\n"))
+        assertEquals("I am Gemini.", prompt)
     }
 
     @Test
-    fun givenABackendWithItsOwnPrompt_whenCreating_thenTheDeviceTimeIsAppended() {
-        // Every backend, its own prompt or not, is told the date: none of them knows it.
-        val prompt = runBlocking { factory(FakeBackend("I am Gemini.")).create(tools) }
+    fun givenAnyBackend_whenCreating_thenTheTimeIsLeftToTheMessage() {
+        // A clock ahead of the chat makes the local backend read the whole chat again every minute.
+        for (own in listOf("I am Local.", null)) {
+            val prompt = runBlocking { factory(FakeBackend(own)).create(tools) }
 
-        assertTrue(prompt.contains("Current date and time on the user's device: ${SESSION.currentTime}"))
+            assertFalse(prompt, prompt.contains(SESSION.currentTime))
+            assertFalse(prompt, prompt.contains("date and time"))
+        }
+    }
+
+    @Test
+    fun givenAMessage_whenItsTimeIsRendered_thenTheDeviceTimeIsStatedAfterABlankLine() {
+        // Without it every model answers "what time is it" with "I have no access to the time".
+        val time = runBlocking { factory(FakeBackend("I am Gemini.")).messageTime() }
+
+        assertEquals("\n\nCurrent date and time on the user's device: ${SESSION.currentTime}", time)
     }
 
     @Test
@@ -81,13 +92,6 @@ class SystemPromptFactoryTest {
         val prompt = runBlocking { factory(FakeBackend("I am Gemini.")).create(tools + search) }
 
         assertTrue(prompt.contains("You can reach the internet."))
-    }
-
-    @Test
-    fun givenABackendWithNoPromptOfItsOwn_whenCreating_thenTheDefaultCarriesTheDeviceTime() {
-        val prompt = runBlocking { factory(FakeBackend(null)).create(tools) }
-
-        assertTrue(prompt.contains("Current date and time on the user's device: ${SESSION.currentTime}"))
     }
 
     @Test
@@ -143,8 +147,7 @@ class SystemPromptFactoryTest {
 
         val prompt = runBlocking { factory(FakeBackend("I am Gemini."), context).create(tools) }
 
-        assertTrue(prompt.startsWith("I am Gemini.\n\nCurrent date and time"))
-        assertTrue(prompt.contains("\n\nIDE CONTEXT"))
+        assertTrue(prompt.startsWith("I am Gemini.\n\nIDE CONTEXT"))
         assertTrue(prompt.contains("- File the user is viewing: app/Main.kt"))
     }
 

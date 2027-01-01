@@ -138,13 +138,19 @@ class CompactToolSetTest {
     }
 
     @Test
+    fun givenOneDebuggedDatabasesFiveTools_whenTheCompactSetIsChosen_thenNoneIsLeftOut() {
+        assertEquals(5, contributedOffered(compactWith(5)))
+        assertTrue(compactWith(6).picksPerRequest)
+    }
+
+    @Test
     fun givenMoreContributedToolsThanFit_whenTheCompactSetIsChosen_thenEachMessageBringsItsOwn() {
         val tools = compactWith(90)
 
         assertEquals("the system prompt stays the same for every message", 0, contributedOffered(tools))
         assertFalse("not described yet, so not callable yet", grammarAllows(tools, "extra_7"))
         val picked = tools.pickFor("use extra 7").map { it.toolName }
-        assertEquals(PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS, picked.size)
+        assertEquals(PromptToolBudget.COMPACT_PICKED_TOOLS, picked.size)
         assertEquals("extra_7", picked.first())
     }
 

@@ -78,7 +78,7 @@ class DefaultSystemPromptTest {
         val prompt = build(request(null), "respond")
 
         // The session lines follow the tool list after exactly one blank line.
-        assertTrue(prompt.contains("- respond: Answer the user.\n\nCurrent date and time"))
+        assertTrue(prompt.contains("- respond: Answer the user.\n\nCall fetch_url"))
         assertFalse(prompt.contains("\n\n\n"))
     }
 

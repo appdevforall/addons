@@ -18,7 +18,7 @@ object SystemPromptRenderer {
      * @param request the tools, envelope syntax and example path this run needs described.
      * @param terminalTool the name of the tool that ends a run by answering the user.
      * @param context what the IDE has open.
-     * @param session the clock.
+     * @param session what the run can reach.
      * @return the system prompt.
      */
     fun render(
@@ -37,17 +37,30 @@ object SystemPromptRenderer {
      *
      * @param config the loaded prompt config.
      * @param context what the IDE has open.
-     * @param session the clock.
-     * @return the block; the session lines alone when the IDE has nothing open.
+     * @param session what the run can reach.
+     * @return the block; the session lines alone when the IDE has nothing open, and empty without those.
      */
     fun renderIdeContext(config: AgentPromptConfig, context: IdeContext, session: SessionContext): String =
         PromptTemplateEngine.render(
             config.layout.ideContext,
             PromptVariables.ideContext(config, context, session),
-        ).trimEnd()
+        ).trim()
 
     /**
-     * Renders both layouts against runs that open and close every section, to catch a name typo.
+     * Renders `session.current_time`, which goes with each message; see [SystemPromptFactory.messageTime].
+     *
+     * @param config the loaded prompt config.
+     * @param session the clock.
+     * @return the line.
+     */
+    fun renderMessageTime(config: AgentPromptConfig, session: SessionContext): String =
+        PromptTemplateEngine.render(
+            config.session.currentTime,
+            mapOf(PromptVariables.CURRENT_TIME to session.currentTime),
+        )
+
+    /**
+     * Renders both layouts and the message's time against runs that open and close every section, to catch a name typo.
      *
      * @param config the loaded prompt config.
      * @return one message per distinct failure; empty when every run renders.
@@ -57,6 +70,7 @@ object SystemPromptRenderer {
             listOf(
                 { render(config, request, CHECK_TERMINAL_TOOL, context, session) },
                 { renderIdeContext(config, context, session) },
+                { renderMessageTime(config, session) },
             ).mapNotNull { run ->
                 try {
                     run()

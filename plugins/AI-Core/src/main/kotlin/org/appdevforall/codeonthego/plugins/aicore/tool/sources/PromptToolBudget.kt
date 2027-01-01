@@ -63,9 +63,15 @@ object PromptToolBudget {
      * [MAX_CONTRIBUTED_TOOLS]. Twelve contributed descriptions at [MAX_DESCRIPTION_CHARS] each can run
      * to more text than the whole compact built-in list, so without this a user with several tool
      * sources would read the saving back as prompt. With more than this many, each message
-     * describes the ones [ToolPicker] chooses for it, and the system prompt none.
+     * describes [COMPACT_PICKED_TOOLS] that [ToolPicker] chooses for it, and the system prompt none.
+     *
+     * Five, since that is what one debugged database brings: leaving any out cost the model `query`
+     * for "How many notes are saved?" (ADFA-7874).
      */
-    const val COMPACT_MAX_CONTRIBUTED_TOOLS = 4
+    const val COMPACT_MAX_CONTRIBUTED_TOOLS = 5
+
+    /** Tools [ToolPicker] chooses for a message when there are more than [COMPACT_MAX_CONTRIBUTED_TOOLS]. */
+    const val COMPACT_PICKED_TOOLS = 4
 
     /** The largest context window, in tokens, that still gets [COMPACT_BUILT_INS]. */
     const val COMPACT_UP_TO_TOKENS = 32_768

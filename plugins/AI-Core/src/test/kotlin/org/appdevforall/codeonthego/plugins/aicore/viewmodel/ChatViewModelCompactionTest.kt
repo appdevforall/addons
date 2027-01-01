@@ -118,7 +118,7 @@ class ChatViewModelCompactionTest {
 
         send(viewModel, "Capital of new york")
 
-        assertEquals(listOf(Role.USER to "Capital of new york"), viewModel.history.value.map { it.role to it.content })
+        assertEquals(listOf(Role.USER to "Capital of new york"), viewModel.history.value.map { it.role to withoutTime(it.content) })
     }
 
     @Test
@@ -148,7 +148,7 @@ class ChatViewModelCompactionTest {
 
         send(viewModel, "Capital of new york")
 
-        assertEquals(listOf(Role.USER to "Capital of new york"), viewModel.history.value.map { it.role to it.content })
+        assertEquals(listOf(Role.USER to "Capital of new york"), viewModel.history.value.map { it.role to withoutTime(it.content) })
     }
 
     @Test
@@ -197,7 +197,7 @@ class ChatViewModelCompactionTest {
         send(viewModel, "second")
 
         verify(exactly = 0) { service.generateWithHistory(any(), any(), any()) }
-        assertEquals("first", sentHistories.last().first().content)
+        assertEquals("first", withoutTime(sentHistories.last().first().content))
     }
 
     @Test
@@ -218,7 +218,7 @@ class ChatViewModelCompactionTest {
 
         // The overflowed run is summarized with the rest, so what it already did is not lost.
         verify(exactly = 1) {
-            service.generateWithHistory(match { turns -> turns.any { it.content == "second" } }, any(), any())
+            service.generateWithHistory(match { turns -> turns.any { withoutTime(it.content) == "second" } }, any(), any())
         }
         val summaryTurn = "Summary of the earlier conversation:\nThe user said first."
         assertEquals(listOf(Role.USER to summaryTurn), sentHistories.last().map { it.role to it.content })
@@ -241,7 +241,7 @@ class ChatViewModelCompactionTest {
         retry(viewModel)
 
         verify(exactly = 0) { service.generateWithHistory(any(), any(), any()) }
-        assertEquals("first", sentHistories.last().first().content)
+        assertEquals("first", withoutTime(sentHistories.last().first().content))
     }
 
     @Test

@@ -721,6 +721,27 @@ class AgentLoopTest {
     }
 
     @Test
+    fun givenARunThatRepeatsAfterBeingAskedToAnswer_whenItIsAskedTwice_thenOnlyTheSecondIsTheLast() = runTest {
+        for (twice in listOf(false, true)) {
+            val lastAsks = mutableListOf<Boolean>()
+
+            val result = repeatAwareLoop().run(
+                history = mutableListOf(ChatMessage(Role.USER, "list the app folder")),
+                generate = ScriptedModel(listOf(toolCall("list_files")))::generate,
+                executeTools = { listOf(ToolResult.success("ok")) },
+                asksTwiceToAnswer = twice,
+                events = object : AgentLoop.Events {
+                    override suspend fun onRepeatAfterSuccessRetry(turn: Int, lastAsk: Boolean) { lastAsks += lastAsk }
+                },
+            )
+
+            assertEquals(if (twice) listOf(false, true) else listOf(true), lastAsks)
+            // One that cannot be made to answer still stops, asked again or not.
+            assertEquals(if (twice) AgentLoop.StopReason.CYCLING else AgentLoop.StopReason.COMPLETED, result.reason)
+        }
+    }
+
+    @Test
     fun givenARotatingRunThatEndsByRepeatingASuccessfulBatch_whenBothGuardsWouldFire_thenCyclingWins() = runTest {
         // The last turn repeats a batch that succeeded, which alone reads as "the work is done".
         // After three turns of circling it is not done, and reporting COMPLETED would say nothing
@@ -1035,7 +1056,7 @@ class AgentLoopTest {
                 override suspend fun onChangeNotMade(turn: Int) { events += "not-made" }
                 override suspend fun onUnfinishedReply(turn: Int) { events += "unfinished" }
                 override suspend fun onRepeatAfterSuccess(turn: Int) { events += "assumed-complete" }
-                override suspend fun onRepeatAfterSuccessRetry(turn: Int) { events += "repeat-retry" }
+                override suspend fun onRepeatAfterSuccessRetry(turn: Int, lastAsk: Boolean) { events += "repeat-retry" }
                 override suspend fun onMaxIterationsReached(turns: Int) { events += "max" }
                 override suspend fun onUnparsedReply(turn: Int, reason: ToolCallExtractor.UnparsedReply) {
                     events += "unparsed"

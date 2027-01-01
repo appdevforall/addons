@@ -66,7 +66,7 @@ class AgentTools private constructor(
         if (!picksPerRequest) return emptyList()
         val about = (listOf(request) + earlier.asReversed())
             .firstOrNull { ToolPicker.matches(it, contributedHandlers) } ?: request
-        return ToolPicker.pick(about, contributedHandlers, PromptToolBudget.COMPACT_MAX_CONTRIBUTED_TOOLS)
+        return ToolPicker.pick(about, contributedHandlers, PromptToolBudget.COMPACT_PICKED_TOOLS)
     }
 
     /** Whether every one of [calls] is to a contributed tool; false for none. */

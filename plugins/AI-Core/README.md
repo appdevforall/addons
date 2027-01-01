@@ -108,7 +108,7 @@ Four rules the store applies, each of which was a bug before it was a rule:
   tool list itself, including backends written elsewhere. Drops are logged once
   per rebuild.
 - **A small on-device model gets the tools each message needs.** Its compact prompt
-  describes up to 4 contributed tools. With more than that the system prompt
+  describes up to 5 contributed tools, as many as one debugged database brings. With more than that the system prompt
   describes none, and `ToolPicker` appends the 4 that best match the user's words to
   their message (`agent_loop.request_tools`). Tools that match nothing fill the
   places left over in their contributed order. A message that matches none gets the
@@ -125,8 +125,9 @@ Four rules the store applies, each of which was a bug before it was a rule:
   repeated call is to a contributed tool, that turn's grammar allows only `respond`
   (`AgentTools.answerGrammar`). Asked in words alone, a 1.5B model made the same call
   again and the user got no answer. A request that needed another tool after such a
-  repeat ends there. After a repeated built-in call the model is only asked, because
-  reading twice often comes before an edit. Other backends are only asked too.
+  repeat ends there. After a repeated built-in call the model is first only asked, because
+  reading twice often comes before an edit; if it repeats the call once more, it too may
+  only answer. Other backends are only asked, and once.
 - **The grammar can spell every argument name, and typed values are restored.** It
   allows `[a-z_]+` plus each other name the offered tools declare, such as
   `repoName`. It writes every value as a string, so `ContributedArgs` turns `"5"`
@@ -199,7 +200,7 @@ into one document:
 | `agent.yml` | `schema_version`, `identity`, `include` | The version (`2`; another is refused rather than misread), who the agent is and what it will answer, and the files below. |
 | `rules.yml` | `rules` | Priority groups, highest first; each has a `heading` (`CRITICAL`, `IMPORTANT`, `MANDATORY`, `OPTIONAL`) and its `items`. **Adding a rule is adding an item.** |
 | `tools.yml` | `tools`, `tool_call_format` | What introduces the tool list, and how to write a call as text (sent only under the text protocol). The list itself is the tools the run offers (`PromptToolCatalog`). |
-| `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states the device's date and time on every prompt, and that the web tools are there. |
+| `ide_context.yml` | `ide_context`, `session` | One line per fact the IDE can state: open files, module paths. `session` states that the web tools are there, and the device's date and time. The time is appended to each message (`SystemPromptFactory.messageTime`), not to the system prompt: the local backend reuses its work on an unchanged start of the prompt, so a clock there made it read the whole chat again every minute. |
 | `agent_loop.yml` | `agent_loop`, `approval` | What the agent is told after each tool batch: the `FAILED:` marker, the truncation notice, what to do next after a success or a failure, the `unfinished` turn sent once when a run that has used tools replies without `respond`, the `unapplied_write` turn sent once when a run tries to finish while a file change it tried failed and was not redone, the `repeated_after_success` turn sent when a run re-issues the call that just succeeded, asking it to answer or make a different call (at most once until a different call succeeds), the `required_tool` turn sent once when a run that had to search first answers without searching, `request_tools`, the contributed tools picked for one message, appended to it for a small on-device model, and `bare_call`, the model's own call in words, stored as its turn when a natively calling backend's model calls tools (alone when it wrote nothing, after its prose and a blank line when it did) and the batch runs, so it sees it made the call (ADFA-7340); a backend that can send the provider the call as it was made replaces that turn. `not_run` is the result of a natively reported call that did not run, such as `respond` called beside other tools, since a provider refuses a call left without a result. `approval` is what it is told when the user denies a call, asks for a revision, or leaves the dialog unanswered. |
 | `context_files.yml` | `context_files` | The heading over the files the user attached to a message, and the notice inside one cut to the size limit. |
 | `chat_title.yml` | `chat_title` | The system prompt of the one-off request that names a chat from its first message, before the agent replies. |
@@ -255,6 +256,7 @@ Every text is named by its YAML path in upper case, whichever file holds it: `id
 | `TOOL_CALL_SYNTAX` | the tool-call envelope; **null under native tool calling** |
 | `EXAMPLE_FILE_PATH` | a real open file, for examples |
 | `CURRENT_TIME` | the device's date, time and time zone, e.g. `Friday, 25 September 2026, 14:03 (America/Mexico_City, UTC-06:00)` |
+| `HAS_SESSION` | whether either line about reaching the web is stated |
 | `HAS_IDE_CONTEXT` | whether anything is open or any module is known |
 | `CURRENT_FILE` | the focused file, or null |
 | `OTHER_FILES` | the other open tabs, comma separated; empty when none |

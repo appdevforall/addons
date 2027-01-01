@@ -18,9 +18,9 @@ import org.appdevforall.codeonthego.plugins.services.LlmInferenceService.ChatMes
  * @param unfinishedTurn words the turn sent when a run that has used tools ends a reply without
  *   [terminalTool]; null ends the run on that reply instead.
  * @param repeatedAfterSuccessTurn words the turn sent when a run re-issues the batch it has just
- *   run successfully, asking it to answer the user instead. Sent at most once until a different
- *   batch succeeds, then again for a later repeat. Null sends none, so such a repeat ends the run
- *   at once, through [Events.onRepeatAfterSuccess]. Natively reported calls get it as each one's
+ *   run successfully, asking it to answer the user instead. Sent at most once (twice for a run that
+ *   `asksTwiceToAnswer`) until a different batch succeeds, then again for a later repeat. Null sends
+ *   none, so such a repeat ends the run at once, through [Events.onRepeatAfterSuccess]. Natively reported calls get it as each one's
  *   result instead of as a user turn.
  * @param requiredToolTurn words the turn sent when a run told to call a tool first tries to finish
  *   without it; receives the tool's name. Null never asks.
@@ -162,8 +162,9 @@ class AgentLoop(
          * the run is given one more turn, told its earlier result is above and to answer the user.
          *
          * @param turn 1-based turn index.
+         * @param lastAsk whether repeating the batch again ends the run without an answer.
          */
-        suspend fun onRepeatAfterSuccessRetry(turn: Int) {}
+        suspend fun onRepeatAfterSuccessRetry(turn: Int, lastAsk: Boolean) {}
 
         /**
          * The model called the terminal tool to finish.
@@ -284,6 +285,9 @@ class AgentLoop(
      *   `run_shell_command`; the name itself when none does. Everything keyed by tool name reads it.
      * @param requiredTool a tool the run must call before it may finish, e.g. a web search before a
      *   code review; asked for once through [requiredToolTurn]. Null requires nothing.
+     * @param asksTwiceToAnswer whether a run that repeats its batch once more, after being asked to
+     *   answer, is asked a second time before it is ended: for a caller that can then make the model
+     *   answer; see [Events.onRepeatAfterSuccessRetry].
      * @param events UI/state callbacks.
      * @return the run [Result].
      */
@@ -298,6 +302,7 @@ class AgentLoop(
         changeOf: (ToolCall) -> Any = { it },
         canonicalName: (String) -> String = { it },
         requiredTool: String? = null,
+        asksTwiceToAnswer: Boolean = false,
         events: Events = object : Events {},
     ): Result {
         var turn = 0
@@ -310,7 +315,8 @@ class AgentLoop(
         // Once a tool has run, only the terminal tool finishes the run; see [unfinishedTurn].
         var toolsRan = false
         var askedToFinish = false
-        var askedToAnswerAfterRepeat = false
+        var asksAfterRepeat = 0
+        val maxAsksAfterRepeat = if (asksTwiceToAnswer) 2 else 1
         val unapplied = UnappliedWrites(progress)
         // Cleared once the tool runs or has been asked for, so a model that refuses it still stops.
         var requiredPending = requiredTool != null && requiredToolTurn != null
@@ -442,12 +448,12 @@ class AgentLoop(
                         return Result(turn, StopReason.COMPLETED, answerTurn)
                     }
                     // A read-only question not yet answered looks the same as a finished write, so the
-                    // run gets one turn to answer before it is ended; the repeated batch is not run.
-                    if (!askedToAnswerAfterRepeat && repeatedAfterSuccessTurn != null) {
-                        askedToAnswerAfterRepeat = true
+                    // run gets a turn to answer before it is ended; the repeated batch is not run.
+                    if (asksAfterRepeat < maxAsksAfterRepeat && repeatedAfterSuccessTurn != null) {
+                        asksAfterRepeat++
                         // The answer may be prose, which then ends the run without another prompt.
                         askedToFinish = true
-                        events.onRepeatAfterSuccessRetry(turn)
+                        events.onRepeatAfterSuccessRetry(turn, lastAsk = asksAfterRepeat == maxAsksAfterRepeat)
                         // The call turn first: the prompt below answers the call it shows.
                         recordCall()
                         val prompt = repeatedAfterSuccessTurn.invoke()
@@ -477,7 +483,7 @@ class AgentLoop(
             // The extra turn invited a different call: once one has worked, a later repeat has the
             // run's progress behind it again and is asked too. Alternating between calls cannot make
             // this loop for ever, as the progress guard ends a run that keeps reissuing known batches.
-            if (results.isNotEmpty() && results.all { it.success }) askedToAnswerAfterRepeat = false
+            if (results.isNotEmpty() && results.all { it.success }) asksAfterRepeat = 0
             progress.recordResults(results)
             unapplied.record(realCalls.zip(results), writesFiles, changesPaths, writtenFilesOf, changeOf)
             events.onToolResults(turn, realCalls, results)

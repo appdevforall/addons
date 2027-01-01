@@ -1223,6 +1223,7 @@ class ChatViewModel(
                             compaction.maxAttachmentChars(currentBackendId),
                         )
                     )
+                    append(systemPromptFactory.messageTime())
                 }
                 // Room is made for every picked tool, since a history cut to fit loses the ones it described.
                 val history = fitHistory(
@@ -1312,6 +1313,7 @@ class ChatViewModel(
                         },
                         canonicalName = { name -> tools.router.getHandler(name)?.toolName ?: name },
                         requiredTool = requiredTool,
+                        asksTwiceToAnswer = tools.isCompact,
                         // Only a prose turn that showed an answer has one a recap could repeat.
                         events = AgentRunReporter(
                             notices = runNotices,
@@ -1319,8 +1321,11 @@ class ChatViewModel(
                             onStepStarted = { runStep = it },
                             // Asked in words alone, a small model holding its result made the same call a
                             // third time and the user got no answer (ADFA-7874). A larger one may go on, and
-                            // so may one that repeated a built-in: reading twice often comes before an edit.
-                            onAskedToAnswer = { answerOnly = tools.isCompact && tools.areContributed(lastBatch) },
+                            // so may one that repeated a built-in, until the last time it is asked: reading
+                            // twice often comes before an edit, but a third time ends the run unanswered.
+                            onAskedToAnswer = { lastAsk ->
+                                answerOnly = tools.isCompact && (lastAsk || tools.areContributed(lastBatch))
+                            },
                         ),
                     )
                     rollBack = false

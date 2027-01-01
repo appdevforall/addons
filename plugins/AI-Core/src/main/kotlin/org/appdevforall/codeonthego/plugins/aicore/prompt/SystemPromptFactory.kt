@@ -54,8 +54,19 @@ class SystemPromptFactory(
             .joinToString(SEPARATOR)
     }
 
+    /**
+     * The device's date and time, as the block appended to a new message.
+     *
+     * Not in the system prompt: the local backend reuses its work only up to the first character that
+     * changed, so a clock ahead of the chat made it read the whole chat again every minute (ADFA-7874).
+     *
+     * @return the block, after a blank line.
+     */
+    suspend fun messageTime(): String =
+        SEPARATOR + SystemPromptRenderer.renderMessageTime(config.config(), session())
+
     private companion object {
-        /** What separates a backend's own prompt from the IDE CONTEXT block. */
+        /** What separates a backend's own prompt from the IDE CONTEXT block, and a message from its time. */
         const val SEPARATOR = "\n\n"
     }
 }

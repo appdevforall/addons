@@ -29,9 +29,9 @@ layout:
     {{/TOOL_CALL_SYNTAX}}
 
     {{LAYOUT_IDE_CONTEXT}}
-  # Also appended to a backend's own prompt, so the session lines reach every backend.
+  # Also appended to a backend's own prompt, so the session lines reach every backend. Nothing that
+  # changes from message to message belongs here: the local model would read the whole chat again.
   ide_context: |
-    {{SESSION_CURRENT_TIME}}
     {{#CAN_SEARCH_WEB}}
     {{SESSION_WEB_SEARCH}}
     {{/CAN_SEARCH_WEB}}
@@ -39,7 +39,9 @@ layout:
     {{SESSION_WEB_ACCESS}}
     {{/CAN_FETCH_URL}}
     {{#HAS_IDE_CONTEXT}}
+    {{#HAS_SESSION}}
 
+    {{/HAS_SESSION}}
     {{IDE_CONTEXT_HEADING}}:
     {{#CURRENT_FILE}}
     - {{IDE_CONTEXT_CURRENT_FILE}}

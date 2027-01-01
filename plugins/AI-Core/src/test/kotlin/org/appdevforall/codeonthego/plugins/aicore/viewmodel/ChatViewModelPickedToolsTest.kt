@@ -131,7 +131,8 @@ class ChatViewModelPickedToolsTest {
 
         send(viewModel, "use extra 3", turnsSoFar = 1)
 
-        assertEquals("use extra 3", turns[0].last())
+        assertTrue(turns[0].last(), turns[0].last().startsWith("use extra 3\n\nCurrent date and time"))
+        assertEquals("use extra 3", withoutTime(turns[0].last()))
     }
 
     @Test
@@ -167,6 +168,25 @@ class ChatViewModelPickedToolsTest {
     }
 
     @Test
+    fun givenABuiltInRepeatedAgainAfterBeingAsked_whenTheModelIsAskedOnceMore_thenItMayOnlyAnswer() {
+        // The phone test's "list the app folder": the third listing ended the run with no answer.
+        val call = """<tool_call>{"tool":"read_build_output","args":{}}</tool_call>"""
+        val replies = ArrayDeque(listOf(call, call, call, respond("it failed"), respond("hello")))
+        val viewModel = newViewModelOnDevice(hostWithBuildOutput()) { replies.removeFirst() }
+
+        send(viewModel, "why did the build fail?", turnsSoFar = 4)
+        send(viewModel, "thanks", turnsSoFar = 5)
+
+        assertTrue(grammarOf(2), grammarOf(2).contains("read_build_output"))
+        assertFalse(grammarOf(3), grammarOf(3).contains("read_build_output"))
+        assertTrue(grammarOf(3).contains("respond"))
+        assertTrue("only for that turn", grammarOf(4).contains("read_build_output"))
+        // Earlier turns go out unchanged, so the backend can reuse its work on all of them.
+        assertEquals(configs[3].systemPrompt, configs[4].systemPrompt)
+        assertEquals(turns[3], turns[4].take(turns[3].size))
+    }
+
+    @Test
     fun givenToolsAlreadyDescribed_whenALaterMessageNeedsThem_thenTheyAreNotDescribedAgain() {
         registerTools(20)
         val viewModel = newViewModelOnDevice { respond("done") }
@@ -174,7 +194,7 @@ class ChatViewModelPickedToolsTest {
         send(viewModel, "use extra 7", turnsSoFar = 1)
         send(viewModel, "thanks", turnsSoFar = 2)
 
-        assertEquals("thanks", turns[1].last())
+        assertEquals("thanks", withoutTime(turns[1].last()))
         assertTrue(grammarOf(1).contains("extra_7"))
     }
 

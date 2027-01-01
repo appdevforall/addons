@@ -28,7 +28,6 @@ object PromptVariables {
     const val IDE_CONTEXT_MODULE_MANIFEST = "IDE_CONTEXT_MODULE_MANIFEST"
     const val IDE_CONTEXT_MODULES_KNOWN = "IDE_CONTEXT_MODULES_KNOWN"
     const val IDE_CONTEXT_CLOSING = "IDE_CONTEXT_CLOSING"
-    const val SESSION_CURRENT_TIME = "SESSION_CURRENT_TIME"
     const val SESSION_WEB_SEARCH = "SESSION_WEB_SEARCH"
     const val SESSION_WEB_ACCESS = "SESSION_WEB_ACCESS"
     const val LAYOUT_IDE_CONTEXT = "LAYOUT_IDE_CONTEXT"
@@ -122,6 +121,9 @@ object PromptVariables {
     /** Whether this run offers fetch_url; see [SessionContext]. */
     const val CAN_FETCH_URL = "CAN_FETCH_URL"
 
+    /** Whether either session line is stated, for the blank line after them. */
+    const val HAS_SESSION = "HAS_SESSION"
+
     /** Whether the IDE has anything open or any module worth stating. */
     const val HAS_IDE_CONTEXT = "HAS_IDE_CONTEXT"
 
@@ -159,7 +161,7 @@ object PromptVariables {
      * @param request the tool list, envelope syntax and example path this run needs described.
      * @param terminalTool the name of the tool that ends a run by answering the user.
      * @param context what the IDE has open.
-     * @param session the clock.
+     * @param session what the run can reach; its time goes with the message instead.
      * @return the values, keyed by name.
      */
     fun collect(
@@ -226,7 +228,7 @@ object PromptVariables {
      *
      * @param config the loaded prompt config.
      * @param context what the IDE has open.
-     * @param session the clock.
+     * @param session what the run can reach; its time goes with the message instead.
      * @return the values, keyed by name.
      */
     fun ideContext(
@@ -236,12 +238,11 @@ object PromptVariables {
     ): Map<String, Any?> {
         val text = config.ideContext
         return mapOf(
-            SESSION_CURRENT_TIME to config.session.currentTime,
             SESSION_WEB_SEARCH to config.session.webSearch,
             SESSION_WEB_ACCESS to config.session.webAccess,
             CAN_SEARCH_WEB to session.canSearchWeb,
             CAN_FETCH_URL to session.canFetchUrl,
-            CURRENT_TIME to session.currentTime,
+            HAS_SESSION to (session.canSearchWeb || session.canFetchUrl),
             IDE_CONTEXT_HEADING to text.heading,
             IDE_CONTEXT_CURRENT_FILE to text.currentFile,
             IDE_CONTEXT_OTHER_FILES to text.otherFiles,
